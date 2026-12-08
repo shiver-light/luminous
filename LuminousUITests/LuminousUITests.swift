@@ -31,7 +31,7 @@ final class LuminousUITests: XCTestCase {
         app.tabBars.buttons["快门"].tap()
         XCTAssertTrue(app.staticTexts["相机准备中"].exists)
         app.tabBars.buttons["时光"].tap()
-        XCTAssertTrue(app.staticTexts["时光尚空"].exists)
+        XCTAssertTrue(app.navigationBars["时光"].exists)
         app.tabBars.buttons["灵光"].tap()
         app.buttons["设置"].tap()
         XCTAssertTrue(app.navigationBars["设置"].exists)

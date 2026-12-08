@@ -211,4 +211,4 @@ xcodebuild -scheme Luminous -destination 'platform=iOS Simulator,id=<SIMULATOR_U
 
 ## 13. 当前状态
 
-当前仓库仅包含初始产品与工程文档，尚未创建或验证 Xcode 工程。实际开发进度以 `docs/ROADMAP.md` 为准。
+当前仓库已有 Xcode 工程与功能实现。模拟器构建和测试已执行；真机相机及发布验收仍待完成。实际开发进度以 `docs/ROADMAP.md` 为准。

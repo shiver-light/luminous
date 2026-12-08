@@ -1,0 +1,150 @@
+import Foundation
+import Observation
+import SwiftData
+import Photos
+
+struct CalendarEntry {
+    let dayKey: String
+    let state: ShutterState
+    let thumbnail: Data?
+}
+
+@MainActor @Observable
+final class LibraryViewModel {
+    private let gate: ShutterGate
+    private let artworks: ArtworkRepository
+    private let storage: PhotoStorageService
+    private let processing = ImageProcessingService()
+    private let clock: any Clock
+    private let context: ModelContext
+    private var visibleMonthPrefix: String
+
+    var entries: [String: CalendarEntry] = [:]
+    var selectedImage: Data?
+    var selectedPrompt = ""
+    var selectedArtwork: Artwork?
+    var adjustments = ImageAdjustments()
+    var errorMessage: String?
+
+    init(container: ModelContainer, storage: PhotoStorageService, clock: any Clock = SystemClock()) {
+        gate = ShutterGate(container: container, clock: clock)
+        artworks = ArtworkRepository(context: container.mainContext)
+        context = container.mainContext
+        self.storage = storage
+        self.clock = clock
+        visibleMonthPrefix = String(DayKeyProvider().key(for: clock.now).prefix(7))
+    }
+
+    func refresh(visibleMonth: Date? = nil) async {
+        do {
+            if let visibleMonth {
+                visibleMonthPrefix = String(DayKeyProvider().key(for: visibleMonth).prefix(7))
+            }
+            var mapped: [String: CalendarEntry] = [:]
+            let photos = Dictionary(uniqueKeysWithValues: try artworks.all().map { ($0.dayKey, $0) })
+            for record in try await gate.allRecords() {
+                var state = record.state
+                var thumbnail: Data?
+                if let artwork = photos[record.dayKey], artwork.deletedAt == nil {
+                    if clock.now >= artwork.revealAt {
+                        if state == .pendingReveal {
+                            try await gate.markSaved(dayKey: record.dayKey, pendingReveal: false)
+                            state = .revealed
+                        }
+                        if state == .revealed && record.dayKey.hasPrefix(visibleMonthPrefix) {
+                            thumbnail = try? await storage.image(named: artwork.thumbnailName, thumbnail: true)
+                        }
+                    } else {
+                        state = .pendingReveal
+                    }
+                }
+                mapped[record.dayKey] = CalendarEntry(dayKey: record.dayKey, state: state, thumbnail: thumbnail)
+            }
+            entries = mapped
+            errorMessage = nil
+        } catch {
+            errorMessage = "摄影日历暂时无法读取。"
+        }
+    }
+
+    func open(dayKey: String) async {
+        selectedImage = nil
+        selectedArtwork = nil
+        do {
+            guard let artwork = try artworks.record(for: dayKey),
+                  artwork.deletedAt == nil, clock.now >= artwork.revealAt else { return }
+            selectedArtwork = artwork
+            let prompt = try context.fetch(FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == dayKey })).first
+            selectedPrompt = prompt?.title ?? "当日命题"
+            adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
+            let original = try await storage.image(named: artwork.originalName)
+            selectedImage = adjustments == ImageAdjustments() ? original : try await processing.render(original: original, adjustments: adjustments)
+        } catch {
+            errorMessage = "作品暂时无法读取，原图可能已丢失。"
+        }
+    }
+
+    func applyAdjustments() async {
+        guard let artwork = selectedArtwork else { return }
+        do {
+            let original = try await storage.image(named: artwork.originalName)
+            selectedImage = adjustments == ImageAdjustments() ? original : try await processing.render(original: original, adjustments: adjustments)
+            try artworks.updateAdjustments(artwork, data: JSONEncoder().encode(adjustments))
+        } catch {
+            errorMessage = "图像调整未能保存。"
+        }
+    }
+
+    func preview(original: Bool) async {
+        guard let artwork = selectedArtwork else { return }
+        do {
+            let data = try await storage.image(named: artwork.originalName)
+            selectedImage = original || adjustments == ImageAdjustments()
+                ? data : try await processing.render(original: data, adjustments: adjustments)
+        } catch {
+            errorMessage = "作品预览暂时不可用。"
+        }
+    }
+
+    func export(original: Bool) async -> URL? {
+        guard let artwork = selectedArtwork else { return nil }
+        do {
+            let source = try await storage.image(named: artwork.originalName)
+            let data = original || adjustments == ImageAdjustments()
+                ? source : try await processing.render(original: source, adjustments: adjustments)
+            let url = try await storage.export(data: data)
+            if UserDefaults.standard.bool(forKey: "saveToLibrary") {
+                let authorization = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+                if authorization == .authorized || authorization == .limited {
+                    do {
+                        try await PHPhotoLibrary.shared().performChanges {
+                            PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+                        }
+                    } catch {
+                        errorMessage = "作品已导出，但未能保存到系统相册。"
+                    }
+                } else {
+                    errorMessage = "未获得相册写入权限，作品仍可通过分享导出。"
+                }
+            }
+            return url
+        } catch {
+            errorMessage = "作品导出失败。"
+            return nil
+        }
+    }
+
+    func deleteSelected() async {
+        guard let artwork = selectedArtwork else { return }
+        do {
+            try artworks.markDeleted(artwork, at: clock.now)
+            try await gate.markDeleted(dayKey: artwork.dayKey)
+            try await storage.delete(SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
+            selectedArtwork = nil
+            selectedImage = nil
+            await refresh()
+        } catch {
+            errorMessage = "作品删除未完成，请稍后重试。"
+        }
+    }
+}

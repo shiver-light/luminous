@@ -1,0 +1,46 @@
+import CoreImage
+import Foundation
+import UIKit
+
+struct ImageAdjustments: Codable, Equatable, Sendable {
+    var film = false
+    var exposure = 0.0
+    var contrast = 1.0
+    var saturation = 1.0
+    var warmth = 0.0
+    var sharpness = 0.0
+    var highlights = 1.0
+    var shadows = 0.0
+}
+
+enum ImageProcessingError: Error { case invalidImage, renderingFailed }
+
+actor ImageProcessingService {
+    private let context = CIContext()
+
+    func render(original: Data, adjustments: ImageAdjustments) throws -> Data {
+        guard var image = CIImage(data: original) else { throw ImageProcessingError.invalidImage }
+        if adjustments.film {
+            image = image.applyingFilter("CIPhotoEffectTransfer")
+        }
+        image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: adjustments.exposure])
+        image = image.applyingFilter("CIColorControls", parameters: [
+            kCIInputContrastKey: adjustments.contrast,
+            kCIInputSaturationKey: adjustments.saturation
+        ])
+        image = image.applyingFilter("CITemperatureAndTint", parameters: [
+            "inputNeutral": CIVector(x: 6500, y: 0),
+            "inputTargetNeutral": CIVector(x: 6500 + adjustments.warmth * 1000, y: 0)
+        ])
+        image = image.applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: adjustments.sharpness])
+        image = image.applyingFilter("CIHighlightShadowAdjust", parameters: [
+            "inputHighlightAmount": adjustments.highlights,
+            "inputShadowAmount": adjustments.shadows
+        ])
+        guard let rendered = context.createCGImage(image, from: image.extent),
+              let data = UIImage(cgImage: rendered).jpegData(compressionQuality: 0.9) else {
+            throw ImageProcessingError.renderingFailed
+        }
+        return data
+    }
+}

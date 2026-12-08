@@ -7,6 +7,7 @@
 
 import XCTest
 import SwiftData
+import UIKit
 @testable import Luminous
 
 private final class FakeClock: Clock {
@@ -96,6 +97,49 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(secondCount, 2)
     }
 
+    func testDuplicateClaimTokenIsIdempotent() async throws {
+        let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let gate = ShutterGate(container: container, clock: FakeClock(Date(timeIntervalSince1970: 1_700_000_000)))
+        let token = UUID()
+        let first = try await gate.claim(token: token)
+        let repeatClaim = try await gate.claim(token: token)
+        XCTAssertTrue(first.isNew)
+        XCTAssertFalse(repeatClaim.isNew)
+        XCTAssertEqual(first.record.captureToken, repeatClaim.record.captureToken)
+        do {
+            _ = try await gate.claim(token: UUID())
+            XCTFail("A second token must not claim the same day")
+        } catch ShutterError.alreadyUsed { }
+    }
+
+    func testClaimWriteFailureNeverCallsCamera() async throws {
+        let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let gate = ShutterGate(container: container, beforeClaimSave: { throw ShutterError.claimFailed })
+        let camera = MockCameraService()
+        do {
+            _ = try await gate.capture(using: camera)
+            XCTFail("Claim failure must abort capture")
+        } catch ShutterError.claimFailed { }
+        let count = await camera.captureCount
+        XCTAssertEqual(count, 0)
+    }
+
+    func testInterruptedClaimRemainsConsumedAfterRecovery() async throws {
+        let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let first = ShutterGate(container: container, clock: clock)
+        _ = try await first.claim(token: UUID())
+        let restarted = ShutterGate(container: container, clock: clock)
+        try await restarted.recover()
+        let key = DayKeyProvider().key(for: clock.now)
+        let record = try await restarted.record(for: key)
+        XCTAssertEqual(record?.state, .failedConsumed)
+        do {
+            _ = try await restarted.claim(token: UUID())
+            XCTFail("Recovery must not restore the shutter")
+        } catch ShutterError.alreadyUsed { }
+    }
+
     func testPreflightFailureDoesNotConsumeAndPostClaimFailureDoes() async throws {
         let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
@@ -118,6 +162,51 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(record?.state, .failedConsumed)
         let failedCount = await camera.captureCount
         XCTAssertEqual(failedCount, 1)
+    }
+
+    func testPhotoStoragePreservesOriginal() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100))
+        let original = renderer.jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+        }
+        let saved = try await storage.save(data: original)
+        let loaded = try await storage.image(named: saved.originalName)
+        XCTAssertEqual(loaded, original)
+        let thumb = try await storage.image(named: saved.thumbnailName, thumbnail: true)
+        XCTAssertFalse(thumb.isEmpty)
+        let processor = ImageProcessingService()
+        let adjusted = try await processor.render(original: loaded, adjustments: ImageAdjustments(film: true))
+        XCTAssertFalse(adjusted.isEmpty)
+        let afterEditing = try await storage.image(named: saved.originalName)
+        XCTAssertEqual(afterEditing, original)
+    }
+
+    @MainActor func testPendingRevealDoesNotExposeThumbnailAcrossDays() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let key = DayKeyProvider().key(for: clock.now)
+        let claim = ShutterRecord(dayKey: key, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC")
+        claim.stateRaw = ShutterState.pendingReveal.rawValue
+        let artwork = Artwork(dayKey: key, originalName: "original", thumbnailName: "thumbnail",
+                              capturedAt: clock.now, revealAt: clock.now.addingTimeInterval(90_000))
+        container.mainContext.insert(claim)
+        container.mainContext.insert(artwork)
+        try container.mainContext.save()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LibraryViewModel(container: container, storage: try PhotoStorageService(root: root), clock: clock)
+        clock.now = clock.now.addingTimeInterval(86_400)
+        await library.refresh()
+        XCTAssertEqual(library.entries[key]?.state, .pendingReveal)
+        XCTAssertNil(library.entries[key]?.thumbnail)
+        clock.now = clock.now.addingTimeInterval(3_601)
+        await library.refresh()
+        XCTAssertEqual(library.entries[key]?.state, .revealed)
     }
 
     func testPerformanceExample() throws {

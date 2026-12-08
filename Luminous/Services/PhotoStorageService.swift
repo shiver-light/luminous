@@ -1,1 +1,152 @@
-// Photo persistence will live here.
+import Foundation
+import ImageIO
+import SwiftData
+import UIKit
+import UniformTypeIdentifiers
+
+@Model
+final class Artwork {
+    @Attribute(.unique) var dayKey: String
+    var originalName: String
+    var thumbnailName: String
+    var capturedAt: Date
+    var revealAt: Date
+    var deletedAt: Date?
+    var adjustmentsData: Data?
+
+    init(dayKey: String, originalName: String, thumbnailName: String, capturedAt: Date, revealAt: Date) {
+        self.dayKey = dayKey
+        self.originalName = originalName
+        self.thumbnailName = thumbnailName
+        self.capturedAt = capturedAt
+        self.revealAt = revealAt
+    }
+}
+
+enum PhotoStorageError: LocalizedError {
+    case invalidImage, insufficientSpace
+    var errorDescription: String? { "照片未能保存。今日快门已使用。" }
+}
+
+struct SavedPhoto: Sendable {
+    let originalName: String
+    let thumbnailName: String
+}
+
+actor PhotoStorageService {
+    private let root: URL
+    private let files = FileManager.default
+
+    init(root: URL? = nil) throws {
+        self.root = try root ?? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("LuminousPhotos", isDirectory: true)
+        try files.createDirectory(at: self.root.appendingPathComponent("Originals"), withIntermediateDirectories: true)
+        try files.createDirectory(at: self.root.appendingPathComponent("Thumbnails"), withIntermediateDirectories: true)
+        try files.createDirectory(at: self.root.appendingPathComponent("Exports"), withIntermediateDirectories: true)
+    }
+
+    func save(data: Data) throws -> SavedPhoto {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 480,
+                kCGImageSourceCreateThumbnailWithTransform: true
+              ] as CFDictionary),
+              let thumbnailData = UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.8) else {
+            throw PhotoStorageError.invalidImage
+        }
+        let name = UUID().uuidString
+        let originalName = "\(name).image"
+        let thumbnailName = "\(name).jpg"
+        let originalURL = root.appendingPathComponent("Originals").appendingPathComponent(originalName)
+        let thumbnailURL = root.appendingPathComponent("Thumbnails").appendingPathComponent(thumbnailName)
+        do {
+            try atomicWrite(data, to: originalURL)
+            try atomicWrite(thumbnailData, to: thumbnailURL)
+            return SavedPhoto(originalName: originalName, thumbnailName: thumbnailName)
+        } catch {
+            try? files.removeItem(at: originalURL)
+            try? files.removeItem(at: thumbnailURL)
+            throw error
+        }
+    }
+
+    func image(named name: String, thumbnail: Bool = false) throws -> Data {
+        let folder = thumbnail ? "Thumbnails" : "Originals"
+        return try Data(contentsOf: root.appendingPathComponent(folder).appendingPathComponent(name))
+    }
+
+    func delete(_ photo: SavedPhoto) throws {
+        try files.removeItem(at: root.appendingPathComponent("Originals").appendingPathComponent(photo.originalName))
+        try files.removeItem(at: root.appendingPathComponent("Thumbnails").appendingPathComponent(photo.thumbnailName))
+    }
+
+    func export(data: Data) throws -> URL {
+        let type = CGImageSourceCreateWithData(data as CFData, nil).flatMap(CGImageSourceGetType)
+        let pathExtension = type == UTType.heic.identifier as CFString ? "heic" : "jpg"
+        let url = root.appendingPathComponent("Exports").appendingPathComponent(UUID().uuidString).appendingPathExtension(pathExtension)
+        try atomicWrite(data, to: url)
+        return url
+    }
+
+    func usageBytes() throws -> Int64 {
+        let urls = files.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey])
+        var total: Int64 = 0
+        while let url = urls?.nextObject() as? URL {
+            total += Int64((try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0)
+        }
+        return total
+    }
+
+    func hasCapacityForCapture() throws -> Bool {
+        let attributes = try files.attributesOfFileSystem(forPath: root.path)
+        let free = (attributes[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
+        return free > 50 * 1_024 * 1_024
+    }
+
+    func clearExportCache() throws {
+        let directory = root.appendingPathComponent("Exports")
+        for url in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            try files.removeItem(at: url)
+        }
+    }
+
+    private func atomicWrite(_ data: Data, to destination: URL) throws {
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).tmp")
+        do {
+            try data.write(to: temporary, options: .atomic)
+            try files.moveItem(at: temporary, to: destination)
+        } catch {
+            try? files.removeItem(at: temporary)
+            throw error
+        }
+    }
+}
+
+@MainActor
+final class ArtworkRepository {
+    private let context: ModelContext
+    init(context: ModelContext) { self.context = context }
+
+    func record(for key: String) throws -> Artwork? {
+        let descriptor = FetchDescriptor<Artwork>(predicate: #Predicate { $0.dayKey == key })
+        return try context.fetch(descriptor).first
+    }
+
+    func all() throws -> [Artwork] { try context.fetch(FetchDescriptor<Artwork>()) }
+
+    func insert(_ record: Artwork) throws {
+        context.insert(record)
+        try context.save()
+    }
+
+    func markDeleted(_ record: Artwork, at date: Date) throws {
+        record.deletedAt = date
+        try context.save()
+    }
+
+    func updateAdjustments(_ record: Artwork, data: Data) throws {
+        record.adjustmentsData = data
+        try context.save()
+    }
+}

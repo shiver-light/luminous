@@ -11,9 +11,10 @@ struct SystemClock: Clock {
 }
 
 struct DayKeyProvider {
-    var calendar: Calendar = .current
+    var calendar: Calendar?
 
     func key(for date: Date) -> String {
+        let calendar = calendar ?? .current
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
@@ -90,14 +91,35 @@ final class PromptService {
 @MainActor @Observable
 final class InspirationViewModel {
     private let service: PromptService
+    private let gate: ShutterGate
+    private let clock: any Clock
     var prompt: PhotoPrompt?
     var errorMessage: String?
+    var shutterState: ShutterState?
 
-    init(service: PromptService) { self.service = service }
+    var statusText: String {
+        switch shutterState {
+        case nil: "今日快门 1/1"
+        case .pendingReveal: "今日快门已使用，等待显影"
+        case .revealed: "今日快门已使用，作品已显影"
+        case .failedConsumed: "快门已按下，但作品未能保存"
+        case .deleted: "作品已删除，今日快门已使用"
+        case .capturing, .processing: "今日快门已核销，正在处理"
+        }
+    }
 
-    func refresh() {
+    var actionTitle: String { shutterState == nil ? "去寻找灵光" : "查看今日状态" }
+
+    init(service: PromptService, gate: ShutterGate, clock: any Clock = SystemClock()) {
+        self.service = service
+        self.gate = gate
+        self.clock = clock
+    }
+
+    func refresh() async {
         do {
             prompt = try service.today().prompt
+            shutterState = try await gate.record(for: DayKeyProvider().key(for: clock.now))?.state
             errorMessage = nil
         } catch {
             errorMessage = PromptError.unavailable.localizedDescription

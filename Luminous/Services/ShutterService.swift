@@ -1,8 +1,26 @@
 import Foundation
 import SwiftData
 
-enum ShutterState: String, Codable {
+enum ShutterState: String, Codable, Sendable {
     case capturing, processing, pendingReveal, revealed, failedConsumed, deleted
+}
+
+struct ShutterSnapshot: Sendable {
+    let dayKey: String
+    let state: ShutterState
+    let captureToken: UUID
+    let consumedAt: Date
+    let timeZoneID: String
+    let lastError: String?
+
+    init(_ record: ShutterRecord) {
+        dayKey = record.dayKey
+        state = record.state
+        captureToken = record.captureToken
+        consumedAt = record.consumedAt
+        timeZoneID = record.timeZoneID
+        lastError = record.lastError
+    }
 }
 
 @Model
@@ -47,69 +65,113 @@ actor ShutterGate {
     private let context: ModelContext
     private let clock: any Clock
     private let dayKeys: DayKeyProvider
+    private let beforeClaimSave: (@Sendable () throws -> Void)?
 
-    init(container: ModelContainer, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider()) {
+    init(container: ModelContainer, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(),
+         beforeClaimSave: (@Sendable () throws -> Void)? = nil) {
         context = ModelContext(container)
         self.clock = clock
         self.dayKeys = dayKeys
+        self.beforeClaimSave = beforeClaimSave
     }
 
-    func record(for dayKey: String) throws -> ShutterRecord? {
+    private func fetchRecord(for dayKey: String) throws -> ShutterRecord? {
         let descriptor = FetchDescriptor<ShutterRecord>(predicate: #Predicate { $0.dayKey == dayKey })
         return try context.fetch(descriptor).first
     }
 
-    func capture(using camera: any CameraCapturing) async throws -> (ShutterRecord, Data) {
+    func record(for dayKey: String) throws -> ShutterSnapshot? {
+        try fetchRecord(for: dayKey).map(ShutterSnapshot.init)
+    }
+
+    func allRecords() throws -> [ShutterSnapshot] {
+        try context.fetch(FetchDescriptor<ShutterRecord>()).map(ShutterSnapshot.init)
+    }
+
+    func claim(token: UUID) throws -> (record: ShutterSnapshot, isNew: Bool) {
+        let now = clock.now
+        let key = dayKeys.key(for: now)
+        if let existing = try fetchRecord(for: key) {
+            if existing.captureToken == token { return (ShutterSnapshot(existing), false) }
+            throw ShutterError.alreadyUsed
+        }
+
+        let record = ShutterRecord(dayKey: key, captureToken: token, consumedAt: now,
+                                   timeZoneID: (dayKeys.calendar ?? .current).timeZone.identifier)
+        context.insert(record)
+        do {
+            try beforeClaimSave?()
+            try context.save()
+        } catch {
+            context.rollback()
+            throw ShutterError.claimFailed
+        }
+        return (ShutterSnapshot(record), true)
+    }
+
+    func capture(using camera: any CameraCapturing, token: UUID = UUID()) async throws -> (ShutterSnapshot, Data) {
         do {
             try await camera.preflight()
         } catch {
             throw ShutterError.cameraUnavailable
         }
 
-        let now = clock.now
-        let key = dayKeys.key(for: now)
-        if try record(for: key) != nil { throw ShutterError.alreadyUsed }
-
-        let record = ShutterRecord(dayKey: key, captureToken: UUID(), consumedAt: now, timeZoneID: dayKeys.calendar.timeZone.identifier)
-        context.insert(record)
-        do {
-            try context.save()
-        } catch {
-            context.rollback()
-            throw ShutterError.claimFailed
-        }
+        let (claim, isNew) = try claim(token: token)
+        guard isNew else { throw ShutterError.alreadyUsed }
 
         do {
             let data = try await camera.capture()
             guard !data.isEmpty else { throw ShutterError.captureFailed }
+            guard let record = try fetchRecord(for: claim.dayKey) else { throw ShutterError.claimFailed }
             record.stateRaw = ShutterState.processing.rawValue
             try context.save()
-            return (record, data)
+            return (ShutterSnapshot(record), data)
         } catch {
-            record.stateRaw = ShutterState.failedConsumed.rawValue
-            record.lastError = "captureOrProcessing"
-            try? context.save()
+            if let record = try? fetchRecord(for: claim.dayKey) {
+                record.stateRaw = ShutterState.failedConsumed.rawValue
+                record.lastError = "captureOrProcessing"
+                try? context.save()
+            }
             throw ShutterError.captureFailed
         }
     }
 
     func markSaved(dayKey: String, pendingReveal: Bool) throws {
-        guard let record = try record(for: dayKey) else { throw ShutterError.claimFailed }
+        guard let record = try fetchRecord(for: dayKey) else { throw ShutterError.claimFailed }
         record.stateRaw = (pendingReveal ? ShutterState.pendingReveal : .revealed).rawValue
         try context.save()
     }
 
     func markDeleted(dayKey: String) throws {
-        guard let record = try record(for: dayKey) else { throw ShutterError.claimFailed }
+        guard let record = try fetchRecord(for: dayKey) else { throw ShutterError.claimFailed }
         record.stateRaw = ShutterState.deleted.rawValue
         try context.save()
     }
 
-    func recover() throws {
+    func markFailed(dayKey: String, reason: String) throws {
+        guard let record = try fetchRecord(for: dayKey) else { throw ShutterError.claimFailed }
+        record.stateRaw = ShutterState.failedConsumed.rawValue
+        record.lastError = reason
+        try context.save()
+    }
+
+    func recover(storage: PhotoStorageService? = nil) async throws {
         let records = try context.fetch(FetchDescriptor<ShutterRecord>())
-        for record in records where record.state == .capturing || record.state == .processing {
-            record.stateRaw = ShutterState.failedConsumed.rawValue
-            record.lastError = "interrupted"
+        for record in records {
+            if record.state == .capturing {
+                record.stateRaw = ShutterState.failedConsumed.rawValue
+                record.lastError = "interrupted"
+            } else if record.state == .processing {
+                let key = record.dayKey
+                let artwork = try context.fetch(FetchDescriptor<Artwork>(predicate: #Predicate { $0.dayKey == key })).first
+                if let artwork, let storage,
+                   let data = try? await storage.image(named: artwork.originalName), !data.isEmpty {
+                    record.stateRaw = (clock.now >= artwork.revealAt ? ShutterState.revealed : .pendingReveal).rawValue
+                } else {
+                    record.stateRaw = ShutterState.failedConsumed.rawValue
+                    record.lastError = "interrupted"
+                }
+            }
         }
         try context.save()
     }

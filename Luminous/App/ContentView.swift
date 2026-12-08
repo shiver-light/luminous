@@ -1,33 +1,74 @@
 import SwiftUI
+import UserNotifications
+import Combine
 
 enum LuminousTheme {
-    static let paper = Color(red: 247 / 255, green: 245 / 255, blue: 239 / 255)
-    static let forest = Color(red: 52 / 255, green: 75 / 255, blue: 65 / 255)
-    static let moss = Color(red: 232 / 255, green: 237 / 255, blue: 228 / 255)
-    static let muted = Color(red: 124 / 255, green: 131 / 255, blue: 123 / 255)
+    static let paper = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.12, green: 0.15, blue: 0.13, alpha: 1)
+            : UIColor(red: 0.97, green: 0.96, blue: 0.94, alpha: 1)
+    })
+    static let forest = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.68, green: 0.80, blue: 0.71, alpha: 1)
+            : UIColor(red: 0.20, green: 0.29, blue: 0.25, alpha: 1)
+    })
+    static let moss = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.18, green: 0.23, blue: 0.19, alpha: 1)
+            : UIColor(red: 0.91, green: 0.93, blue: 0.89, alpha: 1)
+    })
+    static let muted = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.69, green: 0.74, blue: 0.70, alpha: 1)
+            : UIColor(red: 0.49, green: 0.51, blue: 0.48, alpha: 1)
+    })
 }
 
 struct ContentView: View {
     var viewModel: InspirationViewModel?
+    var cameraViewModel: CameraViewModel?
+    var libraryViewModel: LibraryViewModel?
+    var settingsViewModel: SettingsViewModel?
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection = 0
+    private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     var body: some View {
         TabView(selection: $selection) {
-            NavigationStack { InspirationScreen(viewModel: viewModel, onOpenCamera: { selection = 1 }) }
+            NavigationStack { InspirationScreen(viewModel: viewModel, settingsViewModel: settingsViewModel,
+                                                 onOpenCamera: { selection = viewModel?.shutterState == nil ? 1 : 2 }) }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
-            NavigationStack { CameraScreen() }
+            NavigationStack { CameraScreen(viewModel: cameraViewModel) }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
-            NavigationStack { CalendarScreen() }
+            NavigationStack { CalendarScreen(viewModel: libraryViewModel) }
                 .tabItem { Label("时光", systemImage: "calendar") }.tag(2)
         }
         .tint(LuminousTheme.forest)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: selection)
+        .onChange(of: selection) { _, _ in Task { await refreshStatus() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task {
+                    await refreshStatus()
+                    if selection == 1 { await cameraViewModel?.prepare() }
+                }
+            }
+            if phase == .background { cameraViewModel?.camera.stop() }
+        }
+        .onReceive(refreshTimer) { _ in Task { await refreshStatus() } }
+    }
+
+    private func refreshStatus() async {
+        await libraryViewModel?.refresh()
+        await viewModel?.refresh()
     }
 }
 
 private struct InspirationScreen: View {
     var viewModel: InspirationViewModel?
+    var settingsViewModel: SettingsViewModel?
     let onOpenCamera: () -> Void
 
     var body: some View {
@@ -45,24 +86,24 @@ private struct InspirationScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
                 .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 16))
-                Text("今日快门 1/1").font(.subheadline)
+                Text(viewModel?.statusText ?? "今日快门状态读取中").font(.subheadline)
                 if let message = viewModel?.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
                 Button(action: onOpenCamera) {
-                    Text("去寻找灵光").frame(maxWidth: .infinity, minHeight: 44)
+                    Text(viewModel?.actionTitle ?? "去寻找灵光").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .accessibilityLabel("前往快门页面")
+                .accessibilityLabel(viewModel?.shutterState == nil ? "前往快门页面" : "查看摄影日历")
             }
             .padding(20)
         }
         .background(LuminousTheme.paper)
-        .task { viewModel?.refresh() }
+        .task { await viewModel?.refresh() }
         .navigationTitle("灵光摄影")
         .toolbar {
             NavigationLink {
-                SettingsScreen()
+                SettingsScreen(viewModel: settingsViewModel)
             } label: {
                 Image(systemName: "gearshape").frame(minWidth: 44, minHeight: 44)
             }
@@ -72,29 +113,263 @@ private struct InspirationScreen: View {
 }
 
 private struct CameraScreen: View {
+    var viewModel: CameraViewModel?
+    @AppStorage("shutterWarning") private var shutterWarning = true
+    @State private var showingConfirmation = false
     var body: some View {
-        ContentUnavailableView("相机准备中", systemImage: "camera.viewfinder", description: Text("摄影功能正在开发。"))
-            .navigationTitle("快门")
+        VStack(spacing: 20) {
+            if let viewModel, viewModel.isReady {
+                CameraPreview(camera: viewModel.camera)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+            } else if let data = viewModel?.imageData, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ContentUnavailableView("相机准备中", systemImage: "camera.viewfinder",
+                                       description: Text(viewModel?.status ?? "照片存储不可用。"))
+                    .frame(maxHeight: .infinity)
+            }
+            Text(viewModel?.status ?? "照片存储不可用。")
+                .font(.subheadline)
+                .accessibilityLabel(viewModel?.status ?? "照片存储不可用")
+            if viewModel?.permissionDenied == true {
+                Button("打开系统设置") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            }
+            if viewModel?.isReady == true {
+                Button(viewModel?.flashEnabled == true ? "闪光灯开" : "闪光灯关") {
+                    viewModel?.toggleFlash()
+                }
+                .accessibilityLabel("切换闪光灯")
+            }
+            Button {
+                if shutterWarning { showingConfirmation = true }
+                else { Task { await viewModel?.capture() } }
+            } label: {
+                Image(systemName: "circle.circle.fill")
+                    .font(.system(size: 72))
+                    .frame(minWidth: 88, minHeight: 88)
+            }
+            .disabled(viewModel?.isReady != true || viewModel?.isCapturing == true)
+            .accessibilityLabel("按下今日唯一快门")
+            .accessibilityHint("快门按下后不可重拍")
+        }
+        .padding(16)
+        .background(Color.black)
+        .foregroundStyle(.white)
+        .navigationTitle("快门")
+        .confirmationDialog("今天只有一次快门，按下后无法重拍。", isPresented: $showingConfirmation) {
+            Button("按下快门") { Task { await viewModel?.capture() } }
+            Button("继续构图", role: .cancel) { }
+        }
+        .task { await viewModel?.prepare() }
     }
 }
 
 private struct CalendarScreen: View {
+    var viewModel: LibraryViewModel?
+    @State private var month = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date()))!
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+
     var body: some View {
-        ContentUnavailableView("时光尚空", systemImage: "calendar", description: Text("你的摄影日历将在这里呈现。"))
-            .navigationTitle("时光")
+        VStack(spacing: 16) {
+            HStack {
+                Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("上个月")
+                Spacer()
+                Text(month, format: .dateTime.year().month()).font(.title2)
+                Spacer()
+                Button { shiftMonth(1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(Calendar.current.isDate(month, equalTo: Date(), toGranularity: .month))
+                    .accessibilityLabel("下个月")
+            }
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(0..<7) { index in
+                    Text(Calendar.current.veryShortStandaloneWeekdaySymbols[(Calendar.current.firstWeekday - 1 + index) % 7])
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(0..<leadingDays, id: \.self) { _ in Color.clear.frame(height: 56) }
+                ForEach(1...daysInMonth, id: \.self) { day in
+                    let date = Calendar.current.date(byAdding: .day, value: day - 1, to: month)!
+                    let key = DayKeyProvider().key(for: date)
+                    let entry = viewModel?.entries[key]
+                    NavigationLink {
+                        PhotoDetailScreen(dayKey: key, viewModel: viewModel)
+                    } label: {
+                        ZStack(alignment: .topLeading) {
+                            if let data = entry?.thumbnail, let image = UIImage(data: data) {
+                                Image(uiImage: image).resizable().scaledToFill()
+                            } else {
+                                RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss)
+                            }
+                            Text("\(day)")
+                                .font(.caption.weight(.semibold))
+                                .padding(4)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                            if entry?.state == .pendingReveal {
+                                Image(systemName: "film").frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else if entry?.state == .deleted {
+                                Image(systemName: "trash").frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else if entry?.state == .failedConsumed {
+                                Image(systemName: "exclamationmark.triangle").frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else if entry == nil && Calendar.current.isDateInToday(date) {
+                                Image(systemName: "camera").frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                        }
+                        .frame(height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .disabled(entry?.state != .revealed || date > Date())
+                    .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
+                }
+            }
+            Spacer()
+            if let error = viewModel?.errorMessage { Text(error).foregroundStyle(.red) }
+        }
+        .padding(20)
+        .background(LuminousTheme.paper)
+        .navigationTitle("时光")
+        .task { await viewModel?.refresh(visibleMonth: month) }
+    }
+
+    private var daysInMonth: Int { Calendar.current.range(of: .day, in: .month, for: month)!.count }
+    private var leadingDays: Int {
+        let weekday = Calendar.current.component(.weekday, from: month)
+        return (weekday - Calendar.current.firstWeekday + 7) % 7
+    }
+    private func shiftMonth(_ amount: Int) {
+        month = Calendar.current.date(byAdding: .month, value: amount, to: month)!
+        Task { await viewModel?.refresh(visibleMonth: month) }
+    }
+    private func statusText(_ state: ShutterState?) -> String {
+        switch state {
+        case .revealed: "已显影"
+        case .pendingReveal: "等待显影"
+        case .failedConsumed: "拍摄失败，快门已使用"
+        case .deleted: "作品已删除"
+        case .capturing, .processing: "拍摄处理中"
+        case nil: "未拍摄"
+        }
+    }
+}
+
+private struct PhotoDetailScreen: View {
+    let dayKey: String
+    var viewModel: LibraryViewModel?
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingDelete = false
+    @State private var showingOriginal = false
+    @State private var exportURL: URL?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                } else {
+                    ProgressView("读取作品中")
+                }
+                Text(viewModel?.selectedPrompt ?? "").font(.system(.title2, design: .serif))
+                Text(dayKey).font(.subheadline).foregroundStyle(.secondary)
+                if let viewModel {
+                    Toggle("胶片滤镜", isOn: Binding(get: { viewModel.adjustments.film }, set: { viewModel.adjustments.film = $0 }))
+                    adjustmentSlider("曝光", value: Binding(get: { viewModel.adjustments.exposure }, set: { viewModel.adjustments.exposure = $0 }), range: -2...2)
+                    adjustmentSlider("对比度", value: Binding(get: { viewModel.adjustments.contrast }, set: { viewModel.adjustments.contrast = $0 }), range: 0.5...1.5)
+                    adjustmentSlider("饱和度", value: Binding(get: { viewModel.adjustments.saturation }, set: { viewModel.adjustments.saturation = $0 }), range: 0...2)
+                    adjustmentSlider("色温", value: Binding(get: { viewModel.adjustments.warmth }, set: { viewModel.adjustments.warmth = $0 }), range: -1...1)
+                    adjustmentSlider("锐度", value: Binding(get: { viewModel.adjustments.sharpness }, set: { viewModel.adjustments.sharpness = $0 }), range: 0...1)
+                    adjustmentSlider("高光", value: Binding(get: { viewModel.adjustments.highlights }, set: { viewModel.adjustments.highlights = $0 }), range: 0...1)
+                    adjustmentSlider("阴影", value: Binding(get: { viewModel.adjustments.shadows }, set: { viewModel.adjustments.shadows = $0 }), range: 0...1)
+                    Button("保存调整") { Task { await viewModel.applyAdjustments() } }
+                    Button(showingOriginal ? "查看调整效果" : "查看原图") {
+                        showingOriginal.toggle()
+                        Task { await viewModel.preview(original: showingOriginal) }
+                    }
+                    Button("恢复原图") {
+                        viewModel.adjustments = ImageAdjustments()
+                        Task { await viewModel.applyAdjustments() }
+                    }
+                    HStack {
+                        Button("导出原图") { Task { exportURL = await viewModel.export(original: true) } }
+                        Button("导出调整后") { Task { exportURL = await viewModel.export(original: false) } }
+                    }
+                    if let exportURL { ShareLink(item: exportURL) { Text("分享作品") } }
+                    Button("删除作品", role: .destructive) { showingDelete = true }
+                }
+            }
+            .padding(20)
+        }
+        .navigationTitle("作品详情")
+        .task { await viewModel?.open(dayKey: dayKey) }
+        .confirmationDialog("删除作品后无法恢复，今日快门也不会返还。", isPresented: $showingDelete) {
+            Button("删除作品", role: .destructive) {
+                Task {
+                    await viewModel?.deleteSelected()
+                    if viewModel?.selectedArtwork == nil { dismiss() }
+                }
+            }
+            Button("取消", role: .cancel) { }
+        }
+    }
+
+    private func adjustmentSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading) {
+            Text(title)
+            Slider(value: value, in: range).accessibilityLabel(title)
+        }
     }
 }
 
 private struct SettingsScreen: View {
+    var viewModel: SettingsViewModel?
+    @AppStorage("delayReveal") private var delayReveal = false
+    @AppStorage("revealHour") private var revealHour = 20
+    @AppStorage("revealMinute") private var revealMinute = 0
+    @AppStorage("notifyReveal") private var notifyReveal = false
+    @AppStorage("shutterWarning") private var shutterWarning = true
+    @AppStorage("saveToLibrary") private var saveToLibrary = false
+
     var body: some View {
         List {
+            Section("显影") {
+                Toggle("延迟显影", isOn: $delayReveal)
+                if delayReveal {
+                    Picker("显影小时", selection: $revealHour) {
+                        ForEach(0..<24) { Text("\($0) 时").tag($0) }
+                    }
+                    Picker("显影分钟", selection: $revealMinute) {
+                        ForEach(0..<60) { Text("\($0) 分").tag($0) }
+                    }
+                    Toggle("显影完成提醒", isOn: $notifyReveal)
+                        .onChange(of: notifyReveal) { _, enabled in
+                            if enabled {
+                                Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
+                            }
+                        }
+                }
+            }
+            Section("拍摄") { Toggle("快门前不可逆提醒", isOn: $shutterWarning) }
+            Section("照片") {
+                Toggle("导出时保存到系统相册", isOn: $saveToLibrary)
+                HStack { Text("本机占用"); Spacer(); Text(viewModel?.storageDescription ?? "不可用") }
+                Button("清理导出缓存") { Task { await viewModel?.clearExportCache() } }
+            }
+            Section("隐私") {
+                Text("作品和命题仅保存在本机。灵光摄影不会上传照片，也不会请求位置或通讯录权限。")
+            }
             Section("关于") { Text("每天一个命题，一次快门，一首无字的诗。") }
+            if let error = viewModel?.errorMessage { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle("设置")
+        .task { await viewModel?.refreshStorage() }
     }
 }
 
-#Preview { ContentView(viewModel: nil) }
+#Preview { ContentView(viewModel: nil, cameraViewModel: nil, libraryViewModel: nil, settingsViewModel: nil) }
 
-#Preview("相机状态") { NavigationStack { CameraScreen() } }
-#Preview("日历空状态") { NavigationStack { CalendarScreen() } }
+#Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil) } }
+#Preview("日历空状态") { NavigationStack { CalendarScreen(viewModel: nil) } }

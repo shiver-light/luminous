@@ -13,6 +13,12 @@
 		A10000000000000000000001 /* PromptService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* PromptService.swift */; };
 		A10000000000000000000003 /* prompts.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* prompts.json */; };
 		A10000000000000000000005 /* ShutterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* ShutterService.swift */; };
+		A10000000000000000000007 /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000008 /* CameraService.swift */; };
+		A10000000000000000000009 /* PhotoStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* PhotoStorageService.swift */; };
+		A1000000000000000000000B /* CameraViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000C /* CameraViewModel.swift */; };
+		A1000000000000000000000D /* ImageProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000E /* ImageProcessingService.swift */; };
+		A1000000000000000000000F /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* LibraryViewModel.swift */; };
+		A10000000000000000000011 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* SettingsViewModel.swift */; };
 		4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */; };
 		4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */; };
 		4D5B236C30C7F5AE00AC1325 /* LuminousTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B236B30C7F5AE00AC1325 /* LuminousTests.swift */; };
@@ -45,6 +51,12 @@
 		A10000000000000000000002 /* PromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PromptService.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* prompts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/prompts.json; sourceTree = "<group>"; };
 		A10000000000000000000006 /* ShutterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ShutterService.swift; sourceTree = "<group>"; };
+		A10000000000000000000008 /* CameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/CameraService.swift; sourceTree = "<group>"; };
+		A1000000000000000000000A /* PhotoStorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PhotoStorageService.swift; sourceTree = "<group>"; };
+		A1000000000000000000000C /* CameraViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraViewModel.swift; sourceTree = "<group>"; };
+		A1000000000000000000000E /* ImageProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ImageProcessingService.swift; sourceTree = "<group>"; };
+		A10000000000000000000010 /* LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/LibraryViewModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsViewModel.swift; sourceTree = "<group>"; };
 		4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		4D5B236730C7F5AE00AC1325 /* LuminousTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LuminousTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -108,6 +120,12 @@
 				A10000000000000000000002 /* PromptService.swift */,
 				A10000000000000000000004 /* prompts.json */,
 				A10000000000000000000006 /* ShutterService.swift */,
+				A10000000000000000000008 /* CameraService.swift */,
+				A1000000000000000000000A /* PhotoStorageService.swift */,
+				A1000000000000000000000C /* CameraViewModel.swift */,
+				A1000000000000000000000E /* ImageProcessingService.swift */,
+				A10000000000000000000010 /* LibraryViewModel.swift */,
+				A10000000000000000000012 /* SettingsViewModel.swift */,
 				4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */,
 				4D5B236030C7F5AE00AC1325 /* Preview Content */,
 			);
@@ -275,6 +293,12 @@
 				4D5B235930C7F5AD00AC1325 /* LuminousApp.swift in Sources */,
 				A10000000000000000000001 /* PromptService.swift in Sources */,
 				A10000000000000000000005 /* ShutterService.swift in Sources */,
+				A10000000000000000000007 /* CameraService.swift in Sources */,
+				A10000000000000000000009 /* PhotoStorageService.swift in Sources */,
+				A1000000000000000000000B /* CameraViewModel.swift in Sources */,
+				A1000000000000000000000D /* ImageProcessingService.swift in Sources */,
+				A1000000000000000000000F /* LibraryViewModel.swift in Sources */,
+				A10000000000000000000011 /* SettingsViewModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -440,6 +464,7 @@
 				DEVELOPMENT_ASSET_PATHS = "\"Luminous/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "仅在您主动导出作品时保存到系统相册。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -470,6 +495,7 @@
 				DEVELOPMENT_ASSET_PATHS = "\"Luminous/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "仅在您主动导出作品时保存到系统相册。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
