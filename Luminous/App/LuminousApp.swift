@@ -17,6 +17,7 @@ struct LuminousApp: App {
         let schema = Schema([
             Item.self,
             DailyPrompt.self,
+            ShutterRecord.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
