@@ -280,7 +280,7 @@
 - 唯一快门不存在已知绕过入口。
 - 真机验证清单全部记录结果。
 
-2026-12-08 验证：iPhone 15（iOS 17.4）完整模拟器测试 16 项通过，iPhone SE（第 3 代）导航 UI 测试通过，Debug 与 Release 模拟器构建通过。真机验证清单见 `docs/DEVICE_VALIDATION.md`。本机无连接设备，所有清单项均为“待验证”。Release 构建仍有相机方向 API 的弃用警告；签名 Archive、TestFlight 和发布验收未执行。
+2026-12-08 验证：iPhone 15（iOS 17.4）完整模拟器测试 16 项通过，iPhone SE（第 3 代）导航 UI 测试通过，Debug 与 Release 模拟器构建通过，未签名的通用 iOS 设备 Release 构建通过。真机验证清单见 `docs/DEVICE_VALIDATION.md`。本机无连接设备，所有清单项均为“待验证”。Release 构建仍有相机方向 API 的弃用警告；签名 Archive、TestFlight 和发布验收未执行。
 
 ## 13. P10 TestFlight 与发布准备
 
