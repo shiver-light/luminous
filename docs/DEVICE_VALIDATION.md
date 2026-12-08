@@ -1,6 +1,6 @@
 # 真机验证清单
 
-状态：**全部待验证**。2026-12-08 执行 `xcrun devicectl list devices`，结果为 `No devices found`。模拟器无法代替真实相机。
+状态：**设备已连接，功能项目仍全部待验证**。2026-12-08 已识别并配对 iPhone 13 Pro Max（iOS 26.3，开发者模式已启用）；指定该设备的未签名构建通过。签名构建报错 `Signing for "Luminous" requires a development team`，Mac 钥匙串无可用开发签名身份，因此尚未安装 App。模拟器无法代替真实相机。
 
 | 项目 | 操作与预期 | 状态 |
 | --- | --- | --- |
