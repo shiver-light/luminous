@@ -280,7 +280,7 @@
 - 唯一快门不存在已知绕过入口。
 - 真机验证清单全部记录结果。
 
-2026-12-08 验证：iPhone 15（iOS 17.4）完整模拟器测试 17 项连续两次通过，iPhone SE（第 3 代）导航 UI 测试通过，Debug 与 Release 模拟器构建通过。真机适配后的导航 UI 测试在 iPhone 15 再次通过。已连接并配对 iPhone 13 Pro Max（iOS 26.3）；用户在 Xcode 工程中设置开发团队后，指定设备的签名 Debug 构建与安装通过。签名和描述文件检查通过，但首次启动被 iOS 以开发者描述文件未受信任为由拒绝；等待设备端信任操作，真机功能清单仍全部待验证。相机方向已改为 iOS 17 旋转协调器，Release 构建无编译警告。真机验证清单见 `docs/DEVICE_VALIDATION.md`；签名 Archive、TestFlight 和发布验收未执行。最近功能修正提交：`0c428c44ac36d5837ea7dc0dd95761632a368820`。设备状态记录提交：`ea42d456058d71be2915e1cd7066ab0874acffda`。
+2026-12-08 验证：iPhone 15（iOS 17.4）完整模拟器测试 17 项连续两次通过，iPhone SE（第 3 代）导航 UI 测试通过，Debug 与 Release 模拟器构建通过。真机适配后的导航 UI 测试在 iPhone 15 再次通过。已连接并配对 iPhone 13 Pro Max（iOS 26.3）；用户在 Xcode 工程中设置开发团队后，指定设备的签名 Debug 构建与安装通过。签名和描述文件检查通过，但首次启动被 iOS 以开发者描述文件未受信任为由拒绝；等待设备端信任操作，真机功能清单仍全部待验证。相机方向已改为 iOS 17 旋转协调器，Release 构建无编译警告。真机验证清单见 `docs/DEVICE_VALIDATION.md`；签名 Archive、TestFlight 和发布验收未执行。最近功能修正提交：`0c428c44ac36d5837ea7dc0dd95761632a368820`。设备状态记录提交：`ea42d456058d71be2915e1cd7066ab0874acffda`；签名安装及 UI 测试适配提交：`241714e8048a2fc151648dc078ffc3341e297ed9`。
 
 ## 13. P10 TestFlight 与发布准备
 
