@@ -10,8 +10,8 @@ import SwiftData
 
 @MainActor @main
 struct LuminousApp: App {
-    let sharedModelContainer: ModelContainer
-    let inspirationViewModel: InspirationViewModel
+    let sharedModelContainer: ModelContainer?
+    let inspirationViewModel: InspirationViewModel?
     let cameraViewModel: CameraViewModel?
     let libraryViewModel: LibraryViewModel?
     let settingsViewModel: SettingsViewModel?
@@ -39,15 +39,24 @@ struct LuminousApp: App {
                 settingsViewModel = nil
             }
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            sharedModelContainer = nil
+            inspirationViewModel = nil
+            cameraViewModel = nil
+            libraryViewModel = nil
+            settingsViewModel = nil
         }
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: inspirationViewModel, cameraViewModel: cameraViewModel,
-                        libraryViewModel: libraryViewModel, settingsViewModel: settingsViewModel)
+            if let sharedModelContainer, let inspirationViewModel {
+                ContentView(viewModel: inspirationViewModel, cameraViewModel: cameraViewModel,
+                            libraryViewModel: libraryViewModel, settingsViewModel: settingsViewModel)
+                    .modelContainer(sharedModelContainer)
+            } else {
+                ContentUnavailableView("本地数据暂时无法读取", systemImage: "externaldrive.badge.exclamationmark",
+                                       description: Text("请保留 App 数据，稍后重试或联系支持。卸载 App 可能删除本机照片。"))
+            }
         }
-        .modelContainer(sharedModelContainer)
     }
 }

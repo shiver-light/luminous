@@ -40,7 +40,7 @@ struct ContentView: View {
             NavigationStack { InspirationScreen(viewModel: viewModel, settingsViewModel: settingsViewModel,
                                                  onOpenCamera: { selection = viewModel?.shutterState == nil ? 1 : 2 }) }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
-            NavigationStack { CameraScreen(viewModel: cameraViewModel) }
+            NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title) }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
             NavigationStack { CalendarScreen(viewModel: libraryViewModel) }
                 .tabItem { Label("时光", systemImage: "calendar") }.tag(2)
@@ -115,10 +115,16 @@ private struct InspirationScreen: View {
 
 private struct CameraScreen: View {
     var viewModel: CameraViewModel?
+    var promptTitle: String?
     @AppStorage("shutterWarning") private var shutterWarning = true
     @State private var showingConfirmation = false
     var body: some View {
         VStack(spacing: 20) {
+            if let promptTitle {
+                Text("今日命题：\(promptTitle)")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if let viewModel, viewModel.isReady {
                 CameraPreview(camera: viewModel.camera)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -275,7 +281,11 @@ private struct PhotoDetailScreen: View {
                     ProgressView("读取作品中")
                 }
                 Text(viewModel?.selectedPrompt ?? "").font(.system(.title2, design: .serif))
-                Text(dayKey).font(.subheadline).foregroundStyle(.secondary)
+                if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
+                    Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text("已显影").font(.subheadline).foregroundStyle(.secondary)
+                }
                 if let viewModel {
                     Toggle("胶片滤镜", isOn: Binding(get: { viewModel.adjustments.film }, set: { viewModel.adjustments.film = $0 }))
                     adjustmentSlider("曝光", value: Binding(get: { viewModel.adjustments.exposure }, set: { viewModel.adjustments.exposure = $0 }), range: -2...2)
@@ -372,5 +382,5 @@ private struct SettingsScreen: View {
 
 #Preview { ContentView(viewModel: nil, cameraViewModel: nil, libraryViewModel: nil, settingsViewModel: nil) }
 
-#Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil) } }
+#Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil, promptTitle: nil) } }
 #Preview("日历空状态") { NavigationStack { CalendarScreen(viewModel: nil) } }
