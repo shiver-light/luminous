@@ -16,7 +16,7 @@
 
 ## 发布阻塞项
 
-- [ ] 确定正式 Bundle ID、Apple 开发团队 Team ID 与签名配置；当前工程保留原始占位 Bundle ID。已连接 iPhone 13 Pro Max，但签名构建因缺少 Team ID 失败，钥匙串无开发签名身份。
+- [ ] 确定正式 Bundle ID 与发布签名配置；当前工程仍使用原始占位 Bundle ID。用户已在 Xcode 中选择开发团队，签名 Debug 真机构建和安装通过；设备尚未信任开发者描述文件，首次启动被 iOS 拒绝。
 - [ ] 在真实 iPhone 完成 `docs/DEVICE_VALIDATION.md` 全部检查并修复问题。
 - [ ] 完成 VoiceOver、大字号、减少动态效果、大图内存与冷启动恢复人工验收。
 - [ ] 准备实际商店截图与对外隐私政策地址。
