@@ -280,7 +280,7 @@
 - 唯一快门不存在已知绕过入口。
 - 真机验证清单全部记录结果。
 
-2026-12-08 验证：iPhone 15（iOS 17.4）完整模拟器测试 17 项连续两次通过，iPhone SE（第 3 代）导航 UI 测试通过，Debug 与 Release 模拟器构建通过。真机适配后的导航 UI 测试在 iPhone 15 再次通过。已连接并配对 iPhone 13 Pro Max（iOS 26.3）；用户在 Xcode 工程中设置开发团队后，指定设备的签名 Debug 构建、安装和命令行启动通过，进程列表确认 App 运行。真机 XCUITest 首次因测试 Target 缺少 Team ID 失败；临时传入当前 Team ID 后，在重签 `XCUnit.framework` 时遇到 `errSecInternalComponent`。使用全新构建目录重试时多个 `codesign` 进程长时间等待，已中止并请用户检查 Mac 钥匙串授权提示；真机测试未执行。相机等真机功能仍待验证。相机方向已改为 iOS 17 旋转协调器，Release 构建无编译警告。真机验证清单见 `docs/DEVICE_VALIDATION.md`；签名 Archive、TestFlight 和发布验收未执行。最近功能修正提交：`0c428c44ac36d5837ea7dc0dd95761632a368820`。设备状态记录提交：`ea42d456058d71be2915e1cd7066ab0874acffda`；签名安装及 UI 测试适配提交：`241714e8048a2fc151648dc078ffc3341e297ed9`。
+2026-12-08 验证：iPhone 15（iOS 17.4）完整模拟器测试 17 项连续两次通过，iPhone SE（第 3 代）导航 UI 测试通过，Debug 与 Release 模拟器构建通过。真机适配后的导航 UI 测试在 iPhone 15 再次通过。已连接并配对 iPhone 13 Pro Max（iOS 26.3）；用户在 Xcode 工程中设置开发团队后，指定设备的签名 Debug 构建、安装和命令行启动通过，进程列表确认 App 运行。真机 XCUITest 首次因测试 Target 缺少 Team ID 失败；临时传入当前 Team ID 后，在重签 `XCUnit.framework` 时遇到 `errSecInternalComponent`。使用全新构建目录重试时多个 `codesign` 进程长时间等待，已中止并请用户检查 Mac 钥匙串授权提示；真机测试未执行。相机等真机功能仍待验证。相机方向已改为 iOS 17 旋转协调器，Release 构建无编译警告。真机验证清单见 `docs/DEVICE_VALIDATION.md`；签名 Archive、TestFlight 和发布验收未执行。最近功能修正提交：`0c428c44ac36d5837ea7dc0dd95761632a368820`。设备状态记录提交：`ea42d456058d71be2915e1cd7066ab0874acffda`；签名安装及 UI 测试适配提交：`241714e8048a2fc151648dc078ffc3341e297ed9`；真机启动及测试签名记录提交：`3e567aa2f7a0525bffc3f3352ccb650b539cd43a`。
 
 ## 13. P10 TestFlight 与发布准备
 
