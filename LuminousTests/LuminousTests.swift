@@ -67,7 +67,27 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(DayKeyProvider(calendar: west).key(for: date), "2024-02-29")
     }
 
-    func testShutterConcurrencyAndRecovery() async throws {
+    func testMonthLayoutHandlesLeapYearAndWeekStarts() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.firstWeekday = 2
+        let leapDate = ISO8601DateFormatter().date(from: "2024-02-15T12:00:00Z")!
+        let leap = MonthLayout(containing: leapDate, calendar: calendar)
+        XCTAssertEqual(leap.dayCount, 29)
+        XCTAssertEqual(leap.leadingBlankCount, 3)
+        XCTAssertEqual(DayKeyProvider(calendar: calendar).key(for: leap.date(for: 29)!), "2024-02-29")
+        XCTAssertNil(leap.date(for: 30))
+        let ordinaryDate = ISO8601DateFormatter().date(from: "2025-02-15T12:00:00Z")!
+        XCTAssertEqual(MonthLayout(containing: ordinaryDate, calendar: calendar).dayCount, 28)
+        let endDate = ISO8601DateFormatter().date(from: "2026-12-30T12:00:00Z")!
+        let december = MonthLayout(containing: endDate, calendar: calendar)
+        XCTAssertEqual(december.dayCount, 31)
+        XCTAssertEqual(DayKeyProvider(calendar: calendar).key(for: december.date(for: 31)!), "2026-12-31")
+        calendar.firstWeekday = 1
+        XCTAssertEqual(MonthLayout(containing: leapDate, calendar: calendar).leadingBlankCount, 4)
+    }
+
+    @MainActor func testShutterConcurrencyAndRecovery() async throws {
         let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
         let gate = ShutterGate(container: container, clock: clock)
@@ -85,7 +105,7 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(firstCount, 1)
 
         let dayKey = DayKeyProvider().key(for: clock.now)
-        try await gate.markDeleted(dayKey: dayKey)
+        try gate.markDeleted(dayKey: dayKey)
         let restarted = ShutterGate(container: container, clock: clock)
         do {
             _ = try await restarted.capture(using: camera)
@@ -97,22 +117,22 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(secondCount, 2)
     }
 
-    func testDuplicateClaimTokenIsIdempotent() async throws {
+    @MainActor func testDuplicateClaimTokenIsIdempotent() async throws {
         let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let gate = ShutterGate(container: container, clock: FakeClock(Date(timeIntervalSince1970: 1_700_000_000)))
         let token = UUID()
-        let first = try await gate.claim(token: token)
-        let repeatClaim = try await gate.claim(token: token)
+        let first = try gate.claim(token: token)
+        let repeatClaim = try gate.claim(token: token)
         XCTAssertTrue(first.isNew)
         XCTAssertFalse(repeatClaim.isNew)
         XCTAssertEqual(first.record.captureToken, repeatClaim.record.captureToken)
         do {
-            _ = try await gate.claim(token: UUID())
+            _ = try gate.claim(token: UUID())
             XCTFail("A second token must not claim the same day")
         } catch ShutterError.alreadyUsed { }
     }
 
-    func testClaimWriteFailureNeverCallsCamera() async throws {
+    @MainActor func testClaimWriteFailureNeverCallsCamera() async throws {
         let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let gate = ShutterGate(container: container, beforeClaimSave: { throw ShutterError.claimFailed })
         let camera = MockCameraService()
@@ -124,23 +144,23 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(count, 0)
     }
 
-    func testInterruptedClaimRemainsConsumedAfterRecovery() async throws {
+    @MainActor func testInterruptedClaimRemainsConsumedAfterRecovery() async throws {
         let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
         let first = ShutterGate(container: container, clock: clock)
-        _ = try await first.claim(token: UUID())
+        _ = try first.claim(token: UUID())
         let restarted = ShutterGate(container: container, clock: clock)
         try await restarted.recover()
         let key = DayKeyProvider().key(for: clock.now)
-        let record = try await restarted.record(for: key)
+        let record = try restarted.record(for: key)
         XCTAssertEqual(record?.state, .failedConsumed)
         do {
-            _ = try await restarted.claim(token: UUID())
+            _ = try restarted.claim(token: UUID())
             XCTFail("Recovery must not restore the shutter")
         } catch ShutterError.alreadyUsed { }
     }
 
-    func testPreflightFailureDoesNotConsumeAndPostClaimFailureDoes() async throws {
+    @MainActor func testPreflightFailureDoesNotConsumeAndPostClaimFailureDoes() async throws {
         let container = try ModelContainer(for: ShutterRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
         let gate = ShutterGate(container: container, clock: clock)
@@ -158,7 +178,7 @@ final class LuminousTests: XCTestCase {
             XCTFail("Failed capture should throw")
         } catch ShutterError.captureFailed { }
         let key = DayKeyProvider().key(for: clock.now)
-        let record = try await gate.record(for: key)
+        let record = try gate.record(for: key)
         XCTAssertEqual(record?.state, .failedConsumed)
         let failedCount = await camera.captureCount
         XCTAssertEqual(failedCount, 1)

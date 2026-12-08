@@ -61,7 +61,8 @@ protocol CameraCapturing: Sendable {
     func capture() async throws -> Data
 }
 
-actor ShutterGate {
+@MainActor
+final class ShutterGate {
     private let context: ModelContext
     private let clock: any Clock
     private let dayKeys: DayKeyProvider
@@ -69,7 +70,7 @@ actor ShutterGate {
 
     init(container: ModelContainer, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(),
          beforeClaimSave: (@Sendable () throws -> Void)? = nil) {
-        context = ModelContext(container)
+        context = container.mainContext
         self.clock = clock
         self.dayKeys = dayKeys
         self.beforeClaimSave = beforeClaimSave

@@ -3,6 +3,28 @@ import Observation
 import SwiftData
 import Photos
 
+struct MonthLayout {
+    let calendar: Calendar
+    let monthStart: Date
+
+    init(containing date: Date, calendar: Calendar = .current) {
+        self.calendar = calendar
+        monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: date))!
+    }
+
+    var dayCount: Int { calendar.range(of: .day, in: .month, for: monthStart)!.count }
+    var leadingBlankCount: Int {
+        (calendar.component(.weekday, from: monthStart) - calendar.firstWeekday + 7) % 7
+    }
+    var weekdaySymbols: [String] {
+        (0..<7).map { calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + $0) % 7] }
+    }
+    func date(for day: Int) -> Date? {
+        guard (1...dayCount).contains(day) else { return nil }
+        return calendar.date(byAdding: .day, value: day - 1, to: monthStart)
+    }
+}
+
 struct CalendarEntry {
     let dayKey: String
     let state: ShutterState
@@ -42,13 +64,13 @@ final class LibraryViewModel {
             }
             var mapped: [String: CalendarEntry] = [:]
             let photos = Dictionary(uniqueKeysWithValues: try artworks.all().map { ($0.dayKey, $0) })
-            for record in try await gate.allRecords() {
+            for record in try gate.allRecords() {
                 var state = record.state
                 var thumbnail: Data?
                 if let artwork = photos[record.dayKey], artwork.deletedAt == nil {
                     if clock.now >= artwork.revealAt {
                         if state == .pendingReveal {
-                            try await gate.markSaved(dayKey: record.dayKey, pendingReveal: false)
+                            try gate.markSaved(dayKey: record.dayKey, pendingReveal: false)
                             state = .revealed
                         }
                         if state == .revealed && record.dayKey.hasPrefix(visibleMonthPrefix) {
@@ -138,7 +160,7 @@ final class LibraryViewModel {
         guard let artwork = selectedArtwork else { return }
         do {
             try artworks.markDeleted(artwork, at: clock.now)
-            try await gate.markDeleted(dayKey: artwork.dayKey)
+            try gate.markDeleted(dayKey: artwork.dayKey)
             try await storage.delete(SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             selectedArtwork = nil
             selectedImage = nil

@@ -119,7 +119,7 @@ final class InspirationViewModel {
     func refresh() async {
         do {
             prompt = try service.today().prompt
-            shutterState = try await gate.record(for: DayKeyProvider().key(for: clock.now))?.state
+            shutterState = try gate.record(for: DayKeyProvider().key(for: clock.now))?.state
             errorMessage = nil
         } catch {
             errorMessage = PromptError.unavailable.localizedDescription

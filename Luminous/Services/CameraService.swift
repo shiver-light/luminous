@@ -10,6 +10,7 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     private let output = AVCapturePhotoOutput()
     private let queue = DispatchQueue(label: "luminous.camera.session")
     private var device: AVCaptureDevice?
+    private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var flashMode: AVCaptureDevice.FlashMode = .off
     private var configured = false
     private var delegate: PhotoDelegate?
@@ -39,6 +40,7 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
                         self.session.addInput(input)
                         self.session.addOutput(self.output)
                         self.device = device
+                        self.rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
                         self.session.commitConfiguration()
                         self.configured = true
                     }
@@ -56,7 +58,6 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     }
 
     func capture() async throws -> Data {
-        let deviceOrientation = await MainActor.run { UIDevice.current.orientation }
         return try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 guard self.session.isRunning, self.delegate == nil else {
@@ -65,12 +66,10 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
                 }
                 let settings = AVCapturePhotoSettings()
                 settings.flashMode = self.output.supportedFlashModes.contains(self.flashMode) ? self.flashMode : .off
-                if let connection = self.output.connection(with: .video) {
-                    switch deviceOrientation {
-                    case .landscapeLeft: connection.videoOrientation = .landscapeRight
-                    case .landscapeRight: connection.videoOrientation = .landscapeLeft
-                    case .portraitUpsideDown: connection.videoOrientation = .portraitUpsideDown
-                    default: connection.videoOrientation = .portrait
+                if let connection = self.output.connection(with: .video), let coordinator = self.rotationCoordinator {
+                    let angle = coordinator.videoRotationAngleForHorizonLevelCapture
+                    if connection.isVideoRotationAngleSupported(angle) {
+                        connection.videoRotationAngle = angle
                     }
                 }
                 let id = UUID()

@@ -74,7 +74,8 @@ private struct InspirationScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(Date.now, format: .dateTime.year().month().day().weekday())
+                Text(Date.now, format: Date.FormatStyle(date: .complete, time: .omitted)
+                    .locale(Locale(identifier: "zh_CN")))
                     .font(.subheadline).foregroundStyle(LuminousTheme.muted)
                 Text("今日灵光").font(.system(.largeTitle, design: .serif, weight: .semibold))
                 VStack(alignment: .leading, spacing: 16) {
@@ -181,6 +182,7 @@ private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
     @State private var month = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date()))!
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    private var layout: MonthLayout { MonthLayout(containing: month) }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -196,12 +198,12 @@ private struct CalendarScreen: View {
             }
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(0..<7) { index in
-                    Text(Calendar.current.veryShortStandaloneWeekdaySymbols[(Calendar.current.firstWeekday - 1 + index) % 7])
+                    Text(layout.weekdaySymbols[index])
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(0..<leadingDays, id: \.self) { _ in Color.clear.frame(height: 56) }
-                ForEach(1...daysInMonth, id: \.self) { day in
-                    let date = Calendar.current.date(byAdding: .day, value: day - 1, to: month)!
+                ForEach(0..<layout.leadingBlankCount, id: \.self) { _ in Color.clear.frame(height: 56) }
+                ForEach(1...layout.dayCount, id: \.self) { day in
+                    let date = layout.date(for: day)!
                     let key = DayKeyProvider().key(for: date)
                     let entry = viewModel?.entries[key]
                     NavigationLink {
@@ -243,11 +245,6 @@ private struct CalendarScreen: View {
         .task { await viewModel?.refresh(visibleMonth: month) }
     }
 
-    private var daysInMonth: Int { Calendar.current.range(of: .day, in: .month, for: month)!.count }
-    private var leadingDays: Int {
-        let weekday = Calendar.current.component(.weekday, from: month)
-        return (weekday - Calendar.current.firstWeekday + 7) % 7
-    }
     private func shiftMonth(_ amount: Int) {
         month = Calendar.current.date(byAdding: .month, value: amount, to: month)!
         Task { await viewModel?.refresh(visibleMonth: month) }

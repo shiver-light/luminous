@@ -36,7 +36,7 @@ final class CameraViewModel {
                 didRecover = true
             }
             let key = DayKeyProvider().key(for: clock.now)
-            if let record = try await gate.record(for: key) {
+            if let record = try gate.record(for: key) {
                 isReady = false
                 switch record.state {
                 case .pendingReveal: status = "今日作品正在等待显影。"
@@ -86,7 +86,7 @@ final class CameraViewModel {
                                   revealAt: revealAt)
             try artworks.insert(artwork)
             let pending = clock.now < revealAt
-            try await gate.markSaved(dayKey: claim.dayKey, pendingReveal: pending)
+            try gate.markSaved(dayKey: claim.dayKey, pendingReveal: pending)
             if pending {
                 imageData = nil
                 status = "作品将在设定时间显影。"
@@ -109,10 +109,10 @@ final class CameraViewModel {
         } catch {
             status = (error as? LocalizedError)?.errorDescription ?? "快门已按下，但作品未能成功保存。"
             let key = claimedDayKey ?? DayKeyProvider().key(for: clock.now)
-            if (try? await gate.record(for: key)) != nil {
+            if (try? gate.record(for: key)) != nil {
                 isReady = false
                 if claimedDayKey != nil {
-                    try? await gate.markFailed(dayKey: key, reason: "saveOrProcessing")
+                    try? gate.markFailed(dayKey: key, reason: "saveOrProcessing")
                 }
                 camera.stop()
             }
