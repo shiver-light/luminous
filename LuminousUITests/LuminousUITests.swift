@@ -27,7 +27,14 @@ final class LuminousUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+        XCTAssertTrue(app.staticTexts["今日灵光"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["快门"].tap()
+        XCTAssertTrue(app.staticTexts["相机准备中"].exists)
+        app.tabBars.buttons["时光"].tap()
+        XCTAssertTrue(app.staticTexts["时光尚空"].exists)
+        app.tabBars.buttons["灵光"].tap()
+        app.buttons["设置"].tap()
+        XCTAssertTrue(app.navigationBars["设置"].exists)
     }
 
     func testLaunchPerformance() throws {
