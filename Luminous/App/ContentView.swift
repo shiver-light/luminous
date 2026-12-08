@@ -94,6 +94,7 @@ private struct InspirationScreen: View {
                     Text(viewModel?.actionTitle ?? "去寻找灵光").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(LuminousTheme.paper)
                 .accessibilityLabel(viewModel?.shutterState == nil ? "前往快门页面" : "查看摄影日历")
             }
             .padding(20)
