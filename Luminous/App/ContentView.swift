@@ -8,12 +8,13 @@ enum LuminousTheme {
 }
 
 struct ContentView: View {
+    var viewModel: InspirationViewModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection = 0
 
     var body: some View {
         TabView(selection: $selection) {
-            NavigationStack { InspirationScreen(onOpenCamera: { selection = 1 }) }
+            NavigationStack { InspirationScreen(viewModel: viewModel, onOpenCamera: { selection = 1 }) }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
             NavigationStack { CameraScreen() }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
@@ -26,6 +27,7 @@ struct ContentView: View {
 }
 
 private struct InspirationScreen: View {
+    var viewModel: InspirationViewModel?
     let onOpenCamera: () -> Void
 
     var body: some View {
@@ -36,13 +38,17 @@ private struct InspirationScreen: View {
                 Text("今日灵光").font(.system(.largeTitle, design: .serif, weight: .semibold))
                 VStack(alignment: .leading, spacing: 16) {
                     Text("DAILY INSPIRATION").font(.caption.weight(.semibold)).tracking(2)
-                    Text("今日命题即将呈现").font(.system(.title, design: .serif))
-                    Text("每天一个命题，一次快门，一首无字的诗。")
+                    Text(viewModel?.prompt?.title ?? "今日命题读取中")
+                        .font(.system(.title, design: .serif))
+                    Text(viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
                 .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 16))
                 Text("今日快门 1/1").font(.subheadline)
+                if let message = viewModel?.errorMessage {
+                    Text(message).foregroundStyle(.red)
+                }
                 Button(action: onOpenCamera) {
                     Text("去寻找灵光").frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -52,6 +58,7 @@ private struct InspirationScreen: View {
             .padding(20)
         }
         .background(LuminousTheme.paper)
+        .task { viewModel?.refresh() }
         .navigationTitle("灵光摄影")
         .toolbar {
             NavigationLink {
@@ -87,7 +94,7 @@ private struct SettingsScreen: View {
     }
 }
 
-#Preview { ContentView() }
+#Preview { ContentView(viewModel: nil) }
 
 #Preview("相机状态") { NavigationStack { CameraScreen() } }
 #Preview("日历空状态") { NavigationStack { CalendarScreen() } }

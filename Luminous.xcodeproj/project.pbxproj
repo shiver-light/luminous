@@ -10,6 +10,8 @@
 		4D5B235930C7F5AD00AC1325 /* LuminousApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235830C7F5AD00AC1325 /* LuminousApp.swift */; };
 		4D5B235B30C7F5AD00AC1325 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235A30C7F5AD00AC1325 /* ContentView.swift */; };
 		4D5B235D30C7F5AD00AC1325 /* Item.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235C30C7F5AD00AC1325 /* Item.swift */; };
+		A10000000000000000000001 /* PromptService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* PromptService.swift */; };
+		A10000000000000000000003 /* prompts.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* prompts.json */; };
 		4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */; };
 		4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */; };
 		4D5B236C30C7F5AE00AC1325 /* LuminousTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B236B30C7F5AE00AC1325 /* LuminousTests.swift */; };
@@ -39,6 +41,8 @@
 		4D5B235830C7F5AD00AC1325 /* LuminousApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/LuminousApp.swift; sourceTree = "<group>"; };
 		4D5B235A30C7F5AD00AC1325 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ContentView.swift; sourceTree = "<group>"; };
 		4D5B235C30C7F5AD00AC1325 /* Item.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Item.swift; sourceTree = "<group>"; };
+		A10000000000000000000002 /* PromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PromptService.swift; sourceTree = "<group>"; };
+		A10000000000000000000004 /* prompts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/prompts.json; sourceTree = "<group>"; };
 		4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		4D5B236730C7F5AE00AC1325 /* LuminousTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LuminousTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -99,6 +103,8 @@
 				4D5B235830C7F5AD00AC1325 /* LuminousApp.swift */,
 				4D5B235A30C7F5AD00AC1325 /* ContentView.swift */,
 				4D5B235C30C7F5AD00AC1325 /* Item.swift */,
+				A10000000000000000000002 /* PromptService.swift */,
+				A10000000000000000000004 /* prompts.json */,
 				4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */,
 				4D5B236030C7F5AE00AC1325 /* Preview Content */,
 			);
@@ -236,6 +242,7 @@
 			files = (
 				4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */,
 				4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */,
+				A10000000000000000000003 /* prompts.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -263,6 +270,7 @@
 				4D5B235B30C7F5AD00AC1325 /* ContentView.swift in Sources */,
 				4D5B235D30C7F5AD00AC1325 /* Item.swift in Sources */,
 				4D5B235930C7F5AD00AC1325 /* LuminousApp.swift in Sources */,
+				A10000000000000000000001 /* PromptService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

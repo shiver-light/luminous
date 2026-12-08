@@ -8,24 +8,30 @@
 import SwiftUI
 import SwiftData
 
-@main
+@MainActor @main
 struct LuminousApp: App {
-    var sharedModelContainer: ModelContainer = {
+    let sharedModelContainer: ModelContainer
+    let inspirationViewModel: InspirationViewModel
+
+    init() {
         let schema = Schema([
             Item.self,
+            DailyPrompt.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
+            sharedModelContainer = container
+            inspirationViewModel = InspirationViewModel(service: PromptService(context: container.mainContext))
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
-    }()
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(viewModel: inspirationViewModel)
         }
         .modelContainer(sharedModelContainer)
     }
