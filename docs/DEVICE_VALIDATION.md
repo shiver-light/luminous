@@ -1,6 +1,12 @@
 # 真机验证清单
 
-状态：**设备已连接，App 已安装且命令行启动成功；相机功能仍待验证**。2026-12-08 已识别并配对 iPhone 13 Pro Max（iOS 26.3，开发者模式已启用）。用户在 Xcode 工程中设置开发团队后，指定设备的签名 Debug 构建及安装通过。首次启动曾被 iOS 以开发者描述文件未受信任为由拒绝，随后 `devicectl device process launch` 成功，设备进程列表确认 App 正在运行。真机 XCUITest 尚未运行：测试 Target 首次缺少 Team ID；临时传入当前 Team ID 后，Xcode 在重签 `XCUnit.framework` 时遇到 `errSecInternalComponent`。使用全新构建目录重试时多个 `codesign` 进程长时间等待，已中止本次测试并请用户检查 Mac 钥匙串授权提示。模拟器无法代替真实相机。
+状态：**设备已连接，App 已安装并启动；真机导航 UI 测试 1 项、单元测试 11 项通过；相机功能仍待验证**。2026-12-08 已识别并配对 iPhone 13 Pro Max（iOS 26.3，开发者模式已启用）。用户在 Xcode 工程中设置开发团队后，指定设备的签名 Debug 构建及安装通过。首次启动曾被 iOS 以开发者描述文件未受信任为由拒绝，随后 `devicectl device process launch` 成功。单线程 `build-for-testing` 通过，`test-without-building` 的真机结果包显示导航 UI 测试 1 项与单元测试 11 项成功。该导航测试会进入快门页，但不验证实时画面，也不按快门。模拟器及自动化导航测试不能代替真实相机人工验证。
+
+| 自动化项目 | 结果 |
+| --- | --- |
+| 真机 Debug 签名构建、安装与启动 | 通过（iPhone 13 Pro Max，iOS 26.3） |
+| 真机导航 UI 测试 | 1 项通过 |
+| 真机单元测试 | 11 项通过 |
 
 | 项目 | 操作与预期 | 状态 |
 | --- | --- | --- |
