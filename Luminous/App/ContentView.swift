@@ -313,6 +313,12 @@ private struct PhotoDetailScreen: View {
         }
         .navigationTitle("作品详情")
         .task { await viewModel?.open(dayKey: dayKey) }
+        .task(id: viewModel?.adjustments) {
+            await viewModel?.updatePreview()
+        }
+        .onChange(of: viewModel?.adjustments) { _, _ in
+            showingOriginal = false
+        }
         .confirmationDialog("删除作品后无法恢复，今日快门也不会返还。", isPresented: $showingDelete) {
             Button("删除作品", role: .destructive) {
                 Task {

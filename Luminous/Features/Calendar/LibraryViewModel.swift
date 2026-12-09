@@ -40,6 +40,9 @@ final class LibraryViewModel {
     private let clock: any Clock
     private let context: ModelContext
     private var visibleMonthPrefix: String
+    private var previewSource: Data?
+    private var previewVersion = 0
+    private var refreshVersion = 0
 
     var entries: [String: CalendarEntry] = [:]
     var selectedImage: Data?
@@ -58,6 +61,8 @@ final class LibraryViewModel {
     }
 
     func refresh(visibleMonth: Date? = nil) async {
+        refreshVersion += 1
+        let version = refreshVersion
         do {
             if let visibleMonth {
                 visibleMonthPrefix = String(DayKeyProvider().key(for: visibleMonth).prefix(7))
@@ -74,7 +79,14 @@ final class LibraryViewModel {
                             state = .revealed
                         }
                         if state == .revealed && record.dayKey.hasPrefix(visibleMonthPrefix) {
-                            thumbnail = try? await storage.image(named: artwork.thumbnailName, thumbnail: true)
+                            if let source = try? await storage.image(named: artwork.thumbnailName, thumbnail: true) {
+                                let savedAdjustments = artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }
+                                if let savedAdjustments, savedAdjustments != ImageAdjustments() {
+                                    thumbnail = (try? await processing.render(original: source, adjustments: savedAdjustments)) ?? source
+                                } else {
+                                    thumbnail = source
+                                }
+                            }
                         }
                     } else {
                         state = .pendingReveal
@@ -82,16 +94,20 @@ final class LibraryViewModel {
                 }
                 mapped[record.dayKey] = CalendarEntry(dayKey: record.dayKey, state: state, thumbnail: thumbnail)
             }
+            guard !Task.isCancelled, version == refreshVersion else { return }
             entries = mapped
             errorMessage = nil
         } catch {
-            errorMessage = "摄影日历暂时无法读取。"
+            if version == refreshVersion { errorMessage = "摄影日历暂时无法读取。" }
         }
     }
 
     func open(dayKey: String) async {
+        previewVersion += 1
+        let version = previewVersion
         selectedImage = nil
         selectedArtwork = nil
+        previewSource = nil
         do {
             guard let artwork = try artworks.record(for: dayKey),
                   artwork.deletedAt == nil, clock.now >= artwork.revealAt else { return }
@@ -100,7 +116,11 @@ final class LibraryViewModel {
             selectedPrompt = prompt?.title ?? "当日命题"
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
             let original = try await storage.image(named: artwork.originalName)
-            selectedImage = adjustments == ImageAdjustments() ? original : try await processing.render(original: original, adjustments: adjustments)
+            let source = try await processing.previewSource(from: original)
+            guard version == previewVersion else { return }
+            previewSource = source
+            let rendered = adjustments == ImageAdjustments() ? source : try await processing.render(original: source, adjustments: adjustments)
+            if version == previewVersion { selectedImage = rendered }
         } catch {
             errorMessage = "作品暂时无法读取，原图可能已丢失。"
         }
@@ -109,22 +129,42 @@ final class LibraryViewModel {
     func applyAdjustments() async {
         guard let artwork = selectedArtwork else { return }
         do {
-            let original = try await storage.image(named: artwork.originalName)
-            selectedImage = adjustments == ImageAdjustments() ? original : try await processing.render(original: original, adjustments: adjustments)
             try artworks.updateAdjustments(artwork, data: JSONEncoder().encode(adjustments))
+            await updatePreview()
+            await refresh()
         } catch {
             errorMessage = "图像调整未能保存。"
         }
     }
 
-    func preview(original: Bool) async {
-        guard let artwork = selectedArtwork else { return }
+    func updatePreview() async {
+        guard let source = previewSource else { return }
+        previewVersion += 1
+        let version = previewVersion
+        let current = adjustments
         do {
-            let data = try await storage.image(named: artwork.originalName)
-            selectedImage = original || adjustments == ImageAdjustments()
-                ? data : try await processing.render(original: data, adjustments: adjustments)
+            let data = current == ImageAdjustments() ? source : try await processing.render(original: source, adjustments: current)
+            guard !Task.isCancelled, version == previewVersion else { return }
+            selectedImage = data
+            errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
-            errorMessage = "作品预览暂时不可用。"
+            if version == previewVersion { errorMessage = "作品预览暂时不可用。" }
+        }
+    }
+
+    func preview(original: Bool) async {
+        guard let source = previewSource else { return }
+        previewVersion += 1
+        let version = previewVersion
+        do {
+            let current = adjustments
+            let data = original || current == ImageAdjustments()
+                ? source : try await processing.render(original: source, adjustments: current)
+            if version == previewVersion { selectedImage = data }
+        } catch {
+            if version == previewVersion { errorMessage = "作品预览暂时不可用。" }
         }
     }
 
@@ -164,6 +204,8 @@ final class LibraryViewModel {
             try await storage.delete(SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             selectedArtwork = nil
             selectedImage = nil
+            previewSource = nil
+            previewVersion += 1
             await refresh()
         } catch {
             errorMessage = "作品删除未完成，请稍后重试。"

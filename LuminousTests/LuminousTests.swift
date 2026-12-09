@@ -205,6 +205,58 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(afterEditing, original)
     }
 
+    @MainActor func testFilmAdjustmentUpdatesPreviewBeforeSaving() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 160, height: 120))
+        let original = renderer.jpegData(withCompressionQuality: 0.95) { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 40, y: 30, width: 80, height: 60))
+        }
+        let saved = try await storage.save(data: original)
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let key = DayKeyProvider().key(for: clock.now)
+        let artwork = Artwork(dayKey: key, originalName: saved.originalName,
+                              thumbnailName: saved.thumbnailName, capturedAt: clock.now,
+                              revealAt: clock.now)
+        let record = ShutterRecord(dayKey: key, captureToken: UUID(), consumedAt: clock.now,
+                                   timeZoneID: "UTC")
+        record.stateRaw = ShutterState.revealed.rawValue
+        container.mainContext.insert(record)
+        container.mainContext.insert(artwork)
+        try container.mainContext.save()
+
+        let library = LibraryViewModel(container: container, storage: storage, clock: clock)
+        await library.refresh()
+        let thumbnailBefore = try XCTUnwrap(library.entries[key]?.thumbnail)
+        await library.open(dayKey: key)
+        let before = try XCTUnwrap(library.selectedImage)
+        library.adjustments.film = true
+        await library.updatePreview()
+        let after = try XCTUnwrap(library.selectedImage)
+        XCTAssertNotEqual(after, before)
+        XCTAssertNil(artwork.adjustmentsData)
+        let storedOriginal = try await storage.image(named: saved.originalName)
+        XCTAssertEqual(storedOriginal, original)
+
+        await library.applyAdjustments()
+        XCTAssertNotNil(artwork.adjustmentsData)
+        let thumbnailAfter = try XCTUnwrap(library.entries[key]?.thumbnail)
+        XCTAssertNotEqual(thumbnailAfter, thumbnailBefore)
+        let storedThumbnail = try await storage.image(named: saved.thumbnailName, thumbnail: true)
+        XCTAssertEqual(storedThumbnail, thumbnailBefore)
+        let reopened = LibraryViewModel(container: container, storage: storage, clock: clock)
+        await reopened.refresh()
+        XCTAssertEqual(reopened.entries[key]?.thumbnail, thumbnailAfter)
+        await reopened.open(dayKey: key)
+        XCTAssertTrue(reopened.adjustments.film)
+    }
+
     @MainActor func testPendingRevealDoesNotExposeThumbnailAcrossDays() async throws {
         let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))

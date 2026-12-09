@@ -1,5 +1,6 @@
 import CoreImage
 import Foundation
+import ImageIO
 import UIKit
 
 struct ImageAdjustments: Codable, Equatable, Sendable {
@@ -18,7 +19,21 @@ enum ImageProcessingError: Error { case invalidImage, renderingFailed }
 actor ImageProcessingService {
     private let context = CIContext()
 
+    func previewSource(from original: Data) throws -> Data {
+        guard let source = CGImageSourceCreateWithData(original as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1600,
+                kCGImageSourceCreateThumbnailWithTransform: true
+              ] as CFDictionary),
+              let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.9) else {
+            throw ImageProcessingError.invalidImage
+        }
+        return data
+    }
+
     func render(original: Data, adjustments: ImageAdjustments) throws -> Data {
+        try Task.checkCancellation()
         guard var image = CIImage(data: original) else { throw ImageProcessingError.invalidImage }
         if adjustments.film {
             image = image.applyingFilter("CIPhotoEffectTransfer")
@@ -37,6 +52,7 @@ actor ImageProcessingService {
             "inputHighlightAmount": adjustments.highlights,
             "inputShadowAmount": adjustments.shadows
         ])
+        try Task.checkCancellation()
         guard let rendered = context.createCGImage(image, from: image.extent),
               let data = UIImage(cgImage: rendered).jpegData(compressionQuality: 0.9) else {
             throw ImageProcessingError.renderingFailed
