@@ -140,12 +140,27 @@ private struct CameraScreen: View {
     var promptTitle: String?
     @AppStorage("shutterWarning") private var shutterWarning = true
     @State private var showingConfirmation = false
+    @State private var showingZoomSlider = false
     var body: some View {
         VStack(spacing: 20) {
-            if let promptTitle {
-                Text("今日命题：\(promptTitle)")
-                    .font(.subheadline.weight(.medium))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                if let promptTitle {
+                    Text("今日命题：\(promptTitle)")
+                        .font(.subheadline.weight(.medium))
+                }
+                Spacer(minLength: 8)
+                if let viewModel, viewModel.isReady {
+                    Button { viewModel.toggleFlash() } label: {
+                        Image(systemName: viewModel.flashEnabled ? "bolt.fill" : "bolt.slash.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .background(.white.opacity(0.14), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(viewModel.flashEnabled ? Color.yellow : .white)
+                    .accessibilityLabel(viewModel.flashEnabled ? "关闭闪光灯" : "打开闪光灯")
+                    .accessibilityValue(viewModel.flashEnabled ? "已开启" : "已关闭")
+                }
             }
             if let viewModel, viewModel.isReady {
                 CameraPreview(camera: viewModel.camera, zoomFactor: viewModel.zoomFactor,
@@ -171,31 +186,32 @@ private struct CameraScreen: View {
                     }
                 }
             }
-            if viewModel?.isReady == true {
-                if let viewModel, viewModel.maximumZoomFactor > 1 {
-                    HStack(spacing: 12) {
-                        Button("1×") { viewModel.setZoom(1) }
-                            .accessibilityLabel("一倍变焦")
-                        if viewModel.maximumZoomFactor >= 2 {
-                            Button("2×") { viewModel.setZoom(2) }
-                                .accessibilityLabel("二倍变焦")
-                        }
-                        Slider(value: Binding(
-                            get: { Double(viewModel.zoomFactor) },
-                            set: { viewModel.setZoom(CGFloat($0)) }
-                        ), in: 1...Double(viewModel.maximumZoomFactor))
-                            .accessibilityLabel("变焦倍率")
-                            .accessibilityValue(String(format: "%.1f 倍", Double(viewModel.zoomFactor)))
-                        Text(String(format: "%.1f×", Double(viewModel.zoomFactor)))
-                            .monospacedDigit()
-                            .frame(minWidth: 48)
+            if let viewModel, viewModel.isReady, viewModel.maximumZoomFactor > 1 {
+                HStack(spacing: 8) {
+                    zoomButton("1×", factor: 1, label: "一倍变焦", viewModel: viewModel)
+                    if viewModel.maximumZoomFactor >= 2 {
+                        zoomButton("2×", factor: 2, label: "二倍变焦", viewModel: viewModel)
                     }
-                    .font(.subheadline)
+                    Button { showingZoomSlider.toggle() } label: {
+                        Text(String(format: "%.1f×", Double(viewModel.zoomFactor)))
+                            .font(.subheadline.monospacedDigit())
+                            .frame(minWidth: 48, minHeight: 44)
+                            .padding(.horizontal, 5)
+                            .background(.white.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("当前倍率，展开精细变焦")
+                    .accessibilityValue(String(format: "%.1f 倍", Double(viewModel.zoomFactor)))
+                    .accessibilityIdentifier("zoomValue")
                 }
-                Button(viewModel?.flashEnabled == true ? "闪光灯开" : "闪光灯关") {
-                    viewModel?.toggleFlash()
+                if showingZoomSlider {
+                    Slider(value: Binding(
+                        get: { Double(viewModel.zoomFactor) },
+                        set: { viewModel.setZoom(CGFloat($0)) }
+                    ), in: 1...Double(viewModel.maximumZoomFactor))
+                        .accessibilityLabel("变焦倍率")
+                        .accessibilityValue(String(format: "%.1f 倍", Double(viewModel.zoomFactor)))
                 }
-                .accessibilityLabel("切换闪光灯")
             }
             Button {
                 if shutterWarning { showingConfirmation = true }
@@ -219,6 +235,21 @@ private struct CameraScreen: View {
             Button("继续构图", role: .cancel) { }
         }
         .task { await viewModel?.prepare() }
+    }
+
+    @MainActor private func zoomButton(_ title: String, factor: CGFloat, label: String, viewModel: CameraViewModel) -> some View {
+        let selected = abs(viewModel.zoomFactor - factor) < 0.05
+        return Button { viewModel.setZoom(factor) } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(selected ? Color.black : .white)
+                .frame(width: 44, height: 44)
+                .background(selected ? Color.white : Color.white.opacity(0.14), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 

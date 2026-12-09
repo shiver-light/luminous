@@ -53,16 +53,19 @@ final class LuminousUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         app.tabBars.buttons["快门"].tap()
-        let slider = app.sliders["变焦倍率"]
-        guard slider.waitForExistence(timeout: 10) else {
+        let zoomValue = app.buttons["zoomValue"]
+        guard zoomValue.waitForExistence(timeout: 10) else {
             throw XCTSkip("今日快门已使用，或相机权限与设备未就绪")
         }
         let preview = app.otherElements["cameraPreview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        let before = slider.value as? String
+        let before = zoomValue.value as? String
+        app.buttons["二倍变焦"].tap()
+        XCTAssertNotEqual(zoomValue.value as? String, before)
+        app.buttons["一倍变焦"].tap()
         preview.pinch(withScale: 2, velocity: 1)
         let changed = NSPredicate(format: "value != %@", before ?? "")
-        expectation(for: changed, evaluatedWith: slider)
+        expectation(for: changed, evaluatedWith: zoomValue)
         waitForExpectations(timeout: 5)
         #endif
     }
