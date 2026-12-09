@@ -127,7 +127,8 @@ private struct CameraScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let viewModel, viewModel.isReady {
-                CameraPreview(camera: viewModel.camera)
+                CameraPreview(camera: viewModel.camera, zoomFactor: viewModel.zoomFactor,
+                              onZoomChanged: { viewModel.setZoom($0) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             } else if let data = viewModel?.imageData, let image = UIImage(data: data) {
@@ -149,6 +150,26 @@ private struct CameraScreen: View {
                 }
             }
             if viewModel?.isReady == true {
+                if let viewModel, viewModel.maximumZoomFactor > 1 {
+                    HStack(spacing: 12) {
+                        Button("1×") { viewModel.setZoom(1) }
+                            .accessibilityLabel("一倍变焦")
+                        if viewModel.maximumZoomFactor >= 2 {
+                            Button("2×") { viewModel.setZoom(2) }
+                                .accessibilityLabel("二倍变焦")
+                        }
+                        Slider(value: Binding(
+                            get: { Double(viewModel.zoomFactor) },
+                            set: { viewModel.setZoom(CGFloat($0)) }
+                        ), in: 1...Double(viewModel.maximumZoomFactor))
+                            .accessibilityLabel("变焦倍率")
+                            .accessibilityValue(String(format: "%.1f 倍", Double(viewModel.zoomFactor)))
+                        Text(String(format: "%.1f×", Double(viewModel.zoomFactor)))
+                            .monospacedDigit()
+                            .frame(minWidth: 48)
+                    }
+                    .font(.subheadline)
+                }
                 Button(viewModel?.flashEnabled == true ? "闪光灯开" : "闪光灯关") {
                     viewModel?.toggleFlash()
                 }

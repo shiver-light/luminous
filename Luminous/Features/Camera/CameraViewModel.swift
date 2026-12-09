@@ -20,6 +20,8 @@ final class CameraViewModel {
     var imageData: Data?
     var permissionDenied = false
     var flashEnabled = false
+    var zoomFactor: CGFloat = 1
+    var maximumZoomFactor: CGFloat = 1
 
     init(container: ModelContainer, camera: CameraService, storage: PhotoStorageService, clock: any Clock = SystemClock()) {
         self.camera = camera
@@ -53,6 +55,8 @@ final class CameraViewModel {
                 return
             }
             try await camera.preflight()
+            maximumZoomFactor = await camera.maximumZoomFactor()
+            camera.zoom(to: zoomFactor)
             isReady = true
             permissionDenied = false
             status = "今日只有一次快门，请认真构图。"
@@ -126,6 +130,12 @@ final class CameraViewModel {
     func toggleFlash() {
         flashEnabled.toggle()
         camera.setFlash(flashEnabled ? .on : .off)
+    }
+
+    func setZoom(_ factor: CGFloat) {
+        guard isReady else { return }
+        zoomFactor = min(max(factor, 1), maximumZoomFactor)
+        camera.zoom(to: zoomFactor)
     }
 
     private func revealDate(after capturedAt: Date) -> Date {

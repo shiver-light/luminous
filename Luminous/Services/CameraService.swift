@@ -131,6 +131,14 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
         }
     }
 
+    func maximumZoomFactor() async -> CGFloat {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                continuation.resume(returning: min(self.device?.activeFormat.videoMaxZoomFactor ?? 1, 8))
+            }
+        }
+    }
+
     fileprivate func attach(to layer: AVCaptureVideoPreviewLayer) {
         layer.session = session
         layer.videoGravity = .resizeAspectFill
@@ -151,20 +159,32 @@ private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
 
 struct CameraPreview: UIViewRepresentable {
     let camera: CameraService
+    let zoomFactor: CGFloat
+    let onZoomChanged: (CGFloat) -> Void
 
     func makeUIView(context: Context) -> PreviewUIView {
         let view = PreviewUIView()
         view.camera = camera
+        view.onZoomChanged = onZoomChanged
+        view.zoomFactor = zoomFactor
+        view.isAccessibilityElement = true
+        view.accessibilityIdentifier = "cameraPreview"
+        view.accessibilityLabel = "相机取景"
         camera.attach(to: view.previewLayer)
         return view
     }
 
-    func updateUIView(_ view: PreviewUIView, context: Context) { }
+    func updateUIView(_ view: PreviewUIView, context: Context) {
+        view.onZoomChanged = onZoomChanged
+        view.zoomFactor = zoomFactor
+    }
 }
 
 final class PreviewUIView: UIView {
     var camera: CameraService?
-    private var zoomFactor: CGFloat = 1
+    var zoomFactor: CGFloat = 1
+    var onZoomChanged: ((CGFloat) -> Void)?
+    private var pinchStartZoom: CGFloat = 1
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
 
@@ -181,10 +201,10 @@ final class PreviewUIView: UIView {
     }
 
     @objc private func zoom(_ gesture: UIPinchGestureRecognizer) {
-        if gesture.state == .changed {
-            camera?.zoom(to: zoomFactor * gesture.scale)
-        } else if gesture.state == .ended {
-            zoomFactor = min(max(zoomFactor * gesture.scale, 1), 8)
+        if gesture.state == .began {
+            pinchStartZoom = zoomFactor
+        } else if gesture.state == .changed || gesture.state == .ended {
+            onZoomChanged?(pinchStartZoom * gesture.scale)
         }
     }
 }

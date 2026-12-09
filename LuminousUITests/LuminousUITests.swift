@@ -45,4 +45,25 @@ final class LuminousUITests: XCTestCase {
             }
         }
     }
+
+    func testPinchZoomOnPhysicalCamera() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("模拟器没有真实相机")
+        #else
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["快门"].tap()
+        let slider = app.sliders["变焦倍率"]
+        guard slider.waitForExistence(timeout: 10) else {
+            throw XCTSkip("今日快门已使用，或相机权限与设备未就绪")
+        }
+        let preview = app.otherElements["cameraPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        let before = slider.value as? String
+        preview.pinch(withScale: 2, velocity: 1)
+        let changed = NSPredicate(format: "value != %@", before ?? "")
+        expectation(for: changed, evaluatedWith: slider)
+        waitForExpectations(timeout: 5)
+        #endif
+    }
 }
