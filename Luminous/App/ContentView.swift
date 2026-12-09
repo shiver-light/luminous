@@ -350,6 +350,60 @@ private struct CalendarScreen: View {
     }
 }
 
+private enum AdjustmentTool: String, CaseIterable, Identifiable {
+    case exposure, contrast, saturation, warmth, sharpness, highlights, shadows
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .exposure: "曝光"
+        case .contrast: "对比度"
+        case .saturation: "饱和度"
+        case .warmth: "色温"
+        case .sharpness: "锐度"
+        case .highlights: "高光"
+        case .shadows: "阴影"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .exposure: "plusminus"
+        case .contrast: "circle.lefthalf.filled"
+        case .saturation: "drop.fill"
+        case .warmth: "thermometer.medium"
+        case .sharpness: "circle.dotted"
+        case .highlights: "sun.max"
+        case .shadows: "moon"
+        }
+    }
+
+    var range: ClosedRange<Double> {
+        switch self {
+        case .exposure: -2...2
+        case .contrast: 0.5...1.5
+        case .saturation: 0...2
+        case .warmth: -1...1
+        case .sharpness: 0...1
+        case .highlights: 0...1
+        case .shadows: 0...1
+        }
+    }
+
+    var keyPath: WritableKeyPath<ImageAdjustments, Double> {
+        switch self {
+        case .exposure: \.exposure
+        case .contrast: \.contrast
+        case .saturation: \.saturation
+        case .warmth: \.warmth
+        case .sharpness: \.sharpness
+        case .highlights: \.highlights
+        case .shadows: \.shadows
+        }
+    }
+}
+
 private struct PhotoDetailScreen: View {
     let dayKey: String
     var viewModel: LibraryViewModel?
@@ -357,50 +411,35 @@ private struct PhotoDetailScreen: View {
     @State private var showingDelete = false
     @State private var showingOriginal = false
     @State private var exportURL: URL?
+    @State private var selectedTool: AdjustmentTool = .exposure
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFit()
-                } else {
-                    ProgressView("读取作品中")
-                }
+        VStack(spacing: 0) {
+            if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("作品照片")
+            } else {
+                ProgressView("读取作品中")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            VStack(spacing: 4) {
                 Text(viewModel?.selectedPrompt ?? "")
                     .font(LuminousTypography.detailPrompt)
                 if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
                     Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
                         .font(LuminousTypography.supporting).foregroundStyle(.secondary)
-                    Text("已显影").font(LuminousTypography.supporting).foregroundStyle(.secondary)
-                }
-                if let viewModel {
-                    Toggle("胶片滤镜", isOn: Binding(get: { viewModel.adjustments.film }, set: { viewModel.adjustments.film = $0 }))
-                    adjustmentSlider("曝光", value: Binding(get: { viewModel.adjustments.exposure }, set: { viewModel.adjustments.exposure = $0 }), range: -2...2)
-                    adjustmentSlider("对比度", value: Binding(get: { viewModel.adjustments.contrast }, set: { viewModel.adjustments.contrast = $0 }), range: 0.5...1.5)
-                    adjustmentSlider("饱和度", value: Binding(get: { viewModel.adjustments.saturation }, set: { viewModel.adjustments.saturation = $0 }), range: 0...2)
-                    adjustmentSlider("色温", value: Binding(get: { viewModel.adjustments.warmth }, set: { viewModel.adjustments.warmth = $0 }), range: -1...1)
-                    adjustmentSlider("锐度", value: Binding(get: { viewModel.adjustments.sharpness }, set: { viewModel.adjustments.sharpness = $0 }), range: 0...1)
-                    adjustmentSlider("高光", value: Binding(get: { viewModel.adjustments.highlights }, set: { viewModel.adjustments.highlights = $0 }), range: 0...1)
-                    adjustmentSlider("阴影", value: Binding(get: { viewModel.adjustments.shadows }, set: { viewModel.adjustments.shadows = $0 }), range: 0...1)
-                    Button("保存调整") { Task { await viewModel.applyAdjustments() } }
-                    Button(showingOriginal ? "查看调整效果" : "查看原图") {
-                        showingOriginal.toggle()
-                        Task { await viewModel.preview(original: showingOriginal) }
-                    }
-                    Button("恢复原图") {
-                        viewModel.adjustments = ImageAdjustments()
-                        Task { await viewModel.applyAdjustments() }
-                    }
-                    HStack {
-                        Button("导出原图") { Task { exportURL = await viewModel.export(original: true) } }
-                        Button("导出调整后") { Task { exportURL = await viewModel.export(original: false) } }
-                    }
-                    if let exportURL { ShareLink(item: exportURL) { Text("分享作品") } }
-                    Button("删除作品", role: .destructive) { showingDelete = true }
                 }
             }
-            .padding(20)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            if let viewModel, viewModel.selectedArtwork != nil {
+                editorPanel(viewModel)
+            }
         }
+        .background(LuminousTheme.paper)
         .navigationTitle("作品详情")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel?.open(dayKey: dayKey) }
@@ -421,11 +460,108 @@ private struct PhotoDetailScreen: View {
         }
     }
 
-    private func adjustmentSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
-        VStack(alignment: .leading) {
-            Text(title).font(LuminousTypography.supporting)
-            Slider(value: value, in: range).accessibilityLabel(title)
+    @MainActor private func editorPanel(_ viewModel: LibraryViewModel) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                Button {
+                    showingOriginal.toggle()
+                    Task { await viewModel.preview(original: showingOriginal) }
+                } label: {
+                    Image(systemName: "square.on.square")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityLabel(showingOriginal ? "查看调整效果" : "查看原图")
+                Button {
+                    viewModel.adjustments = ImageAdjustments()
+                    Task { await viewModel.applyAdjustments() }
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityLabel("恢复原图")
+                Button { Task { await viewModel.applyAdjustments() } } label: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityLabel("保存调整")
+                Menu {
+                    Button("导出调整后") { Task { exportURL = await viewModel.export(original: false) } }
+                    Button("导出原图") { Task { exportURL = await viewModel.export(original: true) } }
+                    if let exportURL {
+                        ShareLink(item: exportURL) { Label("分享已导出的作品", systemImage: "square.and.arrow.up") }
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityLabel("导出与分享")
+                Menu {
+                    Button("删除作品", role: .destructive) { showingDelete = true }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityLabel("更多操作")
+            }
+            .font(.system(size: 21, weight: .regular))
+            .buttonStyle(.plain)
+            .foregroundStyle(LuminousTheme.forest)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    editTool("胶片", symbol: "camera.filters", selected: viewModel.adjustments.film) {
+                        viewModel.adjustments.film.toggle()
+                    }
+                    ForEach(AdjustmentTool.allCases) { tool in
+                        editTool(tool.title, symbol: tool.symbol, selected: selectedTool == tool) {
+                            selectedTool = tool
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            HStack(spacing: 12) {
+                Text(selectedTool.title)
+                    .font(LuminousTypography.eyebrow)
+                    .frame(width: 48, alignment: .leading)
+                Slider(value: adjustmentBinding(selectedTool, viewModel), in: selectedTool.range)
+                    .accessibilityLabel(selectedTool.title)
+                Text(String(format: "%.1f", viewModel.adjustments[keyPath: selectedTool.keyPath]))
+                    .font(LuminousTypography.eyebrow.monospacedDigit())
+                    .frame(width: 32, alignment: .trailing)
+            }
+            .padding(.horizontal, 16)
+            Text("调整即时预览，点击勾选图标保存。")
+                .font(LuminousTypography.eyebrow)
+                .foregroundStyle(.secondary)
+            if let error = viewModel.errorMessage {
+                Text(error).font(LuminousTypography.eyebrow).foregroundStyle(.red)
+            }
         }
+        .padding(.vertical, 10)
+        .background(.regularMaterial)
+    }
+
+    private func editTool(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18))
+                    .frame(width: 42, height: 42)
+                    .background(selected ? LuminousTheme.moss : Color.clear, in: Circle())
+                Text(title).font(LuminousTypography.eyebrow)
+            }
+            .foregroundStyle(selected ? LuminousTheme.forest : .secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(selected ? "已选择" : "未选择")
+    }
+
+    @MainActor private func adjustmentBinding(_ tool: AdjustmentTool, _ viewModel: LibraryViewModel) -> Binding<Double> {
+        Binding(
+            get: { viewModel.adjustments[keyPath: tool.keyPath] },
+            set: { viewModel.adjustments[keyPath: tool.keyPath] = $0 }
+        )
     }
 }
 
