@@ -10,25 +10,33 @@ struct ContentView: View {
     var settingsViewModel: SettingsViewModel?
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = 0
+    @State private var calendarNavigation = CalendarMonthNavigation()
     private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     var body: some View {
         TabView(selection: $selection) {
             NavigationStack { InspirationScreen(viewModel: viewModel, settingsViewModel: settingsViewModel,
                                                  onOpenCamera: { selection = viewModel?.shutterState == nil ? 1 : 2 })
+                .toolbar(.hidden, for: .tabBar)
+                .background(NativeTabBarHider().frame(width: 0, height: 0))
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
                 .toolbar(.hidden, for: .tabBar)
             NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title)
+                .toolbar(.hidden, for: .tabBar)
+                .background(NativeTabBarHider().frame(width: 0, height: 0))
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
                 .toolbar(.hidden, for: .tabBar)
-            NavigationStack { CalendarScreen(viewModel: libraryViewModel)
+            NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation)
+                .toolbar(.hidden, for: .tabBar)
+                .background(NativeTabBarHider().frame(width: 0, height: 0))
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("时光", systemImage: "calendar") }.tag(2)
                 .toolbar(.hidden, for: .tabBar)
         }
         .tint(LuminousTheme.forest)
+        .toolbar(.hidden, for: .tabBar)
         .onChange(of: selection) { _, _ in Task { await refreshStatus() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -43,14 +51,17 @@ struct ContentView: View {
     }
 
     private var floatingBar: some View {
-        FloatingTabBar(selection: $selection)
+        FloatingTabBar(selection: $selection) { tag in
+            if tag == 2 { calendarNavigation.returnToCurrentMonth() }
+        }
             .padding(.horizontal, LuminousSpacing.large)
             .padding(.bottom, LuminousSpacing.small)
             .frame(maxWidth: .infinity)
     }
 
     @MainActor private func refreshStatus() async {
-        await libraryViewModel?.refresh()
+        calendarNavigation.syncWithClock()
+        await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
         await viewModel?.refresh()
         if selection == 1, cameraViewModel?.todayState == .pendingReveal {
             await cameraViewModel?.prepare()
@@ -310,76 +321,271 @@ private struct CameraScreen: View {
 
 private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
-    @State private var month = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date()))!
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-    private var layout: MonthLayout { MonthLayout(containing: month) }
+    @Binding var navigation: CalendarMonthNavigation
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPickerOpen = false
+    @State private var isYearGridOpen = false
+    private let pickerColumns = Array(repeating: GridItem(.flexible(), spacing: LuminousSpacing.small), count: 3)
+    private var layout: MonthLayout { MonthLayout(containing: navigation.selectedDate, calendar: navigation.calendar) }
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left") }
+        ScrollView {
+            VStack(spacing: LuminousSpacing.medium) {
+            HStack(spacing: 0) {
+                Button { shiftMonth(-1) } label: {
+                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                }
                     .accessibilityLabel("上个月")
                 Spacer()
-                Text(month, format: .dateTime.year().month())
-                    .font(LuminousTypography.section)
+                Button(action: togglePicker) {
+                    HStack(spacing: LuminousSpacing.small) {
+                        Text(navigation.selectedDate, format: .dateTime.month().year())
+                            .font(LuminousTypography.section)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .rotationEffect(.degrees(isPickerOpen ? 180 : 0))
+                    }
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("年月选择")
+                .accessibilityValue(navigation.selectedDate.formatted(.dateTime.year().month()))
+                .accessibilityHint(isPickerOpen ? "收起年月选择器" : "展开年月选择器")
                 Spacer()
-                Button { shiftMonth(1) } label: { Image(systemName: "chevron.right") }
-                    .disabled(Calendar.current.isDate(month, equalTo: Date(), toGranularity: .month))
+                Button { shiftMonth(1) } label: {
+                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                }
+                    .disabled(!navigation.canAdvance)
                     .accessibilityLabel("下个月")
             }
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(0..<7) { index in
-                    Text(layout.weekdaySymbols[index])
-                        .font(LuminousTypography.eyebrow).foregroundStyle(.secondary)
-                }
-                ForEach(0..<layout.leadingBlankCount, id: \.self) { _ in Color.clear.frame(height: 56) }
-                ForEach(1...layout.dayCount, id: \.self) { day in
-                    let date = layout.date(for: day)!
-                    let key = DayKeyProvider().key(for: date)
-                    let entry = viewModel?.entries[key]
-                    NavigationLink {
-                        PhotoDetailScreen(dayKey: key, viewModel: viewModel)
-                    } label: {
-                        ZStack(alignment: .topLeading) {
-                            if let data = entry?.thumbnail, let image = UIImage(data: data) {
-                                Image(uiImage: image).resizable().scaledToFill()
-                            } else {
-                                RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss)
-                            }
-                            Text("\(day)")
-                                .font(LuminousTypography.eyebrow)
-                                .padding(4)
-                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
-                            if entry?.state == .pendingReveal {
-                                Image(systemName: "film").frame(maxWidth: .infinity, maxHeight: .infinity)
-                            } else if entry?.state == .deleted {
-                                Image(systemName: "trash").frame(maxWidth: .infinity, maxHeight: .infinity)
-                            } else if entry?.state == .failedConsumed {
-                                Image(systemName: "exclamationmark.triangle").frame(maxWidth: .infinity, maxHeight: .infinity)
-                            } else if entry == nil && Calendar.current.isDateInToday(date) {
-                                Image(systemName: "camera").frame(maxWidth: .infinity, maxHeight: .infinity)
-                            }
-                        }
-                        .frame(height: 56)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .disabled(entry?.state != .revealed || date > Date())
-                    .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
+            .foregroundStyle(LuminousTheme.ink)
+
+            ZStack(alignment: .top) {
+                calendarGrid
+                    .id(navigation.selected)
+                if isPickerOpen {
+                    Color.black.opacity(0.001)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: closePicker)
+                        .zIndex(1)
+                    monthPicker
+                        .transition(.opacity)
+                        .zIndex(2)
                 }
             }
-            Spacer()
             if let error = viewModel?.errorMessage { Text(error).foregroundStyle(.red) }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.extraLarge)
+            .frame(maxWidth: .infinity)
         }
-        .padding(20)
+        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
+            guard !isPickerOpen, abs(value.translation.width) > abs(value.translation.height) * 1.2 else { return }
+            shiftMonth(value.translation.width < 0 ? 1 : -1)
+        })
         .background(LuminousTheme.paper)
         .navigationTitle("时光")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel?.refresh(visibleMonth: month) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("今月") { goToCurrentMonth() }
+                    .foregroundStyle(navigation.isCurrentMonth ? LuminousTheme.muted : LuminousTheme.forest)
+                    .disabled(navigation.isCurrentMonth)
+                    .accessibilityIdentifier("returnToCurrentMonth")
+                    .accessibilityHint("返回系统当前年月")
+            }
+        }
+        .task(id: navigation.selected) { await viewModel?.refresh(visibleMonth: navigation.selectedDate) }
+    }
+
+    @MainActor private var calendarGrid: some View {
+        VStack(spacing: LuminousSpacing.small) {
+            HStack(spacing: LuminousSpacing.unit) {
+                ForEach(0..<7) { index in
+                    Text(layout.weekdaySymbols[index])
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(0..<((layout.leadingBlankCount + layout.dayCount + 6) / 7), id: \.self) { week in
+                HStack(spacing: LuminousSpacing.unit) {
+                    ForEach(0..<7, id: \.self) { column in
+                        let day = week * 7 + column - layout.leadingBlankCount + 1
+                        if (1...layout.dayCount).contains(day) {
+                            dayCell(day).frame(maxWidth: .infinity)
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 56)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor private func dayCell(_ day: Int) -> some View {
+        let date = layout.date(for: day)!
+        let key = DayKeyProvider().key(for: date)
+        let entry = viewModel?.entries[key]
+        return NavigationLink {
+            PhotoDetailScreen(dayKey: key, viewModel: viewModel)
+        } label: {
+            ZStack(alignment: .topLeading) {
+                if let data = entry?.thumbnail, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss)
+                }
+                Text("\(day)")
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.ink)
+                    .padding(4)
+                    .background(LuminousTheme.paper.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
+                if entry?.state == .pendingReveal {
+                    Image(systemName: "film").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if entry?.state == .deleted {
+                    Image(systemName: "trash").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if entry?.state == .failedConsumed {
+                    Image(systemName: "exclamationmark.triangle").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if entry == nil && navigation.calendar.isDate(date, inSameDayAs: navigation.now) {
+                    Image(systemName: "camera").frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .disabled(entry?.state != .revealed || date > navigation.now)
+        .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
+    }
+
+    private var monthPicker: some View {
+        VStack(spacing: LuminousSpacing.medium) {
+            HStack(spacing: 0) {
+                Button {
+                    if isYearGridOpen { _ = navigation.stepYearPage(-1) }
+                    else { _ = navigation.stepPickerYear(-1) }
+                } label: {
+                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                }
+                .disabled(isYearGridOpen ? navigation.yearPageStart <= 1 : navigation.pickerYear <= 1)
+                .accessibilityLabel(isYearGridOpen ? "更早年份" : "上一年")
+                Spacer()
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { isYearGridOpen.toggle() }
+                } label: {
+                    HStack(spacing: LuminousSpacing.unit) {
+                        Text(String(navigation.pickerYear))
+                            .font(LuminousTypography.section)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 10, weight: .semibold))
+                            .rotationEffect(.degrees(isYearGridOpen ? 180 : 0))
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityLabel("选择年份")
+                .accessibilityValue(String(navigation.pickerYear))
+                Spacer()
+                Button {
+                    if isYearGridOpen { _ = navigation.stepYearPage(1) }
+                    else { _ = navigation.stepPickerYear(1) }
+                } label: {
+                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                }
+                .disabled(isYearGridOpen ? navigation.yearPageStart + 12 > navigation.current.year : !navigation.canAdvancePickerYear)
+                .accessibilityLabel(isYearGridOpen ? "较近年份" : "下一年")
+            }
+            if isYearGridOpen { yearGrid }
+            else { monthGrid }
+        }
+        .padding(LuminousSpacing.medium)
+        .background(LuminousTheme.paper, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(LuminousTheme.divider, lineWidth: 1))
+        .padding(.horizontal, LuminousSpacing.small)
+    }
+
+    private var monthGrid: some View {
+        LazyVGrid(columns: pickerColumns, spacing: LuminousSpacing.small) {
+            ForEach(1...12, id: \.self) { month in
+                let selected = navigation.selected == YearMonth(year: navigation.pickerYear, month: month)
+                let future = YearMonth(year: navigation.pickerYear, month: month) > navigation.current
+                Button {
+                    if navigation.selectMonth(month) {
+                        isPickerOpen = false
+                        isYearGridOpen = false
+                    }
+                } label: {
+                    Text("\(month)月")
+                        .font(LuminousTypography.control)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(selected ? Color.white : LuminousTheme.ink)
+                        .background(selected ? LuminousTheme.filmSurface : LuminousTheme.pickerTile,
+                                    in: RoundedRectangle(cornerRadius: 8))
+                }
+                .disabled(future)
+                .opacity(future ? 0.4 : 1)
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+            }
+        }
+    }
+
+    private var yearGrid: some View {
+        LazyVGrid(columns: pickerColumns, spacing: LuminousSpacing.small) {
+            ForEach(0..<12, id: \.self) { offset in
+                let year = navigation.yearPageStart + offset
+                let selected = year == navigation.pickerYear
+                Button {
+                    if navigation.selectYear(year) {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { isYearGridOpen = false }
+                    }
+                } label: {
+                    Text(String(year))
+                        .font(LuminousTypography.control.monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(selected ? Color.white : LuminousTheme.ink)
+                        .background(selected ? LuminousTheme.filmSurface : LuminousTheme.pickerTile,
+                                    in: RoundedRectangle(cornerRadius: 8))
+                }
+                .disabled(year > navigation.current.year)
+                .opacity(year > navigation.current.year ? 0.4 : 1)
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+            }
+        }
+    }
+
+    private func togglePicker() {
+        if !isPickerOpen { _ = navigation.selectYear(navigation.selected.year) }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+            isPickerOpen.toggle()
+            isYearGridOpen = false
+        }
+    }
+
+    private func closePicker() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+            isPickerOpen = false
+            isYearGridOpen = false
+        }
     }
 
     private func shiftMonth(_ amount: Int) {
-        month = Calendar.current.date(byAdding: .month, value: amount, to: month)!
-        Task { await viewModel?.refresh(visibleMonth: month) }
+        _ = navigation.shift(amount)
+        if isPickerOpen { closePicker() }
+    }
+
+    private func goToCurrentMonth() {
+        navigation.returnToCurrentMonth()
+        closePicker()
     }
     private func statusText(_ state: ShutterState?) -> String {
         switch state {
@@ -783,4 +989,6 @@ private struct SettingsScreen: View {
 #Preview { ContentView(viewModel: nil, cameraViewModel: nil, libraryViewModel: nil, settingsViewModel: nil) }
 
 #Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil, promptTitle: nil) } }
-#Preview("日历空状态") { NavigationStack { CalendarScreen(viewModel: nil) } }
+#Preview("日历空状态") {
+    NavigationStack { CalendarScreen(viewModel: nil, navigation: .constant(CalendarMonthNavigation())) }
+}

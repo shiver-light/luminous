@@ -33,6 +33,10 @@ enum LuminousTheme {
     )
     static let filmBrown = Color(red: 180 / 255, green: 154 / 255, blue: 115 / 255)
     static let filmSurface = Color(red: 34 / 255, green: 40 / 255, blue: 34 / 255)
+    static let pickerTile = semantic(
+        light: UIColor(red: 240 / 255, green: 241 / 255, blue: 236 / 255, alpha: 1),
+        dark: UIColor(red: 62 / 255, green: 69 / 255, blue: 63 / 255, alpha: 1)
+    )
 }
 
 enum LuminousSpacing {

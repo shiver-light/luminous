@@ -85,6 +85,70 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(DayKeyProvider(calendar: calendar).key(for: december.date(for: 31)!), "2026-12-31")
         calendar.firstWeekday = 1
         XCTAssertEqual(MonthLayout(containing: leapDate, calendar: calendar).leadingBlankCount, 4)
+        let october = ISO8601DateFormatter().date(from: "2026-10-15T12:00:00Z")!
+        let octoberLayout = MonthLayout(containing: october, calendar: calendar)
+        XCTAssertEqual(octoberLayout.leadingBlankCount, 4)
+        XCTAssertEqual(octoberLayout.dayCount, 31)
+        XCTAssertEqual(DayKeyProvider(calendar: calendar).key(for: octoberLayout.date(for: 1)!), "2026-10-01")
+    }
+
+    func testCalendarMonthNavigationCrossesYearsAndRejectsFuture() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-01-15T12:00:00Z")!)
+        var navigation = CalendarMonthNavigation(clock: clock, calendarProvider: { calendar })
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2026, month: 1))
+        XCTAssertFalse(navigation.shift(1))
+        XCTAssertTrue(navigation.shift(-1))
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2025, month: 12))
+        XCTAssertTrue(navigation.shift(1))
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2026, month: 1))
+        XCTAssertFalse(navigation.selectMonth(2))
+        XCTAssertFalse(navigation.selectYear(2027))
+        XCTAssertTrue(navigation.selectYear(2024))
+        XCTAssertTrue(navigation.selectMonth(2))
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2024, month: 2))
+        XCTAssertEqual(MonthLayout(containing: navigation.selectedDate, calendar: calendar).dayCount, 29)
+        XCTAssertTrue(navigation.selectYear(1900))
+        XCTAssertTrue(navigation.selectMonth(1))
+        XCTAssertEqual(navigation.selected, YearMonth(year: 1900, month: 1))
+        XCTAssertTrue(navigation.selectYear(2026))
+        XCTAssertEqual(navigation.yearPageStart, 2017)
+        XCTAssertFalse(navigation.stepYearPage(1))
+        XCTAssertTrue(navigation.stepYearPage(-1))
+        XCTAssertEqual(navigation.yearPageStart, 2005)
+    }
+
+    func testCalendarMonthNavigationReturnsToCurrentAndTracksDateChanges() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z")!)
+        var navigation = CalendarMonthNavigation(clock: clock, calendarProvider: { calendar })
+        XCTAssertTrue(navigation.shift(-1))
+        clock.now = ISO8601DateFormatter().date(from: "2027-01-01T12:00:00Z")!
+        navigation.syncWithClock()
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2026, month: 11))
+        navigation.returnToCurrentMonth()
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2027, month: 1))
+        clock.now = ISO8601DateFormatter().date(from: "2027-02-01T12:00:00Z")!
+        navigation.syncWithClock()
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2027, month: 2))
+        clock.now = ISO8601DateFormatter().date(from: "2027-01-31T12:00:00Z")!
+        navigation.syncWithClock()
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2027, month: 1))
+        XCTAssertFalse(navigation.shift(1))
+    }
+
+    func testCalendarMonthNavigationRechecksTimeZoneOnResume() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-01-01T00:30:00Z")!)
+        var navigation = CalendarMonthNavigation(clock: clock, calendarProvider: { calendar })
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2026, month: 1))
+        calendar.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
+        navigation.syncWithClock()
+        XCTAssertEqual(navigation.selected, YearMonth(year: 2025, month: 12))
+        XCTAssertFalse(navigation.shift(1))
     }
 
     @MainActor func testShutterConcurrencyAndRecovery() async throws {

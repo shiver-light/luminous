@@ -3,6 +3,7 @@ import UIKit
 
 struct FloatingTabBar: View {
     @Binding var selection: Int
+    var onReselect: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -50,12 +51,52 @@ struct FloatingTabBar: View {
     }
 
     private func select(_ tag: Int) {
-        guard selection != tag else { return }
+        if selection == tag {
+            UISelectionFeedbackGenerator().selectionChanged()
+            onReselect(tag)
+            return
+        }
         UISelectionFeedbackGenerator().selectionChanged()
         if reduceMotion {
             selection = tag
         } else {
             withAnimation(.easeInOut(duration: 0.18)) { selection = tag }
+        }
+    }
+}
+
+struct NativeTabBarHider: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> TabBarHidingController {
+        let controller = TabBarHidingController()
+        controller.view.backgroundColor = .clear
+        controller.view.isUserInteractionEnabled = false
+        return controller
+    }
+
+    func updateUIViewController(_ controller: TabBarHidingController, context: Context) {
+        controller.hideSystemTabBar()
+    }
+}
+
+final class TabBarHidingController: UIViewController {
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hideSystemTabBar()
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        hideSystemTabBar()
+    }
+
+    func hideSystemTabBar() {
+        var ancestor: UIViewController? = self
+        while let current = ancestor {
+            if let tabController = current as? UITabBarController {
+                tabController.tabBar.isHidden = true
+                return
+            }
+            ancestor = current.parent
         }
     }
 }

@@ -74,7 +74,8 @@ final class LuminousUITests: XCTestCase {
     func testPhotoDetailActionsAreInNavigationBar() throws {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["时光"].tap()
+        let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
+        floatingBar.buttons["时光"].tap()
         let revealedDay = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "已显影")).firstMatch
         guard revealedDay.waitForExistence(timeout: 5) else {
             throw XCTSkip("当前月份没有已显影作品")
@@ -92,6 +93,110 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(app.buttons["导出原图"].exists)
         XCTAssertTrue(app.buttons["分享"].exists)
         XCTAssertTrue(app.buttons["删除"].exists)
+    }
+
+    func testCalendarMonthPickerAndReturnToCurrentMonth() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
+        floatingBar.buttons["时光"].tap()
+        let current = app.buttons["returnToCurrentMonth"]
+        XCTAssertTrue(current.waitForExistence(timeout: 5))
+        XCTAssertFalse(current.isEnabled)
+
+        app.buttons["上个月"].tap()
+        XCTAssertTrue(current.isEnabled)
+        floatingBar.buttons["灵光"].tap()
+        floatingBar.buttons["时光"].tap()
+        XCTAssertTrue(current.isEnabled)
+        floatingBar.buttons["时光"].tap()
+        XCTAssertFalse(current.isEnabled)
+
+        app.buttons["年月选择"].tap()
+        XCTAssertTrue(app.buttons["选择年份"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["1月"].exists)
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.lifetime = .keepAlways
+        add(image)
+        app.buttons["选择年份"].tap()
+        XCTAssertFalse(app.buttons["1月"].exists)
+        let yearsImage = XCTAttachment(screenshot: app.screenshot())
+        yearsImage.lifetime = .keepAlways
+        add(yearsImage)
+        app.buttons["年月选择"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["选择年份"].exists)
+        app.buttons["年月选择"].tap()
+        app.scrollViews.firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["选择年份"].exists)
+    }
+
+    func testCalendarSwipeAndMonthSelection() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
+        floatingBar.buttons["时光"].tap()
+        let current = app.buttons["returnToCurrentMonth"]
+        let grid = app.scrollViews.firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["下个月"].isEnabled)
+        grid.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25)))
+        XCTAssertTrue(current.isEnabled)
+        grid.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)))
+        let returnedToCurrentMonth = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == false"), object: current)
+        XCTAssertEqual(XCTWaiter.wait(for: [returnedToCurrentMonth], timeout: 3), .completed)
+        app.buttons["年月选择"].tap()
+        app.buttons["1月"].tap()
+        XCTAssertFalse(app.buttons["选择年份"].exists)
+    }
+
+    func testOctober2026CalendarShowsFirstDay() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
+        floatingBar.buttons["时光"].tap()
+        let monthTitle = app.buttons["年月选择"]
+        XCTAssertTrue(monthTitle.waitForExistence(timeout: 5))
+        monthTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let yearButton = app.buttons["选择年份"]
+        guard let initialYear = Int(yearButton.value as? String ?? ""), initialYear >= 2026 else {
+            throw XCTSkip("2026 年尚未到来")
+        }
+        for _ in 2026..<initialYear { app.buttons["上一年"].tap() }
+        app.buttons["10月"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "1 日")).firstMatch
+            .waitForExistence(timeout: 5))
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    func testOctober2026LandscapeCalendarCanReachLastDay() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launch()
+        let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
+        floatingBar.buttons["时光"].tap()
+        let title = app.buttons["年月选择"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let yearButton = app.buttons["选择年份"]
+        guard let initialYear = Int(yearButton.value as? String ?? ""), initialYear >= 2026 else {
+            throw XCTSkip("2026 年尚未到来")
+        }
+        for _ in 2026..<initialYear { app.buttons["上一年"].tap() }
+        app.buttons["10月"].tap()
+        let firstDay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "1 日")).firstMatch
+        let lastDay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "31 日")).firstMatch
+        XCTAssertTrue(firstDay.exists)
+        XCTAssertTrue(lastDay.exists)
+        app.swipeUp()
+        XCTAssertTrue(lastDay.frame.intersects(app.frame))
     }
 
     func testLaunchPerformance() throws {

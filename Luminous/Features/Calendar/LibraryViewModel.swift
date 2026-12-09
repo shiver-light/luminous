@@ -3,6 +3,103 @@ import Observation
 import SwiftData
 import Photos
 
+struct YearMonth: Hashable, Comparable {
+    let year: Int
+    let month: Int
+
+    init(year: Int, month: Int) {
+        self.year = year
+        self.month = month
+    }
+
+    init(date: Date, calendar: Calendar) {
+        year = calendar.component(.year, from: date)
+        month = calendar.component(.month, from: date)
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        lhs.year == rhs.year ? lhs.month < rhs.month : lhs.year < rhs.year
+    }
+}
+
+struct CalendarMonthNavigation {
+    private let clock: any Clock
+    private let calendarProvider: () -> Calendar
+    private var followsCurrentMonth = true
+    private(set) var selected: YearMonth
+    private(set) var pickerYear: Int
+
+    init(clock: any Clock = SystemClock(), calendarProvider: @escaping () -> Calendar = { .current }) {
+        self.clock = clock
+        self.calendarProvider = calendarProvider
+        let current = YearMonth(date: clock.now, calendar: calendarProvider())
+        selected = current
+        pickerYear = current.year
+    }
+
+    var calendar: Calendar { calendarProvider() }
+    var now: Date { clock.now }
+    var current: YearMonth { YearMonth(date: clock.now, calendar: calendar) }
+    var isCurrentMonth: Bool { selected == current }
+    var canAdvance: Bool { selected < current }
+    var canAdvancePickerYear: Bool { pickerYear < current.year }
+    var yearPageStart: Int { ((pickerYear - 1) / 12) * 12 + 1 }
+
+    var selectedDate: Date {
+        calendar.date(from: DateComponents(year: selected.year, month: selected.month, day: 1, hour: 12))!
+    }
+
+    mutating func shift(_ amount: Int) -> Bool {
+        guard let date = calendar.date(byAdding: .month, value: amount, to: selectedDate) else { return false }
+        let target = YearMonth(date: date, calendar: calendar)
+        guard target.year >= 1, target <= current else { return false }
+        selected = target
+        pickerYear = target.year
+        followsCurrentMonth = target == current
+        return true
+    }
+
+    mutating func selectYear(_ year: Int) -> Bool {
+        guard (1...current.year).contains(year) else { return false }
+        pickerYear = year
+        return true
+    }
+
+    mutating func stepPickerYear(_ amount: Int) -> Bool {
+        selectYear(pickerYear + amount)
+    }
+
+    mutating func stepYearPage(_ amount: Int) -> Bool {
+        let year = yearPageStart + amount * 12
+        guard year >= 1, year <= current.year else { return false }
+        pickerYear = year
+        return true
+    }
+
+    mutating func selectMonth(_ month: Int) -> Bool {
+        guard (1...12).contains(month) else { return false }
+        let target = YearMonth(year: pickerYear, month: month)
+        guard target <= current else { return false }
+        selected = target
+        followsCurrentMonth = target == current
+        return true
+    }
+
+    mutating func returnToCurrentMonth() {
+        selected = current
+        pickerYear = current.year
+        followsCurrentMonth = true
+    }
+
+    mutating func syncWithClock() {
+        if followsCurrentMonth || selected > current {
+            returnToCurrentMonth()
+        } else if pickerYear > current.year {
+            pickerYear = current.year
+        }
+    }
+}
+
 struct MonthLayout {
     let calendar: Calendar
     let monthStart: Date
