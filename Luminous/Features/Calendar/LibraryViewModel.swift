@@ -31,6 +31,61 @@ struct CalendarEntry {
     let thumbnail: Data?
 }
 
+private struct PhotoEditHistory {
+    let initial: ImageAdjustments
+    private(set) var current: ImageAdjustments
+    private var undoStack: [ImageAdjustments] = []
+    private var redoStack: [ImageAdjustments] = []
+    private var continuousStart: ImageAdjustments?
+
+    init(_ initial: ImageAdjustments) {
+        self.initial = initial
+        current = initial
+    }
+
+    var canUndo: Bool { !undoStack.isEmpty || (continuousStart != nil && continuousStart != current) }
+    var canRedo: Bool { !redoStack.isEmpty }
+    var isChangingContinuously: Bool { continuousStart != nil }
+
+    mutating func record(_ next: ImageAdjustments) {
+        endContinuousChange()
+        guard next != current else { return }
+        undoStack.append(current)
+        current = next
+        redoStack.removeAll()
+    }
+
+    mutating func beginContinuousChange() {
+        if continuousStart == nil { continuousStart = current }
+    }
+
+    mutating func updateContinuousChange(_ next: ImageAdjustments) {
+        current = next
+    }
+
+    mutating func endContinuousChange() {
+        guard let start = continuousStart else { return }
+        if start != current {
+            undoStack.append(start)
+            redoStack.removeAll()
+        }
+        continuousStart = nil
+    }
+
+    mutating func undo() {
+        endContinuousChange()
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(current)
+        current = previous
+    }
+
+    mutating func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(current)
+        current = next
+    }
+}
+
 @MainActor @Observable
 final class LibraryViewModel {
     private let gate: ShutterGate
@@ -43,6 +98,7 @@ final class LibraryViewModel {
     private var previewSource: Data?
     private var previewVersion = 0
     private var refreshVersion = 0
+    private var editHistory: PhotoEditHistory?
 
     var entries: [String: CalendarEntry] = [:]
     var selectedImage: Data?
@@ -50,6 +106,8 @@ final class LibraryViewModel {
     var selectedArtwork: Artwork?
     var adjustments = ImageAdjustments()
     var errorMessage: String?
+    var canUndo: Bool { editHistory?.canUndo ?? false }
+    var canRedo: Bool { editHistory?.canRedo ?? false }
 
     init(container: ModelContainer, storage: PhotoStorageService, clock: any Clock = SystemClock()) {
         gate = ShutterGate(container: container, clock: clock)
@@ -108,6 +166,7 @@ final class LibraryViewModel {
         selectedImage = nil
         selectedArtwork = nil
         previewSource = nil
+        editHistory = nil
         do {
             guard let artwork = try artworks.record(for: dayKey),
                   artwork.deletedAt == nil, clock.now >= artwork.revealAt else { return }
@@ -126,15 +185,93 @@ final class LibraryViewModel {
         }
     }
 
-    func applyAdjustments() async {
-        guard let artwork = selectedArtwork else { return }
+    @discardableResult func applyAdjustments() async -> Bool {
+        guard let artwork = selectedArtwork else { return false }
         do {
             try artworks.updateAdjustments(artwork, data: JSONEncoder().encode(adjustments))
             await updatePreview()
             await refresh()
+            return true
         } catch {
             errorMessage = "图像调整未能保存。"
+            return false
         }
+    }
+
+    func beginEditing() {
+        guard selectedArtwork != nil, editHistory == nil else { return }
+        editHistory = PhotoEditHistory(adjustments)
+        errorMessage = nil
+    }
+
+    func toggleFilm() {
+        guard var history = editHistory else { return }
+        var next = adjustments
+        next.film.toggle()
+        history.record(next)
+        editHistory = history
+        adjustments = next
+    }
+
+    func beginContinuousAdjustment() {
+        guard var history = editHistory else { return }
+        history.beginContinuousChange()
+        editHistory = history
+    }
+
+    func setAdjustment(_ keyPath: WritableKeyPath<ImageAdjustments, Double>, to value: Double) {
+        guard var history = editHistory else { return }
+        var next = adjustments
+        next[keyPath: keyPath] = value
+        if history.isChangingContinuously {
+            history.updateContinuousChange(next)
+        } else {
+            history.record(next)
+        }
+        editHistory = history
+        adjustments = next
+    }
+
+    func endContinuousAdjustment() {
+        guard var history = editHistory else { return }
+        history.endContinuousChange()
+        editHistory = history
+    }
+
+    func undoAdjustment() {
+        guard var history = editHistory else { return }
+        history.undo()
+        editHistory = history
+        adjustments = history.current
+    }
+
+    func redoAdjustment() {
+        guard var history = editHistory else { return }
+        history.redo()
+        editHistory = history
+        adjustments = history.current
+    }
+
+    func resetAdjustments() {
+        guard var history = editHistory else { return }
+        history.record(ImageAdjustments())
+        editHistory = history
+        adjustments = history.current
+    }
+
+    func cancelEditing() {
+        guard let history = editHistory else { return }
+        adjustments = history.initial
+        editHistory = nil
+    }
+
+    func saveEditing() async -> Bool {
+        guard var history = editHistory else { return false }
+        history.endContinuousChange()
+        editHistory = history
+        guard await applyAdjustments() else { return false }
+        editHistory = nil
+        return true
     }
 
     func updatePreview() async {
@@ -205,6 +342,7 @@ final class LibraryViewModel {
             selectedArtwork = nil
             selectedImage = nil
             previewSource = nil
+            editHistory = nil
             previewVersion += 1
             await refresh()
         } catch {

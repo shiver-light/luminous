@@ -281,6 +281,60 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(library.entries[key]?.state, .revealed)
     }
 
+    @MainActor func testPhotoEditingUndoRedoCancelAndSave() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 80)).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 80, height: 80))
+        }
+        let saved = try await storage.save(data: original)
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let key = DayKeyProvider().key(for: clock.now)
+        let artwork = Artwork(dayKey: key, originalName: saved.originalName,
+                              thumbnailName: saved.thumbnailName, capturedAt: clock.now, revealAt: clock.now)
+        container.mainContext.insert(artwork)
+        try container.mainContext.save()
+        let library = LibraryViewModel(container: container, storage: storage, clock: clock)
+        await library.open(dayKey: key)
+
+        library.beginEditing()
+        library.toggleFilm()
+        library.beginContinuousAdjustment()
+        library.setAdjustment(\.exposure, to: 0.7)
+        library.setAdjustment(\.exposure, to: 1.0)
+        library.endContinuousAdjustment()
+        XCTAssertTrue(library.canUndo)
+        library.undoAdjustment()
+        XCTAssertEqual(library.adjustments.exposure, 0)
+        XCTAssertTrue(library.adjustments.film)
+        library.redoAdjustment()
+        XCTAssertEqual(library.adjustments.exposure, 1.0)
+        library.undoAdjustment()
+        library.undoAdjustment()
+        XCTAssertFalse(library.adjustments.film)
+        library.redoAdjustment()
+        XCTAssertTrue(library.adjustments.film)
+        library.setAdjustment(\.saturation, to: 1.4)
+        XCTAssertFalse(library.canRedo)
+        library.cancelEditing()
+        XCTAssertEqual(library.adjustments, ImageAdjustments())
+        XCTAssertNil(artwork.adjustmentsData)
+
+        library.beginEditing()
+        library.toggleFilm()
+        let didSave = await library.saveEditing()
+        XCTAssertTrue(didSave)
+        XCTAssertNotNil(artwork.adjustmentsData)
+        let storedOriginal = try await storage.image(named: saved.originalName)
+        XCTAssertEqual(storedOriginal, original)
+        await library.open(dayKey: key)
+        XCTAssertTrue(library.adjustments.film)
+    }
+
     @MainActor func testCameraTabRestoresTodaysPhotoAfterReveal() async throws {
         let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))

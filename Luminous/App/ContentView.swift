@@ -409,9 +409,7 @@ private struct PhotoDetailScreen: View {
     var viewModel: LibraryViewModel?
     @Environment(\.dismiss) private var dismiss
     @State private var showingDelete = false
-    @State private var showingOriginal = false
     @State private var exportURL: URL?
-    @State private var selectedTool: AdjustmentTool = .exposure
 
     var body: some View {
         VStack(spacing: 0) {
@@ -436,19 +434,40 @@ private struct PhotoDetailScreen: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
             if let viewModel, viewModel.selectedArtwork != nil {
-                editorPanel(viewModel)
+                HStack(spacing: 0) {
+                    Menu {
+                        Button("导出调整后") { Task { exportURL = await viewModel.export(original: false) } }
+                        Button("导出原图") { Task { exportURL = await viewModel.export(original: true) } }
+                        if let exportURL {
+                            ShareLink(item: exportURL) { Label("分享已导出的作品", systemImage: "square.and.arrow.up") }
+                        }
+                    } label: {
+                        detailAction("导出", symbol: "square.and.arrow.up")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("导出与分享")
+                    NavigationLink {
+                        PhotoEditorScreen(viewModel: viewModel)
+                    } label: {
+                        detailAction("调整", symbol: "slider.horizontal.3")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("调整图像")
+                    Button(role: .destructive) { showingDelete = true } label: {
+                        detailAction("删除", symbol: "trash", tint: .red)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("删除作品")
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 8)
+                .background(.regularMaterial)
             }
         }
         .background(LuminousTheme.paper)
         .navigationTitle("作品详情")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel?.open(dayKey: dayKey) }
-        .task(id: viewModel?.adjustments) {
-            await viewModel?.updatePreview()
-        }
-        .onChange(of: viewModel?.adjustments) { _, _ in
-            showingOriginal = false
-        }
         .confirmationDialog("删除作品后无法恢复，今日快门也不会返还。", isPresented: $showingDelete) {
             Button("删除作品", role: .destructive) {
                 Task {
@@ -460,56 +479,109 @@ private struct PhotoDetailScreen: View {
         }
     }
 
+    private func detailAction(_ title: String, symbol: String, tint: Color = LuminousTheme.forest) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 21))
+            Text(title).font(LuminousTypography.eyebrow)
+        }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .foregroundStyle(tint)
+    }
+}
+
+private struct PhotoEditorScreen: View {
+    var viewModel: LibraryViewModel?
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingOriginal = false
+    @State private var selectedTool: AdjustmentTool = .exposure
+    @State private var isSaving = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("调整预览")
+            } else {
+                ProgressView("读取作品中")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if let viewModel { editorPanel(viewModel) }
+        }
+        .background(LuminousTheme.paper)
+        .navigationTitle("编辑")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                Button {
+                    viewModel?.cancelEditing()
+                    Task { await viewModel?.updatePreview() }
+                    dismiss()
+                } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("取消编辑")
+                Button { viewModel?.undoAdjustment() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .disabled(viewModel?.canUndo != true)
+                    .accessibilityLabel("撤销调整")
+                Button { viewModel?.redoAdjustment() } label: { Image(systemName: "arrow.uturn.forward") }
+                    .disabled(viewModel?.canRedo != true)
+                    .accessibilityLabel("重做调整")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("保存") {
+                    guard let viewModel else { return }
+                    isSaving = true
+                    Task {
+                        if await viewModel.saveEditing() { dismiss() }
+                        isSaving = false
+                    }
+                }
+                .disabled(isSaving || viewModel?.selectedArtwork == nil)
+                .accessibilityLabel("保存图像调整")
+            }
+        }
+        .onAppear { viewModel?.beginEditing() }
+        .onDisappear {
+            viewModel?.cancelEditing()
+            Task { await viewModel?.updatePreview() }
+        }
+        .task(id: viewModel?.adjustments) { await viewModel?.updatePreview() }
+        .onChange(of: viewModel?.adjustments) { _, _ in showingOriginal = false }
+    }
+
     @MainActor private func editorPanel(_ viewModel: LibraryViewModel) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 0) {
+            HStack {
                 Button {
                     showingOriginal.toggle()
                     Task { await viewModel.preview(original: showingOriginal) }
                 } label: {
-                    Image(systemName: "square.on.square")
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    Label(showingOriginal ? "查看调整效果" : "查看原图", systemImage: "square.on.square")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(showingOriginal ? "查看调整效果" : "查看原图")
-                Button {
-                    viewModel.adjustments = ImageAdjustments()
-                    Task { await viewModel.applyAdjustments() }
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                Spacer()
+                Text("调整即时预览")
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button { viewModel.resetAdjustments() } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("恢复原图")
-                Button { Task { await viewModel.applyAdjustments() } } label: {
-                    Image(systemName: "checkmark.circle.fill")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityLabel("保存调整")
-                Menu {
-                    Button("导出调整后") { Task { exportURL = await viewModel.export(original: false) } }
-                    Button("导出原图") { Task { exportURL = await viewModel.export(original: true) } }
-                    if let exportURL {
-                        ShareLink(item: exportURL) { Label("分享已导出的作品", systemImage: "square.and.arrow.up") }
-                    }
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityLabel("导出与分享")
-                Menu {
-                    Button("删除作品", role: .destructive) { showingDelete = true }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityLabel("更多操作")
+                .accessibilityLabel("重置全部调整")
             }
+            .padding(.horizontal, 12)
             .font(.system(size: 21, weight: .regular))
             .buttonStyle(.plain)
             .foregroundStyle(LuminousTheme.forest)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     editTool("胶片", symbol: "camera.filters", selected: viewModel.adjustments.film) {
-                        viewModel.adjustments.film.toggle()
+                        viewModel.toggleFilm()
                     }
                     ForEach(AdjustmentTool.allCases) { tool in
                         editTool(tool.title, symbol: tool.symbol, selected: selectedTool == tool) {
@@ -523,16 +595,16 @@ private struct PhotoDetailScreen: View {
                 Text(selectedTool.title)
                     .font(LuminousTypography.eyebrow)
                     .frame(width: 48, alignment: .leading)
-                Slider(value: adjustmentBinding(selectedTool, viewModel), in: selectedTool.range)
+                Slider(value: adjustmentBinding(selectedTool, viewModel), in: selectedTool.range) { editing in
+                    if editing { viewModel.beginContinuousAdjustment() }
+                    else { viewModel.endContinuousAdjustment() }
+                }
                     .accessibilityLabel(selectedTool.title)
                 Text(String(format: "%.1f", viewModel.adjustments[keyPath: selectedTool.keyPath]))
                     .font(LuminousTypography.eyebrow.monospacedDigit())
                     .frame(width: 32, alignment: .trailing)
             }
             .padding(.horizontal, 16)
-            Text("调整即时预览，点击勾选图标保存。")
-                .font(LuminousTypography.eyebrow)
-                .foregroundStyle(.secondary)
             if let error = viewModel.errorMessage {
                 Text(error).font(LuminousTypography.eyebrow).foregroundStyle(.red)
             }
@@ -560,7 +632,7 @@ private struct PhotoDetailScreen: View {
     @MainActor private func adjustmentBinding(_ tool: AdjustmentTool, _ viewModel: LibraryViewModel) -> Binding<Double> {
         Binding(
             get: { viewModel.adjustments[keyPath: tool.keyPath] },
-            set: { viewModel.adjustments[keyPath: tool.keyPath] = $0 }
+            set: { viewModel.setAdjustment(tool.keyPath, to: $0) }
         )
     }
 }
