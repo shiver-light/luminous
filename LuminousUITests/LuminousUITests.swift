@@ -28,11 +28,11 @@ final class LuminousUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["今日灵光"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["快门"].tap()
+        app.buttons["快门"].tap()
         XCTAssertTrue(app.navigationBars["快门"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["时光"].tap()
+        app.buttons["时光"].tap()
         XCTAssertTrue(app.navigationBars["时光"].exists)
-        app.tabBars.buttons["灵光"].tap()
+        app.buttons["灵光"].tap()
         app.buttons["设置"].tap()
         XCTAssertTrue(app.navigationBars["设置"].exists)
     }
@@ -44,6 +44,31 @@ final class LuminousUITests: XCTestCase {
         app.buttons["设置"].tap()
         XCTAssertTrue(app.staticTexts["当天 02:00 显影"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["在这个时间之后拍摄，会立即显影。"].exists)
+    }
+
+    func testEditorialHomeAndFloatingNavigation() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Luminous."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["floatingTabBar"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["todayPhotoStage"].exists)
+        app.buttons["时光"].tap()
+        XCTAssertTrue(app.navigationBars["时光"].exists)
+        app.buttons["灵光"].tap()
+        app.buttons["设置"].tap()
+        XCTAssertTrue(app.navigationBars["设置"].exists)
+    }
+
+    func testFloatingNavigationLeavesCameraShutterVisible() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["快门"].tap()
+        let shutter = app.buttons["按下今日唯一快门"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        XCTAssertTrue(shutter.isHittable)
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.lifetime = .keepAlways
+        add(image)
     }
 
     func testLaunchPerformance() throws {
@@ -61,7 +86,7 @@ final class LuminousUITests: XCTestCase {
         #else
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["快门"].tap()
+        app.buttons["快门"].tap()
         let zoomValue = app.buttons["zoomValue"]
         guard zoomValue.waitForExistence(timeout: 10) else {
             throw XCTSkip("今日快门已使用，或相机权限与设备未就绪")

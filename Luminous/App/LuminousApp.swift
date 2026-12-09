@@ -28,8 +28,13 @@ struct LuminousApp: App {
         do {
             let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
             sharedModelContainer = container
-            inspirationViewModel = InspirationViewModel(service: PromptService(context: container.mainContext), gate: ShutterGate(container: container))
-            if let storage = try? PhotoStorageService() {
+            let storage = try? PhotoStorageService()
+            inspirationViewModel = InspirationViewModel(
+                service: PromptService(context: container.mainContext),
+                gate: ShutterGate(container: container),
+                artworks: ArtworkRepository(context: container.mainContext), storage: storage
+            )
+            if let storage {
                 cameraViewModel = CameraViewModel(container: container, camera: CameraService(), storage: storage)
                 libraryViewModel = LibraryViewModel(container: container, storage: storage)
                 settingsViewModel = SettingsViewModel(storage: storage)

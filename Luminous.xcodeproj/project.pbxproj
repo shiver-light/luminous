@@ -19,6 +19,9 @@
 		A1000000000000000000000D /* ImageProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000E /* ImageProcessingService.swift */; };
 		A1000000000000000000000F /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* LibraryViewModel.swift */; };
 		A10000000000000000000011 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* SettingsViewModel.swift */; };
+		B20000000000000000000001 /* EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* EditorialDesignSystem.swift */; };
+		B20000000000000000000003 /* FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* FloatingTabBar.swift */; };
+		B20000000000000000000005 /* TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* TodayPhotoStage.swift */; };
 		4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */; };
 		4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */; };
 		4D5B236C30C7F5AE00AC1325 /* LuminousTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B236B30C7F5AE00AC1325 /* LuminousTests.swift */; };
@@ -57,6 +60,9 @@
 		A1000000000000000000000E /* ImageProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ImageProcessingService.swift; sourceTree = "<group>"; };
 		A10000000000000000000010 /* LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/LibraryViewModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000012 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsViewModel.swift; sourceTree = "<group>"; };
+		B20000000000000000000002 /* EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
+		B20000000000000000000006 /* TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
 		4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		4D5B236730C7F5AE00AC1325 /* LuminousTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LuminousTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -126,6 +132,9 @@
 				A1000000000000000000000E /* ImageProcessingService.swift */,
 				A10000000000000000000010 /* LibraryViewModel.swift */,
 				A10000000000000000000012 /* SettingsViewModel.swift */,
+				B20000000000000000000002 /* EditorialDesignSystem.swift */,
+				B20000000000000000000004 /* FloatingTabBar.swift */,
+				B20000000000000000000006 /* TodayPhotoStage.swift */,
 				4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */,
 				4D5B236030C7F5AE00AC1325 /* Preview Content */,
 			);
@@ -299,6 +308,9 @@
 				A1000000000000000000000D /* ImageProcessingService.swift in Sources */,
 				A1000000000000000000000F /* LibraryViewModel.swift in Sources */,
 				A10000000000000000000011 /* SettingsViewModel.swift in Sources */,
+				B20000000000000000000001 /* EditorialDesignSystem.swift in Sources */,
+				B20000000000000000000003 /* FloatingTabBar.swift in Sources */,
+				B20000000000000000000005 /* TodayPhotoStage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

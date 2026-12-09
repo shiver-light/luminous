@@ -2,45 +2,12 @@ import SwiftUI
 import UserNotifications
 import Combine
 
-enum LuminousTheme {
-    static let paper = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.12, green: 0.15, blue: 0.13, alpha: 1)
-            : UIColor(red: 0.97, green: 0.96, blue: 0.94, alpha: 1)
-    })
-    static let forest = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.68, green: 0.80, blue: 0.71, alpha: 1)
-            : UIColor(red: 0.20, green: 0.29, blue: 0.25, alpha: 1)
-    })
-    static let moss = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.18, green: 0.23, blue: 0.19, alpha: 1)
-            : UIColor(red: 0.91, green: 0.93, blue: 0.89, alpha: 1)
-    })
-    static let muted = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.69, green: 0.74, blue: 0.70, alpha: 1)
-            : UIColor(red: 0.37, green: 0.42, blue: 0.39, alpha: 1)
-    })
-}
-
-enum LuminousTypography {
-    static let section = Font.system(.title2, design: .rounded, weight: .medium)
-    static let prompt = Font.system(.title, design: .serif, weight: .regular)
-    static let detailPrompt = Font.system(.title2, design: .serif, weight: .regular)
-    static let supporting = Font.system(.subheadline, weight: .regular)
-    static let control = Font.system(.body, weight: .medium)
-    static let eyebrow = Font.system(.caption, weight: .medium)
-}
-
 struct ContentView: View {
     var viewModel: InspirationViewModel?
     var cameraViewModel: CameraViewModel?
     var libraryViewModel: LibraryViewModel?
     var settingsViewModel: SettingsViewModel?
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection = 0
     private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -49,13 +16,21 @@ struct ContentView: View {
             NavigationStack { InspirationScreen(viewModel: viewModel, settingsViewModel: settingsViewModel,
                                                  onOpenCamera: { selection = viewModel?.shutterState == nil ? 1 : 2 }) }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
+                .toolbar(.hidden, for: .tabBar)
             NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title) }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
+                .toolbar(.hidden, for: .tabBar)
             NavigationStack { CalendarScreen(viewModel: libraryViewModel) }
                 .tabItem { Label("时光", systemImage: "calendar") }.tag(2)
+                .toolbar(.hidden, for: .tabBar)
         }
         .tint(LuminousTheme.forest)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: selection)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            FloatingTabBar(selection: $selection)
+                .padding(.horizontal, LuminousSpacing.large)
+                .padding(.bottom, LuminousSpacing.small)
+                .frame(maxWidth: .infinity)
+        }
         .onChange(of: selection) { _, _ in Task { await refreshStatus() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -82,59 +57,122 @@ private struct InspirationScreen: View {
     var viewModel: InspirationViewModel?
     var settingsViewModel: SettingsViewModel?
     let onOpenCamera: () -> Void
+    @ScaledMetric(relativeTo: .largeTitle) private var daySize: CGFloat = 78
+    @ScaledMetric(relativeTo: .title) private var promptSize: CGFloat = 30
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(Date.now.formatted(Date.FormatStyle(date: .complete, time: .omitted)
-                    .locale(Locale(identifier: "zh_CN"))))
-                    .font(LuminousTypography.supporting)
-                    .foregroundStyle(LuminousTheme.muted)
-                Text("今日灵光")
-                    .font(LuminousTypography.section)
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("今日命题")
+        GeometryReader { geometry in
+            let compact = geometry.size.height < 700
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center) {
+                        Text("Luminous.")
+                            .font(LuminousTypography.brand)
+                            .foregroundStyle(LuminousTheme.ink)
+                        Spacer()
+                        NavigationLink {
+                            SettingsScreen(viewModel: settingsViewModel)
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 19, weight: .regular))
+                                .frame(width: 44, height: 44)
+                        }
+                        .foregroundStyle(LuminousTheme.ink)
+                        .accessibilityLabel("设置")
+                    }
+                    .padding(.bottom, compact ? LuminousSpacing.small : LuminousSpacing.large)
+
+                    HStack(alignment: .lastTextBaseline, spacing: LuminousSpacing.medium) {
+                        Text(dayNumber)
+                            .font(.system(size: daySize * (compact ? 0.85 : 1), weight: .light, design: .serif))
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(LuminousTheme.ink)
+                        VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
+                            Text(englishMonth).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(englishWeekday).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.muted)
+                        .padding(.bottom, LuminousSpacing.small)
+                    }
+                    Rectangle()
+                        .fill(LuminousTheme.divider)
+                        .frame(height: 1)
+                        .padding(.top, LuminousSpacing.small)
+                        .padding(.bottom, compact ? LuminousSpacing.small : LuminousSpacing.medium)
+
+                    Text("今日灵光")
                         .font(LuminousTypography.eyebrow)
                         .foregroundStyle(LuminousTheme.muted)
+                        .padding(.bottom, LuminousSpacing.small)
                     Text(viewModel?.prompt?.title ?? "今日命题读取中")
-                        .font(LuminousTypography.prompt)
+                        .font(.system(size: promptSize, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
-                        .font(.body)
+                        .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)
-                        .lineSpacing(4)
+                        .lineSpacing(LuminousSpacing.unit)
+                        .padding(.top, LuminousSpacing.small)
+
+                    TodayPhotoStage(
+                        state: viewModel?.shutterState,
+                        statusKnown: viewModel?.isStatusKnown == true,
+                        imageData: viewModel?.todayImage,
+                        revealAt: viewModel?.revealAt
+                    )
+                    .frame(height: min(max(geometry.size.width * (compact ? 0.61 : 0.76), compact ? 210 : 240),
+                                       compact ? 240 : 300))
+                    .padding(.top, compact ? LuminousSpacing.small : LuminousSpacing.medium)
+
+                    HStack(alignment: .center, spacing: LuminousSpacing.medium) {
+                        VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
+                            Text(viewModel?.isStatusKnown == true ? (viewModel?.statusText ?? "") : "今日快门状态读取中")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.ink)
+                            if let error = viewModel?.errorMessage {
+                                Text(error)
+                                    .font(LuminousTypography.eyebrow)
+                                    .foregroundStyle(.red)
+                            }
+                        }
+                        Spacer(minLength: LuminousSpacing.small)
+                        Button(action: onOpenCamera) {
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 19, weight: .medium))
+                                .foregroundStyle(LuminousTheme.paper)
+                                .frame(width: 52, height: 52)
+                                .background(LuminousTheme.forest, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(viewModel?.isStatusKnown != true)
+                        .accessibilityLabel(viewModel?.shutterState == nil ? "前往快门页面" : "查看摄影日历")
+                    }
+                    .padding(.top, LuminousSpacing.medium)
                 }
+                .padding(.horizontal, LuminousSpacing.large)
+                .padding(.top, compact ? LuminousSpacing.small : LuminousSpacing.medium)
+                .padding(.bottom, LuminousSpacing.floatingBarClearance)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(22)
-                .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 16))
-                Text(viewModel?.statusText ?? "今日快门状态读取中")
-                    .font(LuminousTypography.supporting)
-                    .foregroundStyle(LuminousTheme.muted)
-                if let message = viewModel?.errorMessage {
-                    Text(message).foregroundStyle(.red)
-                }
-                Button(action: onOpenCamera) {
-                    Text(viewModel?.actionTitle ?? "去寻找灵光")
-                        .font(LuminousTypography.control)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(LuminousTheme.paper)
-                .accessibilityLabel(viewModel?.shutterState == nil ? "前往快门页面" : "查看摄影日历")
             }
-            .padding(20)
         }
         .background(LuminousTheme.paper)
         .task { await viewModel?.refresh() }
-        .navigationTitle("灵光摄影")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            NavigationLink {
-                SettingsScreen(viewModel: settingsViewModel)
-            } label: {
-                Image(systemName: "gearshape").frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("设置")
-        }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    @MainActor private var dayNumber: String {
+        guard let date = viewModel?.todayDate else { return "--" }
+        return String(format: "%02d", Calendar.current.component(.day, from: date))
+    }
+
+    @MainActor private var englishMonth: String {
+        viewModel?.todayDate.formatted(Date.FormatStyle().month(.wide).locale(Locale(identifier: "en_US"))) ?? ""
+    }
+
+    @MainActor private var englishWeekday: String {
+        viewModel?.todayDate.formatted(Date.FormatStyle().weekday(.wide).locale(Locale(identifier: "en_US"))) ?? ""
     }
 }
 

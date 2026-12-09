@@ -335,6 +335,45 @@ final class LuminousTests: XCTestCase {
         XCTAssertTrue(library.adjustments.film)
     }
 
+    @MainActor func testHomePreviewHidesPendingPhotoAndRevealsAtScheduledTime() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 64)).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 96, height: 64))
+        }
+        let saved = try await storage.save(data: original)
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let key = DayKeyProvider().key(for: clock.now)
+        let revealAt = clock.now.addingTimeInterval(3_600)
+        let artwork = Artwork(dayKey: key, originalName: saved.originalName,
+                              thumbnailName: saved.thumbnailName, capturedAt: clock.now, revealAt: revealAt)
+        let record = ShutterRecord(dayKey: key, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC")
+        record.stateRaw = ShutterState.pendingReveal.rawValue
+        container.mainContext.insert(artwork)
+        container.mainContext.insert(record)
+        try container.mainContext.save()
+        let prompts = [PhotoPrompt(id: "p", title: "光", hint: "观察光")]
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts)
+        let home = InspirationViewModel(service: service, gate: ShutterGate(container: container, clock: clock),
+                                        artworks: ArtworkRepository(context: container.mainContext), storage: storage, clock: clock)
+
+        await home.refresh()
+        XCTAssertEqual(home.shutterState, .pendingReveal)
+        XCTAssertNil(home.todayImage)
+        XCTAssertEqual(home.revealAt, revealAt)
+
+        clock.now = revealAt.addingTimeInterval(1)
+        await home.refresh()
+        XCTAssertEqual(home.shutterState, .revealed)
+        XCTAssertNotNil(UIImage(data: try XCTUnwrap(home.todayImage)))
+        let stored = try await storage.image(named: saved.originalName)
+        XCTAssertEqual(stored, original)
+    }
+
     @MainActor func testCameraTabRestoresTodaysPhotoAfterReveal() async throws {
         let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))

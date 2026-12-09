@@ -92,15 +92,31 @@ final class PromptService {
 final class InspirationViewModel {
     private let service: PromptService
     private let gate: ShutterGate
+    private let artworks: ArtworkRepository?
+    private let storage: PhotoStorageService?
+    private let processing = ImageProcessingService()
     private let clock: any Clock
+    private var refreshVersion = 0
+    private var cachedDayKey: String?
+    private var cachedOriginalName: String?
+    private var cachedAdjustmentsData: Data?
     var prompt: PhotoPrompt?
     var errorMessage: String?
     var shutterState: ShutterState?
+    var todayDate: Date
+    var todayImage: Data?
+    var revealAt: Date?
+    var isStatusKnown = false
 
     var statusText: String {
         switch shutterState {
         case nil: "今日快门 1/1"
-        case .pendingReveal: "今日快门已使用，等待显影"
+        case .pendingReveal:
+            if let revealAt {
+                "今日快门已使用，预计 \(revealAt.formatted(date: .omitted, time: .shortened)) 显影"
+            } else {
+                "今日快门已使用，等待显影"
+            }
         case .revealed: "今日快门已使用，作品已显影"
         case .failedConsumed: "快门已按下，但作品未能保存"
         case .deleted: "作品已删除，今日快门已使用"
@@ -110,19 +126,84 @@ final class InspirationViewModel {
 
     var actionTitle: String { shutterState == nil ? "去寻找灵光" : "查看今日状态" }
 
-    init(service: PromptService, gate: ShutterGate, clock: any Clock = SystemClock()) {
+    init(service: PromptService, gate: ShutterGate, artworks: ArtworkRepository? = nil,
+         storage: PhotoStorageService? = nil, clock: any Clock = SystemClock()) {
         self.service = service
         self.gate = gate
+        self.artworks = artworks
+        self.storage = storage
         self.clock = clock
+        todayDate = clock.now
     }
 
     func refresh() async {
+        refreshVersion += 1
+        let version = refreshVersion
+        let now = clock.now
+        let key = DayKeyProvider().key(for: now)
         do {
-            prompt = try service.today().prompt
-            shutterState = try gate.record(for: DayKeyProvider().key(for: clock.now))?.state
-            errorMessage = nil
+            let todayPrompt = try service.today().prompt
+            var state = try gate.record(for: key)?.state
+            let artwork = try artworks?.record(for: key)
+            var preview: Data?
+            var previewError: String?
+            if let artwork, artwork.deletedAt == nil {
+                if now < artwork.revealAt {
+                    state = .pendingReveal
+                } else if state == .pendingReveal {
+                    state = .revealed
+                }
+                if state == .revealed {
+                    let savedAdjustmentsData = artwork.adjustmentsData
+                    if cachedDayKey == key, cachedOriginalName == artwork.originalName,
+                       cachedAdjustmentsData == savedAdjustmentsData, let todayImage {
+                        preview = todayImage
+                    } else if let storage {
+                        do {
+                            let original = try await storage.image(named: artwork.originalName)
+                            let source = try await processing.previewSource(from: original)
+                            let adjustments = savedAdjustmentsData.flatMap {
+                                try? JSONDecoder().decode(ImageAdjustments.self, from: $0)
+                            } ?? ImageAdjustments()
+                            preview = adjustments == ImageAdjustments()
+                                ? source : try await processing.render(original: source, adjustments: adjustments)
+                        } catch {
+                            previewError = "今日作品暂时无法读取。"
+                        }
+                    } else {
+                        previewError = "照片存储暂时不可用。"
+                    }
+                }
+            }
+            guard !Task.isCancelled, version == refreshVersion else { return }
+            todayDate = now
+            prompt = todayPrompt
+            shutterState = state
+            todayImage = preview
+            revealAt = artwork?.revealAt
+            isStatusKnown = true
+            errorMessage = previewError
+            if state == .revealed, preview != nil, let artwork {
+                cachedDayKey = key
+                cachedOriginalName = artwork.originalName
+                cachedAdjustmentsData = artwork.adjustmentsData
+            } else {
+                cachedDayKey = nil
+                cachedOriginalName = nil
+                cachedAdjustmentsData = nil
+            }
         } catch {
-            errorMessage = PromptError.unavailable.localizedDescription
+            guard version == refreshVersion else { return }
+            todayDate = now
+            prompt = nil
+            shutterState = nil
+            todayImage = nil
+            revealAt = nil
+            isStatusKnown = false
+            errorMessage = "今日状态暂时无法读取。"
+            cachedDayKey = nil
+            cachedOriginalName = nil
+            cachedAdjustmentsData = nil
         }
     }
 }
