@@ -1,6 +1,7 @@
 import SwiftUI
 import UserNotifications
 import Combine
+import UIKit
 
 struct ContentView: View {
     var viewModel: InspirationViewModel?
@@ -14,23 +15,20 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selection) {
             NavigationStack { InspirationScreen(viewModel: viewModel, settingsViewModel: settingsViewModel,
-                                                 onOpenCamera: { selection = viewModel?.shutterState == nil ? 1 : 2 }) }
+                                                 onOpenCamera: { selection = viewModel?.shutterState == nil ? 1 : 2 })
+                .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
                 .toolbar(.hidden, for: .tabBar)
-            NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title) }
+            NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title)
+                .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
                 .toolbar(.hidden, for: .tabBar)
-            NavigationStack { CalendarScreen(viewModel: libraryViewModel) }
+            NavigationStack { CalendarScreen(viewModel: libraryViewModel)
+                .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("时光", systemImage: "calendar") }.tag(2)
                 .toolbar(.hidden, for: .tabBar)
         }
         .tint(LuminousTheme.forest)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            FloatingTabBar(selection: $selection)
-                .padding(.horizontal, LuminousSpacing.large)
-                .padding(.bottom, LuminousSpacing.small)
-                .frame(maxWidth: .infinity)
-        }
         .onChange(of: selection) { _, _ in Task { await refreshStatus() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -42,6 +40,13 @@ struct ContentView: View {
             if phase == .background { cameraViewModel?.camera.stop() }
         }
         .onReceive(refreshTimer) { _ in Task { await refreshStatus() } }
+    }
+
+    private var floatingBar: some View {
+        FloatingTabBar(selection: $selection)
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.bottom, LuminousSpacing.small)
+            .frame(maxWidth: .infinity)
     }
 
     @MainActor private func refreshStatus() async {
@@ -447,65 +452,90 @@ private struct PhotoDetailScreen: View {
     var viewModel: LibraryViewModel?
     @Environment(\.dismiss) private var dismiss
     @State private var showingDelete = false
+    @State private var showingShareSheet = false
+    @State private var showingDocumentPicker = false
+    @State private var exporting = false
     @State private var exportURL: URL?
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("作品照片")
-            } else {
-                ProgressView("读取作品中")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            VStack(spacing: 4) {
-                Text(viewModel?.selectedPrompt ?? "")
-                    .font(LuminousTypography.detailPrompt)
-                if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
-                    Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
-                        .font(LuminousTypography.supporting).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: LuminousSpacing.medium) {
+                if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("作品照片")
+                } else {
+                    ProgressView("读取作品中")
+                        .frame(maxWidth: .infinity, minHeight: 280)
+                }
+                VStack(spacing: 4) {
+                    Text(viewModel?.selectedPrompt ?? "")
+                        .font(LuminousTypography.detailPrompt)
+                    if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
+                        Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
+                            .font(LuminousTypography.supporting).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 16)
+                if let error = viewModel?.errorMessage {
+                    Text(error)
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(.red)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
-            if let viewModel, viewModel.selectedArtwork != nil {
-                HStack(spacing: 0) {
-                    Menu {
-                        Button("导出调整后") { Task { exportURL = await viewModel.export(original: false) } }
-                        Button("导出原图") { Task { exportURL = await viewModel.export(original: true) } }
-                        if let exportURL {
-                            ShareLink(item: exportURL) { Label("分享已导出的作品", systemImage: "square.and.arrow.up") }
-                        }
-                    } label: {
-                        detailAction("导出", symbol: "square.and.arrow.up")
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("导出与分享")
-                    NavigationLink {
-                        PhotoEditorScreen(viewModel: viewModel)
-                    } label: {
-                        detailAction("调整", symbol: "slider.horizontal.3")
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("调整图像")
-                    Button(role: .destructive) { showingDelete = true } label: {
-                        detailAction("删除", symbol: "trash", tint: .red)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("删除作品")
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, 8)
-                .background(.regularMaterial)
-            }
+            .padding(.bottom, LuminousSpacing.large)
         }
         .background(LuminousTheme.paper)
         .navigationTitle("作品详情")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let viewModel, viewModel.selectedArtwork != nil {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink {
+                        PhotoEditorScreen(viewModel: viewModel)
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("调整图像")
+
+                    Menu {
+                        Button {
+                            prepareExport(original: false, share: false)
+                        } label: {
+                            Label("导出调整后", systemImage: "square.and.arrow.down")
+                        }
+                        Button {
+                            prepareExport(original: true, share: false)
+                        } label: {
+                            Label("导出原图", systemImage: "photo")
+                        }
+                        Button {
+                            prepareExport(original: false, share: true)
+                        } label: {
+                            Label("分享", systemImage: "square.and.arrow.up")
+                        }
+                        Button(role: .destructive) { showingDelete = true } label: {
+                            Label("删除", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .frame(width: 44, height: 44)
+                    }
+                    .disabled(exporting)
+                    .accessibilityLabel("更多操作")
+                }
+            }
+        }
         .task { await viewModel?.open(dayKey: dayKey) }
+        .sheet(isPresented: $showingShareSheet) {
+            if let exportURL { ArtworkShareSheet(url: exportURL) }
+        }
+        .sheet(isPresented: $showingDocumentPicker) {
+            if let exportURL { ArtworkDocumentPicker(url: exportURL) }
+        }
         .confirmationDialog("删除作品后无法恢复，今日快门也不会返还。", isPresented: $showingDelete) {
             Button("删除作品", role: .destructive) {
                 Task {
@@ -517,14 +547,37 @@ private struct PhotoDetailScreen: View {
         }
     }
 
-    private func detailAction(_ title: String, symbol: String, tint: Color = LuminousTheme.forest) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 21))
-            Text(title).font(LuminousTypography.eyebrow)
+    private func prepareExport(original: Bool, share: Bool) {
+        guard !exporting, let viewModel else { return }
+        exporting = true
+        Task { @MainActor in
+            defer { exporting = false }
+            guard let url = await viewModel.export(original: original) else { return }
+            exportURL = url
+            if share { showingShareSheet = true }
+            else { showingDocumentPicker = true }
         }
-        .frame(maxWidth: .infinity, minHeight: 56)
-        .foregroundStyle(tint)
     }
+}
+
+private struct ArtworkShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) { }
+}
+
+private struct ArtworkDocumentPicker: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) { }
 }
 
 private struct PhotoEditorScreen: View {

@@ -71,6 +71,29 @@ final class LuminousUITests: XCTestCase {
         add(image)
     }
 
+    func testPhotoDetailActionsAreInNavigationBar() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["时光"].tap()
+        let revealedDay = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "已显影")).firstMatch
+        guard revealedDay.waitForExistence(timeout: 5) else {
+            throw XCTSkip("当前月份没有已显影作品")
+        }
+        revealedDay.tap()
+        XCTAssertTrue(app.navigationBars["作品详情"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["调整图像"].waitForExistence(timeout: 5))
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.lifetime = .keepAlways
+        add(image)
+        let more = app.navigationBars["作品详情"].buttons["更多操作"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["导出调整后"].exists)
+        XCTAssertTrue(app.buttons["导出原图"].exists)
+        XCTAssertTrue(app.buttons["分享"].exists)
+        XCTAssertTrue(app.buttons["删除"].exists)
+    }
+
     func testLaunchPerformance() throws {
         if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
             // This measures how long it takes to launch your application.
