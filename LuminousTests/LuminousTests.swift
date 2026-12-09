@@ -166,6 +166,39 @@ final class LuminousTests: XCTestCase {
         XCTAssertNotNil(try service.today().selectedPrompt)
     }
 
+    #if DEBUG
+    @MainActor func testDebugResetRemovesOnlyTodayArtworkAndShutter() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        }
+        let photo = try await storage.save(data: original)
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-09T12:00:00Z")!)
+        let today = DayKeyProvider().key(for: clock.now)
+        let yesterday = DayKeyProvider().key(for: Calendar.current.date(byAdding: .day, value: -1, to: clock.now)!)
+        container.mainContext.insert(Artwork(dayKey: today, originalName: photo.originalName,
+                                             thumbnailName: photo.thumbnailName, capturedAt: clock.now, revealAt: clock.now))
+        container.mainContext.insert(ShutterRecord(dayKey: today, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC"))
+        container.mainContext.insert(ShutterRecord(dayKey: yesterday, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC"))
+        try container.mainContext.save()
+        let library = LibraryViewModel(container: container, storage: storage, clock: clock)
+        let reset = await library.resetTodayForDebug()
+        XCTAssertTrue(reset)
+        XCTAssertNil(try ShutterGate(container: container, clock: clock).record(for: today))
+        XCTAssertNotNil(try ShutterGate(container: container, clock: clock).record(for: yesterday))
+        XCTAssertTrue(try container.mainContext.fetch(FetchDescriptor<Artwork>()).isEmpty)
+        do { _ = try await storage.image(named: photo.originalName); XCTFail("原图未删除") }
+        catch { }
+        let newClaim = try ShutterGate(container: container, clock: clock).claim(token: UUID())
+        XCTAssertTrue(newClaim.isNew)
+    }
+    #endif
+
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.
     }

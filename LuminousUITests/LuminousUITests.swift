@@ -170,6 +170,28 @@ final class LuminousUITests: XCTestCase {
         add(attachment)
     }
 
+    #if DEBUG
+    func testHiddenDebugResetMenuRequiresTenHistoricalDayTaps() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
+        floatingBar.buttons["时光"].tap()
+        app.buttons["年月选择"].tap()
+        app.buttons["选择年份"].tap()
+        for _ in 0..<3 { app.buttons["更早年份"].tap() }
+        app.buttons["1991"].tap()
+        app.buttons["11月"].tap()
+        let trigger = app.buttons["1991年11月1日"]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 5))
+        for _ in 0..<9 { trigger.tap() }
+        XCTAssertFalse(app.buttons["重置今日快门与作品"].exists)
+        trigger.tap()
+        XCTAssertTrue(app.buttons["重置今日快门与作品"].waitForExistence(timeout: 5))
+        app.buttons["取消"].tap()
+    }
+    #endif
+
     func testOctober2026CalendarShowsFirstDay() throws {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()

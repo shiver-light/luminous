@@ -448,4 +448,29 @@ final class LibraryViewModel {
             errorMessage = "作品删除未完成，请稍后重试。"
         }
     }
+
+    #if DEBUG
+    @discardableResult func resetTodayForDebug() async -> Bool {
+        let key = DayKeyProvider().key(for: clock.now)
+        do {
+            let artwork = try artworks.record(for: key)
+            let record = try context.fetch(FetchDescriptor<ShutterRecord>(predicate: #Predicate { $0.dayKey == key })).first
+            if let artwork { context.delete(artwork) }
+            if let record { context.delete(record) }
+            do { try context.save() }
+            catch { context.rollback(); throw error }
+            if let artwork {
+                try await storage.deleteIfPresentForDebug(
+                    SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
+            }
+            selectedArtwork = nil
+            selectedImage = nil
+            await refresh(visibleMonth: clock.now)
+            return true
+        } catch {
+            errorMessage = "今日调试重置未完成，请检查作品与快门状态。"
+            return false
+        }
+    }
+    #endif
 }

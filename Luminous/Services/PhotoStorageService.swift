@@ -81,6 +81,15 @@ actor PhotoStorageService {
         try files.removeItem(at: root.appendingPathComponent("Thumbnails").appendingPathComponent(photo.thumbnailName))
     }
 
+    #if DEBUG
+    func deleteIfPresentForDebug(_ photo: SavedPhoto) throws {
+        for (folder, name) in [("Originals", photo.originalName), ("Thumbnails", photo.thumbnailName)] {
+            let url = root.appendingPathComponent(folder).appendingPathComponent(name)
+            if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+        }
+    }
+    #endif
+
     func export(data: Data) throws -> URL {
         let type = CGImageSourceCreateWithData(data as CFData, nil).flatMap(CGImageSourceGetType)
         let pathExtension = type == UTType.heic.identifier as CFString ? "heic" : "jpg"

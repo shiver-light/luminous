@@ -10,6 +10,7 @@ struct ContentView: View {
     var settingsViewModel: SettingsViewModel?
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = 0
+    @State private var cameraResetVersion = 0
     @State private var calendarNavigation = CalendarMonthNavigation()
     private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -23,12 +24,17 @@ struct ContentView: View {
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
                 .toolbar(.hidden, for: .tabBar)
             NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title)
+                .id(cameraResetVersion)
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0))
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
                 .toolbar(.hidden, for: .tabBar)
-            NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation)
+            NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation,
+                                             onDebugReset: {
+                                                 cameraResetVersion += 1
+                                                 await refreshStatus()
+                                             })
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0))
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
@@ -360,9 +366,14 @@ private struct CameraScreen: View {
 private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
     @Binding var navigation: CalendarMonthNavigation
+    var onDebugReset: (() async -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPickerOpen = false
     @State private var isYearGridOpen = false
+    #if DEBUG
+    @State private var debugTapCount = 0
+    @State private var showingDebugReset = false
+    #endif
     private let pickerColumns = Array(repeating: GridItem(.flexible(), spacing: LuminousSpacing.small), count: 3)
     private var layout: MonthLayout { MonthLayout(containing: navigation.selectedDate, calendar: navigation.calendar) }
 
@@ -437,6 +448,19 @@ private struct CalendarScreen: View {
             }
         }
         .task(id: navigation.selected) { await viewModel?.refresh(visibleMonth: navigation.selectedDate) }
+        #if DEBUG
+        .onChange(of: navigation.selected) { _, _ in debugTapCount = 0 }
+        .confirmationDialog("调试：删除今日作品并重置快门？", isPresented: $showingDebugReset) {
+            Button("重置今日快门与作品", role: .destructive) {
+                Task {
+                    if await viewModel?.resetTodayForDebug() == true { await onDebugReset?() }
+                }
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("仅 Debug 版本可用。此操作会删除今天的作品和快门记录，不影响历史日期。")
+        }
+        #endif
     }
 
     @MainActor private var calendarGrid: some View {
@@ -464,14 +488,11 @@ private struct CalendarScreen: View {
         }
     }
 
-    @MainActor private func dayCell(_ day: Int) -> some View {
+    @MainActor @ViewBuilder private func dayCell(_ day: Int) -> some View {
         let date = layout.date(for: day)!
         let key = DayKeyProvider().key(for: date)
         let entry = viewModel?.entries[key]
-        return NavigationLink {
-            PhotoDetailScreen(dayKey: key, viewModel: viewModel)
-        } label: {
-            ZStack(alignment: .topLeading) {
+        let cell = ZStack(alignment: .topLeading) {
                 if let data = entry?.thumbnail, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
@@ -491,13 +512,31 @@ private struct CalendarScreen: View {
                 } else if entry == nil && navigation.calendar.isDate(date, inSameDayAs: navigation.now) {
                     Image(systemName: "camera").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
-        .disabled(entry?.state != .revealed || date > navigation.now)
-        .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
+        .frame(maxWidth: .infinity)
+        .frame(height: 56)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        #if DEBUG
+        if key == "1991-11-01" {
+            Button {
+                debugTapCount += 1
+                if debugTapCount == 10 {
+                    debugTapCount = 0
+                    showingDebugReset = true
+                }
+            } label: { cell }
+                .buttonStyle(.plain)
+                .accessibilityLabel("1991年11月1日")
+        } else {
+            NavigationLink { PhotoDetailScreen(dayKey: key, viewModel: viewModel) } label: { cell }
+                .disabled(entry?.state != .revealed || date > navigation.now)
+                .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
+        }
+        #else
+        NavigationLink { PhotoDetailScreen(dayKey: key, viewModel: viewModel) } label: { cell }
+            .disabled(entry?.state != .revealed || date > navigation.now)
+            .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
+        #endif
     }
 
     private var monthPicker: some View {
