@@ -13,6 +13,7 @@ final class CameraViewModel {
     private let artworks: ArtworkRepository
     private let processing = ImageProcessingService()
     private let clock: any Clock
+    private let inspiration: PromptService?
     private var didRecover = false
 
     var isReady = false
@@ -25,12 +26,14 @@ final class CameraViewModel {
     var zoomFactor: CGFloat = 1
     var maximumZoomFactor: CGFloat = 1
 
-    init(container: ModelContainer, camera: CameraService, storage: PhotoStorageService, clock: any Clock = SystemClock()) {
+    init(container: ModelContainer, camera: CameraService, storage: PhotoStorageService,
+         clock: any Clock = SystemClock(), inspiration: PromptService? = nil) {
         self.camera = camera
-        gate = ShutterGate(container: container, clock: clock)
+        gate = ShutterGate(container: container, clock: clock, inspiration: inspiration)
         self.storage = storage
         artworks = ArtworkRepository(context: container.mainContext)
         self.clock = clock
+        self.inspiration = inspiration
     }
 
     func prepare() async {
@@ -175,6 +178,9 @@ final class CameraViewModel {
     }
 
     private func captureGuidance() -> String {
+        if let daily = try? inspiration?.today(), daily.mode == .choice, daily.selectedPrompt == nil {
+            return "请先在灵光页确认一个命题，取景不会消耗今日快门。"
+        }
         guard UserDefaults.standard.bool(forKey: "delayReveal") else {
             return "今日只有一次快门，请认真构图。"
         }

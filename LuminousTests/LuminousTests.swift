@@ -36,6 +36,136 @@ private actor MockCameraService: CameraCapturing {
 
 final class LuminousTests: XCTestCase {
 
+    @MainActor func testInspirationModesPersistCandidatesAndApplyNextDay() throws {
+        let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-09T12:00:00Z")!)
+        let prompts = (1...6).map { PhotoPrompt(id: "p\($0)", title: "命题\($0)", hint: "寻找") }
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts, preferences: preferences)
+        XCTAssertEqual(service.preferredMode, .serendipity)
+        let first = try service.today()
+        XCTAssertEqual(first.mode, .serendipity)
+        XCTAssertNotNil(first.selectedPrompt)
+        service.setPreferredMode(.choice)
+        XCTAssertEqual(try service.today().promptID, first.promptID)
+        XCTAssertEqual(try service.today().mode, .serendipity)
+
+        clock.now = Calendar.current.date(byAdding: .day, value: 1, to: clock.now)!
+        let choice = try service.today()
+        XCTAssertEqual(choice.mode, .choice)
+        XCTAssertEqual(choice.candidates.count, 3)
+        XCTAssertEqual(Set(choice.candidates.map(\.id)).count, 3)
+        XCTAssertNil(choice.selectedPrompt)
+        let restarted = PromptService(context: container.mainContext, clock: clock, prompts: prompts, preferences: preferences)
+        XCTAssertEqual(try restarted.today().candidates, choice.candidates)
+        let chosen = choice.candidates[1]
+        XCTAssertEqual(try restarted.confirm(candidateID: chosen.id).selectedPrompt, chosen)
+        XCTAssertNotNil(choice.confirmedAt)
+        XCTAssertThrowsError(try service.confirm(candidateID: choice.candidates[0].id))
+
+        service.setPreferredMode(.freestyle)
+        XCTAssertEqual(try service.today().mode, .choice)
+        clock.now = Calendar.current.date(byAdding: .day, value: 1, to: clock.now)!
+        let free = try service.today()
+        XCTAssertEqual(free.mode, .freestyle)
+        XCTAssertNil(free.selectedPrompt)
+        XCTAssertTrue(free.candidates.isEmpty)
+    }
+
+    @MainActor func testChoiceMustBeConfirmedBeforeShutterAndAllModesRemainSingleUse() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-09T12:00:00Z")!)
+        let prompts = (1...4).map { PhotoPrompt(id: "p\($0)", title: "命题\($0)", hint: "寻找") }
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts, preferences: preferences)
+        let gate = ShutterGate(container: container, clock: clock, inspiration: service)
+        let camera = MockCameraService()
+        service.setPreferredMode(.choice)
+        let choice = try service.today()
+        do {
+            _ = try await gate.capture(using: camera)
+            XCTFail("未确认命题却核销快门")
+        } catch ShutterError.promptNotSelected { }
+        XCTAssertNil(try gate.record(for: choice.dayKey))
+        let beforeCaptureCount = await camera.captureCount
+        XCTAssertEqual(beforeCaptureCount, 0)
+        _ = try service.confirm(candidateID: choice.candidates[0].id)
+        _ = try await gate.capture(using: camera)
+        do { _ = try await gate.capture(using: camera); XCTFail("重复捕获") }
+        catch ShutterError.alreadyUsed { }
+
+        service.setPreferredMode(.freestyle)
+        clock.now = Calendar.current.date(byAdding: .day, value: 1, to: clock.now)!
+        XCTAssertNil(try service.today().selectedPrompt)
+        _ = try await gate.capture(using: camera)
+        do { _ = try await gate.capture(using: camera); XCTFail("重复捕获") }
+        catch ShutterError.alreadyUsed { }
+
+        service.setPreferredMode(.serendipity)
+        clock.now = Calendar.current.date(byAdding: .day, value: 1, to: clock.now)!
+        _ = try await gate.capture(using: camera)
+        do { _ = try await gate.capture(using: camera); XCTFail("重复捕获") }
+        catch ShutterError.alreadyUsed { }
+        let finalCaptureCount = await camera.captureCount
+        XCTAssertEqual(finalCaptureCount, 3)
+    }
+
+    @MainActor func testLegacyDailyPromptReadsAsRandomWithoutChangingHistory() throws {
+        let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let old = DailyPrompt(dayKey: "2023-11-14", prompt: PhotoPrompt(id: "old", title: "旧命题", hint: "旧提示"), createdAt: now)
+        old.modeRaw = nil
+        old.confirmedAt = nil
+        container.mainContext.insert(old)
+        try container.mainContext.save()
+        let fetched = try XCTUnwrap(container.mainContext.fetch(FetchDescriptor<DailyPrompt>()).first)
+        XCTAssertEqual(fetched.mode, .serendipity)
+        XCTAssertEqual(fetched.selectedPrompt?.title, "旧命题")
+        XCTAssertEqual(fetched.dayKey, "2023-11-14")
+    }
+
+    @MainActor func testChoiceCandidatesSurvivePersistentStoreReopen() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let schema = Schema([DailyPrompt.self])
+        let config = ModelConfiguration(schema: schema, url: root.appendingPathComponent("daily.sqlite"), cloudKitDatabase: .none)
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-09T12:00:00Z")!)
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        preferences.set(InspirationMode.choice.rawValue, forKey: "inspirationMode")
+        let prompts = (1...4).map { PhotoPrompt(id: "p\($0)", title: "命题\($0)", hint: "寻找") }
+        let original: [PhotoPrompt]
+        do {
+            let container = try ModelContainer(for: schema, configurations: [config])
+            original = try PromptService(context: container.mainContext, clock: clock, prompts: prompts,
+                                         preferences: preferences).today().candidates
+        }
+        let reopened = try ModelContainer(for: schema, configurations: [config])
+        let service = PromptService(context: reopened.mainContext, clock: clock, prompts: prompts, preferences: preferences)
+        XCTAssertEqual(try service.today().candidates, original)
+    }
+
+    @MainActor func testConcurrentChoiceConfirmationLocksExactlyOnePrompt() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        preferences.set(InspirationMode.choice.rawValue, forKey: "inspirationMode")
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let prompts = (1...3).map { PhotoPrompt(id: "p\($0)", title: "命题\($0)", hint: "寻找") }
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts, preferences: preferences)
+        let ids = try service.today().candidates.map(\.id)
+        let successCount = await withTaskGroup(of: Bool.self, returning: Int.self) { group in
+            for index in 0..<10 {
+                group.addTask { @MainActor in (try? service.confirm(candidateID: ids[index % ids.count])) != nil }
+            }
+            var count = 0
+            for await success in group { if success { count += 1 } }
+            return count
+        }
+        XCTAssertEqual(successCount, 1)
+        XCTAssertNotNil(try service.today().selectedPrompt)
+    }
+
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.
     }
@@ -48,10 +178,11 @@ final class LuminousTests: XCTestCase {
         let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
         let prompts = [PhotoPrompt(id: "a", title: "微光", hint: "寻找微光")]
-        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts)
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts, preferences: preferences)
         let first = try service.today()
         XCTAssertEqual(try service.today().prompt, first.prompt)
-        let restarted = PromptService(context: container.mainContext, clock: clock, prompts: prompts)
+        let restarted = PromptService(context: container.mainContext, clock: clock, prompts: prompts, preferences: preferences)
         XCTAssertEqual(try restarted.today().persistentModelID, first.persistentModelID)
         clock.now = clock.now.addingTimeInterval(86_400)
         XCTAssertNotEqual(try service.today().dayKey, first.dayKey)
@@ -421,7 +552,8 @@ final class LuminousTests: XCTestCase {
         container.mainContext.insert(record)
         try container.mainContext.save()
         let prompts = [PhotoPrompt(id: "p", title: "光", hint: "观察光")]
-        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts)
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: prompts,
+                                    preferences: UserDefaults(suiteName: UUID().uuidString)!)
         let home = InspirationViewModel(service: service, gate: ShutterGate(container: container, clock: clock),
                                         artworks: ArtworkRepository(context: container.mainContext), storage: storage, clock: clock)
 

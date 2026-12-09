@@ -44,7 +44,7 @@ final class ShutterRecord {
 }
 
 enum ShutterError: LocalizedError {
-    case alreadyUsed, cameraUnavailable, claimFailed, captureFailed
+    case alreadyUsed, cameraUnavailable, claimFailed, captureFailed, promptNotSelected
 
     var errorDescription: String? {
         switch self {
@@ -52,6 +52,7 @@ enum ShutterError: LocalizedError {
         case .cameraUnavailable: "相机尚未就绪，今日快门仍可使用。"
         case .claimFailed: "快门资格未能保存，尚未拍摄。"
         case .captureFailed: "快门已按下，但照片未能成功保存。"
+        case .promptNotSelected: "请先确认今日自选命题，快门尚未使用。"
         }
     }
 }
@@ -67,13 +68,15 @@ final class ShutterGate {
     private let clock: any Clock
     private let dayKeys: DayKeyProvider
     private let beforeClaimSave: (@Sendable () throws -> Void)?
+    private let inspiration: PromptService?
 
     init(container: ModelContainer, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(),
-         beforeClaimSave: (@Sendable () throws -> Void)? = nil) {
+         beforeClaimSave: (@Sendable () throws -> Void)? = nil, inspiration: PromptService? = nil) {
         context = container.mainContext
         self.clock = clock
         self.dayKeys = dayKeys
         self.beforeClaimSave = beforeClaimSave
+        self.inspiration = inspiration
     }
 
     private func fetchRecord(for dayKey: String) throws -> ShutterRecord? {
@@ -92,6 +95,11 @@ final class ShutterGate {
     func claim(token: UUID) throws -> (record: ShutterSnapshot, isNew: Bool) {
         let now = clock.now
         let key = dayKeys.key(for: now)
+        if let inspiration {
+            let daily = try inspiration.today()
+            guard daily.dayKey == key else { throw ShutterError.claimFailed }
+            guard daily.mode != .choice || daily.selectedPrompt != nil else { throw ShutterError.promptNotSelected }
+        }
         if let existing = try fetchRecord(for: key) {
             if existing.captureToken == token { return (ShutterSnapshot(existing), false) }
             throw ShutterError.alreadyUsed

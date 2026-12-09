@@ -26,6 +26,34 @@ struct PhotoPrompt: Codable, Equatable {
     let hint: String
 }
 
+enum InspirationMode: String, CaseIterable, Codable {
+    case serendipity, choice, freestyle
+
+    var title: String {
+        switch self {
+        case .serendipity: "随机灵感"
+        case .choice: "自选灵感"
+        case .freestyle: "自由灵感"
+        }
+    }
+
+    var englishName: String { rawValue.capitalized }
+    var symbol: String {
+        switch self {
+        case .serendipity: "sparkle"
+        case .choice: "square.grid.2x2"
+        case .freestyle: "scribble.variable"
+        }
+    }
+    var summary: String {
+        switch self {
+        case .serendipity: "每天一个意外相遇的命题"
+        case .choice: "从三个命题中选定今日方向"
+        case .freestyle: "把今天交给自己的直觉"
+        }
+    }
+}
+
 @Model
 final class DailyPrompt {
     @Attribute(.unique) var dayKey: String
@@ -33,6 +61,9 @@ final class DailyPrompt {
     var title: String
     var hint: String
     var createdAt: Date
+    var modeRaw: String?
+    var candidatesData: Data?
+    var confirmedAt: Date?
 
     init(dayKey: String, prompt: PhotoPrompt, createdAt: Date) {
         self.dayKey = dayKey
@@ -40,14 +71,29 @@ final class DailyPrompt {
         self.title = prompt.title
         self.hint = prompt.hint
         self.createdAt = createdAt
+        modeRaw = InspirationMode.serendipity.rawValue
+        confirmedAt = createdAt
     }
 
     var prompt: PhotoPrompt { PhotoPrompt(id: promptID, title: title, hint: hint) }
+    var mode: InspirationMode { InspirationMode(rawValue: modeRaw ?? "") ?? .serendipity }
+    var candidates: [PhotoPrompt] { (candidatesData.flatMap { try? JSONDecoder().decode([PhotoPrompt].self, from: $0) }) ?? [] }
+    var selectedPrompt: PhotoPrompt? {
+        if mode == .freestyle || (mode == .choice && confirmedAt == nil) { return nil }
+        return prompt
+    }
 }
 
 enum PromptError: LocalizedError {
-    case unavailable
-    var errorDescription: String? { "今日命题暂时无法读取，请稍后重试。" }
+    case unavailable, notCandidate, alreadyConfirmed, selectionRequired
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: "今日命题暂时无法读取，请稍后重试。"
+        case .notCandidate: "所选命题不属于今日候选。"
+        case .alreadyConfirmed: "今日命题已确认，不能更换。"
+        case .selectionRequired: "请先确认今日自选命题，快门尚未使用。"
+        }
+    }
 }
 
 @MainActor
@@ -56,11 +102,14 @@ final class PromptService {
     private let clock: any Clock
     private let dayKeys: DayKeyProvider
     private let prompts: [PhotoPrompt]
+    private let preferences: UserDefaults
 
-    init(context: ModelContext, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(), prompts: [PhotoPrompt]? = nil) {
+    init(context: ModelContext, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(),
+         prompts: [PhotoPrompt]? = nil, preferences: UserDefaults = .standard) {
         self.context = context
         self.clock = clock
         self.dayKeys = dayKeys
+        self.preferences = preferences
         if let prompts {
             self.prompts = prompts
         } else {
@@ -75,15 +124,56 @@ final class PromptService {
         }
     }
 
+    var preferredMode: InspirationMode {
+        InspirationMode(rawValue: preferences.string(forKey: "inspirationMode") ?? "") ?? .serendipity
+    }
+
+    func setPreferredMode(_ mode: InspirationMode) {
+        preferences.set(mode.rawValue, forKey: "inspirationMode")
+    }
+
     func today() throws -> DailyPrompt {
         let now = clock.now
         let key = dayKeys.key(for: now)
         let descriptor = FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == key })
         if let existing = try context.fetch(descriptor).first { return existing }
-        guard let prompt = prompts.randomElement() else { throw PromptError.unavailable }
+        let mode = preferredMode
+        let candidates: [PhotoPrompt]
+        if mode == .choice {
+            var ids = Set<String>()
+            candidates = prompts.shuffled().filter { ids.insert($0.id).inserted }.prefix(3).map { $0 }
+            guard candidates.count == 3 else { throw PromptError.unavailable }
+        } else {
+            candidates = []
+        }
+        let prompt: PhotoPrompt
+        switch mode {
+        case .serendipity:
+            guard let chosen = prompts.randomElement() else { throw PromptError.unavailable }
+            prompt = chosen
+        case .choice, .freestyle:
+            prompt = PhotoPrompt(id: "", title: "", hint: "")
+        }
         let record = DailyPrompt(dayKey: key, prompt: prompt, createdAt: now)
+        record.modeRaw = mode.rawValue
+        record.candidatesData = mode == .choice ? try JSONEncoder().encode(candidates) : nil
+        record.confirmedAt = mode == .choice ? nil : now
         context.insert(record)
-        try context.save()
+        do { try context.save() }
+        catch { context.rollback(); throw error }
+        return record
+    }
+
+    func confirm(candidateID: String) throws -> DailyPrompt {
+        let record = try today()
+        guard record.mode == .choice, record.confirmedAt == nil else { throw PromptError.alreadyConfirmed }
+        guard let candidate = record.candidates.first(where: { $0.id == candidateID }) else { throw PromptError.notCandidate }
+        record.promptID = candidate.id
+        record.title = candidate.title
+        record.hint = candidate.hint
+        record.confirmedAt = clock.now
+        do { try context.save() }
+        catch { context.rollback(); throw error }
         return record
     }
 }
@@ -101,6 +191,8 @@ final class InspirationViewModel {
     private var cachedOriginalName: String?
     private var cachedAdjustmentsData: Data?
     var prompt: PhotoPrompt?
+    var mode: InspirationMode = .serendipity
+    var candidates: [PhotoPrompt] = []
     var errorMessage: String?
     var shutterState: ShutterState?
     var todayDate: Date
@@ -110,7 +202,7 @@ final class InspirationViewModel {
 
     var statusText: String {
         switch shutterState {
-        case nil: "今日快门 1/1"
+        case nil: mode == .choice && prompt == nil ? "确认一个命题后，可使用今日唯一快门" : "今日快门 1/1"
         case .pendingReveal:
             if let revealAt {
                 "今日快门已使用，预计 \(revealAt.formatted(date: .omitted, time: .shortened)) 显影"
@@ -142,7 +234,7 @@ final class InspirationViewModel {
         let now = clock.now
         let key = DayKeyProvider().key(for: now)
         do {
-            let todayPrompt = try service.today().prompt
+            let daily = try service.today()
             var state = try gate.record(for: key)?.state
             let artwork = try artworks?.record(for: key)
             var preview: Data?
@@ -177,7 +269,9 @@ final class InspirationViewModel {
             }
             guard !Task.isCancelled, version == refreshVersion else { return }
             todayDate = now
-            prompt = todayPrompt
+            prompt = daily.selectedPrompt
+            mode = daily.mode
+            candidates = daily.candidates
             shutterState = state
             todayImage = preview
             revealAt = artwork?.revealAt
@@ -196,6 +290,7 @@ final class InspirationViewModel {
             guard version == refreshVersion else { return }
             todayDate = now
             prompt = nil
+            candidates = []
             shutterState = nil
             todayImage = nil
             revealAt = nil
@@ -204,6 +299,15 @@ final class InspirationViewModel {
             cachedDayKey = nil
             cachedOriginalName = nil
             cachedAdjustmentsData = nil
+        }
+    }
+
+    func confirm(candidateID: String) async {
+        do {
+            _ = try service.confirm(candidateID: candidateID)
+            await refresh()
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? "今日命题确认失败。"
         }
     }
 }
