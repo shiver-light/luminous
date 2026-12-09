@@ -37,6 +37,15 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["设置"].exists)
     }
 
+    func testDelayedRevealSettingsExplainLateCapture() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-delayReveal", "YES", "-revealHour", "2", "-revealMinute", "0"]
+        app.launch()
+        app.buttons["设置"].tap()
+        XCTAssertTrue(app.staticTexts["当天 02:00 显影"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["在这个时间之后拍摄，会立即显影。"].exists)
+    }
+
     func testLaunchPerformance() throws {
         if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
             // This measures how long it takes to launch your application.

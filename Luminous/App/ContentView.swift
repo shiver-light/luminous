@@ -69,9 +69,12 @@ struct ContentView: View {
         .onReceive(refreshTimer) { _ in Task { await refreshStatus() } }
     }
 
-    private func refreshStatus() async {
+    @MainActor private func refreshStatus() async {
         await libraryViewModel?.refresh()
         await viewModel?.refresh()
+        if selection == 1, cameraViewModel?.todayState == .pendingReveal {
+            await cameraViewModel?.prepare()
+        }
     }
 }
 
@@ -170,6 +173,15 @@ private struct CameraScreen: View {
             } else if let data = viewModel?.imageData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("今日拍下的照片")
+            } else if viewModel?.todayState == .pendingReveal {
+                ContentUnavailableView("灵光正在显影", systemImage: "film",
+                                       description: Text(viewModel?.status ?? "今日快门已使用。"))
+                    .frame(maxHeight: .infinity)
+            } else if viewModel?.todayState != nil {
+                ContentUnavailableView("今日快门已使用", systemImage: "camera.viewfinder",
+                                       description: Text(viewModel?.status ?? "今日快门已使用。"))
+                    .frame(maxHeight: .infinity)
             } else {
                 ContentUnavailableView("相机准备中", systemImage: "camera.viewfinder",
                                        description: Text(viewModel?.status ?? "照片存储不可用。"))
@@ -432,11 +444,17 @@ private struct SettingsScreen: View {
                 Toggle("延迟显影", isOn: $delayReveal)
                 if delayReveal {
                     Picker("显影小时", selection: $revealHour) {
-                        ForEach(0..<24) { Text("\($0) 时").tag($0) }
+                        ForEach(0..<24) { Text(String(format: "%02d 时", $0)).tag($0) }
                     }
                     Picker("显影分钟", selection: $revealMinute) {
-                        ForEach(0..<60) { Text("\($0) 分").tag($0) }
+                        ForEach(0..<60) { Text(String(format: "%02d 分", $0)).tag($0) }
                     }
+                    Text(String(format: "当天 %02d:%02d 显影", revealHour, revealMinute))
+                        .font(LuminousTypography.supporting)
+                        .monospacedDigit()
+                    Text("在这个时间之后拍摄，会立即显影。")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(.secondary)
                     Toggle("显影完成提醒", isOn: $notifyReveal)
                         .onChange(of: notifyReveal) { _, enabled in
                             if enabled {

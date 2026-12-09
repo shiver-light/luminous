@@ -281,6 +281,46 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(library.entries[key]?.state, .revealed)
     }
 
+    @MainActor func testCameraTabRestoresTodaysPhotoAfterReveal() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 80)).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 80, height: 80))
+        }
+        let saved = try await storage.save(data: original)
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let key = DayKeyProvider().key(for: clock.now)
+        let revealAt = clock.now.addingTimeInterval(3_600)
+        let artwork = Artwork(dayKey: key, originalName: saved.originalName,
+                              thumbnailName: saved.thumbnailName, capturedAt: clock.now, revealAt: revealAt)
+        let record = ShutterRecord(dayKey: key, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC")
+        record.stateRaw = ShutterState.pendingReveal.rawValue
+        container.mainContext.insert(record)
+        container.mainContext.insert(artwork)
+        try container.mainContext.save()
+
+        let camera = CameraViewModel(container: container, camera: CameraService(), storage: storage, clock: clock)
+        await camera.prepare()
+        XCTAssertNil(camera.imageData)
+        XCTAssertEqual(camera.todayState, .pendingReveal)
+        XCTAssertTrue(camera.status.contains("等待显影"))
+
+        clock.now = revealAt.addingTimeInterval(1)
+        await camera.prepare()
+        XCTAssertNotNil(camera.imageData)
+        XCTAssertEqual(camera.todayState, .revealed)
+        XCTAssertNotNil(UIImage(data: try XCTUnwrap(camera.imageData)))
+
+        let restarted = CameraViewModel(container: container, camera: CameraService(), storage: storage, clock: clock)
+        await restarted.prepare()
+        XCTAssertNotNil(restarted.imageData)
+        XCTAssertEqual(restarted.todayState, .revealed)
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {
