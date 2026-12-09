@@ -75,6 +75,7 @@ private struct InspirationScreen: View {
     let onOpenCamera: () -> Void
     @ScaledMetric(relativeTo: .largeTitle) private var daySize: CGFloat = 78
     @ScaledMetric(relativeTo: .title) private var promptSize: CGFloat = 30
+    @State private var candidateToConfirm: PhotoPrompt?
 
     var body: some View {
         GeometryReader { geometry in
@@ -122,15 +123,42 @@ private struct InspirationScreen: View {
                         .font(LuminousTypography.eyebrow)
                         .foregroundStyle(LuminousTheme.muted)
                         .padding(.bottom, LuminousSpacing.small)
-                    Text(viewModel?.prompt?.title ?? "今日命题读取中")
-                        .font(.system(size: promptSize, weight: .regular, design: .serif))
-                        .foregroundStyle(LuminousTheme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
-                        .font(LuminousTypography.supporting)
-                        .foregroundStyle(LuminousTheme.muted)
-                        .lineSpacing(LuminousSpacing.unit)
-                        .padding(.top, LuminousSpacing.small)
+                    if viewModel?.mode == .choice, viewModel?.prompt == nil,
+                       let candidates = viewModel?.candidates, !candidates.isEmpty {
+                        VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                            Text("三个方向，选一个留给今天。")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.muted)
+                            ForEach(candidates, id: \.id) { candidate in
+                                Button { candidateToConfirm = candidate } label: {
+                                    HStack(alignment: .firstTextBaseline, spacing: LuminousSpacing.medium) {
+                                        Text(candidate.title)
+                                            .font(.system(size: promptSize * 0.75, weight: .regular, design: .serif))
+                                            .foregroundStyle(LuminousTheme.ink)
+                                        Spacer()
+                                        Image(systemName: "arrow.up.right")
+                                            .font(LuminousTypography.eyebrow)
+                                            .foregroundStyle(LuminousTheme.muted)
+                                    }
+                                    .frame(minHeight: 52)
+                                    .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("选择命题，\(candidate.title)")
+                            }
+                        }
+                    } else {
+                        Text(viewModel?.mode == .freestyle ? "今日，无题。" : viewModel?.prompt?.title ?? "今日命题读取中")
+                            .font(.system(size: promptSize, weight: .regular, design: .serif))
+                            .foregroundStyle(LuminousTheme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(viewModel?.mode == .freestyle ? "把今天交给自己的直觉。" :
+                             viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.muted)
+                            .lineSpacing(LuminousSpacing.unit)
+                            .padding(.top, LuminousSpacing.small)
+                    }
 
                     TodayPhotoStage(
                         state: viewModel?.shutterState,
@@ -138,8 +166,10 @@ private struct InspirationScreen: View {
                         imageData: viewModel?.todayImage,
                         revealAt: viewModel?.revealAt
                     )
-                    .frame(height: min(max(geometry.size.width * (compact ? 0.61 : 0.76), compact ? 210 : 240),
-                                       compact ? 240 : 300))
+                    .frame(height: viewModel?.mode == .choice && viewModel?.prompt == nil ?
+                           (compact ? 190 : 220) :
+                           min(max(geometry.size.width * (compact ? 0.61 : 0.76), compact ? 210 : 240),
+                               compact ? 240 : 300))
                     .padding(.top, compact ? LuminousSpacing.small : LuminousSpacing.medium)
 
                     HStack(alignment: .center, spacing: LuminousSpacing.medium) {
@@ -175,6 +205,14 @@ private struct InspirationScreen: View {
         }
         .background(LuminousTheme.paper)
         .task { await viewModel?.refresh() }
+        .confirmationDialog("确定今天选择「\(candidateToConfirm?.title ?? "")」？确认后不能更换。",
+                            isPresented: Binding(get: { candidateToConfirm != nil }, set: { if !$0 { candidateToConfirm = nil } })) {
+            Button("确认命题") {
+                if let id = candidateToConfirm?.id { Task { await viewModel?.confirm(candidateID: id) } }
+                candidateToConfirm = nil
+            }
+            Button("继续看看", role: .cancel) { candidateToConfirm = nil }
+        }
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -679,6 +717,9 @@ private struct PhotoDetailScreen: View {
                 VStack(spacing: 4) {
                     Text(viewModel?.selectedPrompt ?? "")
                         .font(LuminousTypography.detailPrompt)
+                    Text(viewModel?.selectedMode.title ?? "随机灵感")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(LuminousTheme.muted)
                     if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
                         Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
                             .font(LuminousTypography.supporting).foregroundStyle(.secondary)
@@ -945,6 +986,18 @@ private struct SettingsScreen: View {
 
     var body: some View {
         List {
+            Section("创作") {
+                NavigationLink {
+                    InspirationModeSettingsScreen(viewModel: viewModel)
+                } label: {
+                    HStack {
+                        Text("灵感模式")
+                        Spacer()
+                        Text(viewModel?.todayMode.title ?? "随机灵感")
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
+                }
+            }
             Section("显影") {
                 Toggle("延迟显影", isOn: $delayReveal)
                 if delayReveal {
@@ -982,7 +1035,65 @@ private struct SettingsScreen: View {
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel?.refreshStorage() }
+        .task {
+            viewModel?.refreshInspiration()
+            await viewModel?.refreshStorage()
+        }
+    }
+}
+
+private struct InspirationModeSettingsScreen: View {
+    var viewModel: SettingsViewModel?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.medium) {
+                Text("今日 · \(viewModel?.todayMode.title ?? "随机灵感")")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.ink)
+                Text("明日生效 · \(viewModel?.preferredMode.title ?? "随机灵感")")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+                Rectangle().fill(LuminousTheme.divider).frame(height: 1)
+                ForEach(InspirationMode.allCases, id: \.self) { mode in
+                    Button { viewModel?.selectMode(mode) } label: {
+                        HStack(alignment: .top, spacing: LuminousSpacing.medium) {
+                            Image(systemName: mode.symbol)
+                                .font(.system(size: 20, weight: .regular))
+                                .frame(width: 32, height: 32)
+                            VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
+                                Text(mode.title).font(LuminousTypography.section)
+                                Text(mode.englishName.uppercased())
+                                    .font(LuminousTypography.eyebrow)
+                                    .foregroundStyle(LuminousTheme.muted)
+                                Text(mode.summary)
+                                    .font(LuminousTypography.supporting)
+                                    .foregroundStyle(LuminousTheme.muted)
+                            }
+                            Spacer(minLength: LuminousSpacing.small)
+                            if viewModel?.preferredMode == mode {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .foregroundStyle(LuminousTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+                        .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(mode.title)，\(mode.englishName)，\(mode.summary)")
+                    .accessibilityAddTraits(viewModel?.preferredMode == mode ? [.isSelected] : [])
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.vertical, LuminousSpacing.medium)
+        }
+        .background(LuminousTheme.paper)
+        .navigationTitle("灵感模式")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { viewModel?.refreshInspiration() }
     }
 }
 

@@ -153,6 +153,23 @@ final class LuminousUITests: XCTestCase {
         XCTAssertFalse(app.buttons["选择年份"].exists)
     }
 
+    func testInspirationModePreferenceExplainsNextDayEffect() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["设置"].tap()
+        app.staticTexts["灵感模式"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["灵感模式"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "今日 · ")).firstMatch.exists)
+        let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "自选灵感，")).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        XCTAssertTrue(app.staticTexts["明日生效 · 自选灵感"].exists)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testOctober2026CalendarShowsFirstDay() throws {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()

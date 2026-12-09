@@ -200,6 +200,7 @@ final class LibraryViewModel {
     var entries: [String: CalendarEntry] = [:]
     var selectedImage: Data?
     var selectedPrompt = ""
+    var selectedMode: InspirationMode = .serendipity
     var selectedArtwork: Artwork?
     var adjustments = ImageAdjustments()
     var errorMessage: String?
@@ -269,7 +270,8 @@ final class LibraryViewModel {
                   artwork.deletedAt == nil, clock.now >= artwork.revealAt else { return }
             selectedArtwork = artwork
             let prompt = try context.fetch(FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == dayKey })).first
-            selectedPrompt = prompt?.title ?? "当日命题"
+            selectedMode = prompt?.mode ?? .serendipity
+            selectedPrompt = selectedMode == .freestyle ? "无题" : prompt?.title ?? "当日命题"
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
             let original = try await storage.image(named: artwork.originalName)
             let source = try await processing.previewSource(from: original)
