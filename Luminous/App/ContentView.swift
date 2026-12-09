@@ -21,8 +21,17 @@ enum LuminousTheme {
     static let muted = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.69, green: 0.74, blue: 0.70, alpha: 1)
-            : UIColor(red: 0.49, green: 0.51, blue: 0.48, alpha: 1)
+            : UIColor(red: 0.37, green: 0.42, blue: 0.39, alpha: 1)
     })
+}
+
+enum LuminousTypography {
+    static let section = Font.system(.title2, design: .rounded, weight: .medium)
+    static let prompt = Font.system(.title, design: .serif, weight: .regular)
+    static let detailPrompt = Font.system(.title2, design: .serif, weight: .regular)
+    static let supporting = Font.system(.subheadline, weight: .regular)
+    static let control = Font.system(.body, weight: .medium)
+    static let eyebrow = Font.system(.caption, weight: .medium)
 }
 
 struct ContentView: View {
@@ -73,26 +82,37 @@ private struct InspirationScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text(Date.now, format: Date.FormatStyle(date: .complete, time: .omitted)
-                    .locale(Locale(identifier: "zh_CN")))
-                    .font(.subheadline).foregroundStyle(LuminousTheme.muted)
-                Text("今日灵光").font(.system(.largeTitle, design: .serif, weight: .semibold))
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("DAILY INSPIRATION").font(.caption.weight(.semibold)).tracking(2)
+            VStack(alignment: .leading, spacing: 20) {
+                Text(Date.now.formatted(Date.FormatStyle(date: .complete, time: .omitted)
+                    .locale(Locale(identifier: "zh_CN"))))
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+                Text("今日灵光")
+                    .font(LuminousTypography.section)
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("今日命题")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(LuminousTheme.muted)
                     Text(viewModel?.prompt?.title ?? "今日命题读取中")
-                        .font(.system(.title, design: .serif))
+                        .font(LuminousTypography.prompt)
                     Text(viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
+                        .font(.body)
+                        .foregroundStyle(LuminousTheme.muted)
+                        .lineSpacing(4)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24)
+                .padding(22)
                 .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 16))
-                Text(viewModel?.statusText ?? "今日快门状态读取中").font(.subheadline)
+                Text(viewModel?.statusText ?? "今日快门状态读取中")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
                 if let message = viewModel?.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
                 Button(action: onOpenCamera) {
-                    Text(viewModel?.actionTitle ?? "去寻找灵光").frame(maxWidth: .infinity, minHeight: 44)
+                    Text(viewModel?.actionTitle ?? "去寻找灵光")
+                        .font(LuminousTypography.control)
+                        .frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(.borderedProminent)
                 .foregroundStyle(LuminousTheme.paper)
@@ -103,6 +123,7 @@ private struct InspirationScreen: View {
         .background(LuminousTheme.paper)
         .task { await viewModel?.refresh() }
         .navigationTitle("灵光摄影")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             NavigationLink {
                 SettingsScreen(viewModel: settingsViewModel)
@@ -123,7 +144,7 @@ private struct CameraScreen: View {
         VStack(spacing: 20) {
             if let promptTitle {
                 Text("今日命题：\(promptTitle)")
-                    .font(.headline)
+                    .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let viewModel, viewModel.isReady {
@@ -140,7 +161,8 @@ private struct CameraScreen: View {
                     .frame(maxHeight: .infinity)
             }
             Text(viewModel?.status ?? "照片存储不可用。")
-                .font(.subheadline)
+                .font(LuminousTypography.supporting)
+                .foregroundStyle(.white.opacity(0.76))
                 .accessibilityLabel(viewModel?.status ?? "照片存储不可用")
             if viewModel?.permissionDenied == true {
                 Button("打开系统设置") {
@@ -191,6 +213,7 @@ private struct CameraScreen: View {
         .background(Color.black)
         .foregroundStyle(.white)
         .navigationTitle("快门")
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("今天只有一次快门，按下后无法重拍。", isPresented: $showingConfirmation) {
             Button("按下快门") { Task { await viewModel?.capture() } }
             Button("继续构图", role: .cancel) { }
@@ -211,7 +234,8 @@ private struct CalendarScreen: View {
                 Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("上个月")
                 Spacer()
-                Text(month, format: .dateTime.year().month()).font(.title2)
+                Text(month, format: .dateTime.year().month())
+                    .font(LuminousTypography.section)
                 Spacer()
                 Button { shiftMonth(1) } label: { Image(systemName: "chevron.right") }
                     .disabled(Calendar.current.isDate(month, equalTo: Date(), toGranularity: .month))
@@ -220,7 +244,7 @@ private struct CalendarScreen: View {
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(0..<7) { index in
                     Text(layout.weekdaySymbols[index])
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(LuminousTypography.eyebrow).foregroundStyle(.secondary)
                 }
                 ForEach(0..<layout.leadingBlankCount, id: \.self) { _ in Color.clear.frame(height: 56) }
                 ForEach(1...layout.dayCount, id: \.self) { day in
@@ -237,7 +261,7 @@ private struct CalendarScreen: View {
                                 RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss)
                             }
                             Text("\(day)")
-                                .font(.caption.weight(.semibold))
+                                .font(LuminousTypography.eyebrow)
                                 .padding(4)
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                             if entry?.state == .pendingReveal {
@@ -263,6 +287,7 @@ private struct CalendarScreen: View {
         .padding(20)
         .background(LuminousTheme.paper)
         .navigationTitle("时光")
+        .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel?.refresh(visibleMonth: month) }
     }
 
@@ -298,11 +323,12 @@ private struct PhotoDetailScreen: View {
                 } else {
                     ProgressView("读取作品中")
                 }
-                Text(viewModel?.selectedPrompt ?? "").font(.system(.title2, design: .serif))
+                Text(viewModel?.selectedPrompt ?? "")
+                    .font(LuminousTypography.detailPrompt)
                 if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
                     Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Text("已显影").font(.subheadline).foregroundStyle(.secondary)
+                        .font(LuminousTypography.supporting).foregroundStyle(.secondary)
+                    Text("已显影").font(LuminousTypography.supporting).foregroundStyle(.secondary)
                 }
                 if let viewModel {
                     Toggle("胶片滤镜", isOn: Binding(get: { viewModel.adjustments.film }, set: { viewModel.adjustments.film = $0 }))
@@ -333,6 +359,7 @@ private struct PhotoDetailScreen: View {
             .padding(20)
         }
         .navigationTitle("作品详情")
+        .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel?.open(dayKey: dayKey) }
         .task(id: viewModel?.adjustments) {
             await viewModel?.updatePreview()
@@ -353,7 +380,7 @@ private struct PhotoDetailScreen: View {
 
     private func adjustmentSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
         VStack(alignment: .leading) {
-            Text(title)
+            Text(title).font(LuminousTypography.supporting)
             Slider(value: value, in: range).accessibilityLabel(title)
         }
     }
@@ -400,6 +427,7 @@ private struct SettingsScreen: View {
             if let error = viewModel?.errorMessage { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle("设置")
+        .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel?.refreshStorage() }
     }
 }
