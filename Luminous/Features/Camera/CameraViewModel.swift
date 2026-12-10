@@ -116,6 +116,8 @@ final class CameraViewModel {
                     minExposureSeconds: 1.0 / 2000.0,
                     maxExposureSeconds: 0.5,
                     supportsManualFocus: true,
+                    supportsManualWhiteBalance: true,
+                    supportsManualExposure: true,
                     supportsFrontCamera: true
                 )
                 capabilities = caps
@@ -350,11 +352,16 @@ final class CameraViewModel {
     func setWhiteBalance(kelvin: Float?) {
         guard isReady else { return }
         if let kelvin {
+            guard capabilities.supportsManualWhiteBalance else { return }
             let clamped = min(max(kelvin, 2500), 8000)
+            if !controls.isAutoWhiteBalance && abs(controls.whiteBalanceKelvin - clamped) < 1 {
+                return
+            }
             controls.isAutoWhiteBalance = false
             controls.whiteBalanceKelvin = clamped
             camera.setWhiteBalance(kelvin: clamped)
         } else {
+            if controls.isAutoWhiteBalance { return }
             controls.isAutoWhiteBalance = true
             camera.setWhiteBalance(kelvin: nil)
         }

@@ -92,12 +92,15 @@ struct CameraParameterDial: View {
                         let delta = -Double(gesture.translation.width) / Double(totalTrackWidth)
                         let nextProgress = min(max(base + delta, 0), 1)
                         let mapped = value(forProgress: nextProgress)
-                        let bucket = Int((nextProgress * Double(tickCount)).rounded())
-                        if bucket != lastHapticBucket {
-                            lastHapticBucket = bucket
-                            feedback.selectionChanged()
+                        let tolerance = max((range.upperBound - range.lowerBound) * 1e-4, 1e-6)
+                        if abs(mapped - value) > tolerance {
+                            let bucket = Int((nextProgress * Double(tickCount)).rounded())
+                            if step != nil || bucket != lastHapticBucket {
+                                lastHapticBucket = bucket
+                                feedback.selectionChanged()
+                            }
+                            onChange(mapped)
                         }
-                        onChange(mapped)
                     }
                     .onEnded { _ in
                         dragStartProgress = nil

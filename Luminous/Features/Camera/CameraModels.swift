@@ -143,6 +143,8 @@ struct CameraCapabilities: Equatable, Sendable {
     let minExposureSeconds: Double
     let maxExposureSeconds: Double
     let supportsManualFocus: Bool
+    let supportsManualWhiteBalance: Bool
+    let supportsManualExposure: Bool
     let supportsFrontCamera: Bool
 
     static func fallback(position: AVCaptureDevice.Position = .back, supportsFrontCamera: Bool = true) -> CameraCapabilities {
@@ -160,6 +162,8 @@ struct CameraCapabilities: Equatable, Sendable {
             minExposureSeconds: 1.0 / 1000.0,
             maxExposureSeconds: 1.0 / 4.0,
             supportsManualFocus: false,
+            supportsManualWhiteBalance: true,
+            supportsManualExposure: true,
             supportsFrontCamera: supportsFrontCamera
         )
     }

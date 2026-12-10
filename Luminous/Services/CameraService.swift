@@ -26,6 +26,12 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     private var activeFilmPreset: CameraFilmPreset = .original
     private var previewFrameHandler: (@MainActor @Sendable (CGImage?) -> Void)?
 
+    private let parameterLock = NSLock()
+    private var pendingWhiteBalance: Float??
+    private var whiteBalanceScheduled = false
+    private var pendingDisplayZoom: CGFloat?
+    private var zoomScheduled = false
+
     func preflight() async throws {
         guard await MainActor.run(body: { UIApplication.shared.applicationState == .active }) else {
             throw CameraError.notReady
@@ -206,14 +212,26 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     }
 
     func setZoom(displayFactor: CGFloat) {
+        parameterLock.lock()
+        pendingDisplayZoom = displayFactor
+        let shouldSchedule = !zoomScheduled
+        zoomScheduled = true
+        parameterLock.unlock()
+        guard shouldSchedule else { return }
+
         queue.async {
-            guard let device = self.device else { return }
-            let videoZoom = self.currentCapabilities.videoZoomFactor(forDisplay: displayFactor)
+            self.parameterLock.lock()
+            let target = self.pendingDisplayZoom
+            self.zoomScheduled = false
+            self.parameterLock.unlock()
+
+            guard let target, let device = self.device else { return }
+            let videoZoom = self.currentCapabilities.videoZoomFactor(forDisplay: target)
             let clamped = min(max(videoZoom, device.minAvailableVideoZoomFactor), device.activeFormat.videoMaxZoomFactor)
             do {
                 try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
                 device.videoZoomFactor = clamped
-                device.unlockForConfiguration()
             } catch { }
         }
     }
@@ -224,35 +242,49 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
             let clamped = min(max(bias, device.minExposureTargetBias), device.maxExposureTargetBias)
             do {
                 try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
                 if device.isExposureModeSupported(.continuousAutoExposure) {
                     device.exposureMode = .continuousAutoExposure
                 }
                 device.setExposureTargetBias(clamped)
-                device.unlockForConfiguration()
             } catch { }
         }
     }
 
     func setWhiteBalance(kelvin: Float?) {
+        parameterLock.lock()
+        pendingWhiteBalance = .some(kelvin)
+        let shouldSchedule = !whiteBalanceScheduled
+        whiteBalanceScheduled = true
+        parameterLock.unlock()
+        guard shouldSchedule else { return }
+
         queue.async {
-            guard let device = self.device else { return }
+            self.parameterLock.lock()
+            let target = self.pendingWhiteBalance
+            self.pendingWhiteBalance = nil
+            self.whiteBalanceScheduled = false
+            self.parameterLock.unlock()
+
+            guard let target, let device = self.device else { return }
             do {
                 try device.lockForConfiguration()
-                if let kelvin {
+                defer { device.unlockForConfiguration() }
+                if let kelvin = target {
+                    guard device.isLockingWhiteBalanceWithCustomDeviceGainsSupported,
+                          device.isWhiteBalanceModeSupported(.locked) else { return }
                     let clampedKelvin = min(max(kelvin, 2500), 8000)
                     let tempAndTint = AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: clampedKelvin, tint: 0)
                     var gains = device.deviceWhiteBalanceGains(for: tempAndTint)
-                    let maxGain = device.maxWhiteBalanceGain
+                    let maxGain = max(1.0, device.maxWhiteBalanceGain)
+                    guard gains.redGain.isFinite, gains.greenGain.isFinite, gains.blueGain.isFinite else { return }
                     gains.redGain = min(max(gains.redGain, 1.0), maxGain)
                     gains.greenGain = min(max(gains.greenGain, 1.0), maxGain)
                     gains.blueGain = min(max(gains.blueGain, 1.0), maxGain)
-                    if device.isWhiteBalanceModeSupported(.locked) {
-                        device.setWhiteBalanceModeLocked(with: gains)
-                    }
+                    device.setWhiteBalanceModeLocked(with: gains)
                 } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
                     device.whiteBalanceMode = .continuousAutoWhiteBalance
                 }
-                device.unlockForConfiguration()
             } catch { }
         }
     }
@@ -399,6 +431,8 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
             minExposureSeconds: minSec,
             maxExposureSeconds: maxSec,
             supportsManualFocus: device.isLockingFocusWithCustomLensPositionSupported,
+            supportsManualWhiteBalance: device.isLockingWhiteBalanceWithCustomDeviceGainsSupported,
+            supportsManualExposure: device.isExposureModeSupported(.custom),
             supportsFrontCamera: hasFront
         )
     }

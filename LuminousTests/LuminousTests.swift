@@ -895,6 +895,8 @@ final class LuminousTests: XCTestCase {
             minExposureSeconds: 1.0 / 1000.0,
             maxExposureSeconds: 0.25,
             supportsManualFocus: true,
+            supportsManualWhiteBalance: true,
+            supportsManualExposure: true,
             supportsFrontCamera: true
         )
         XCTAssertEqual(caps.videoZoomFactor(forDisplay: 0.5), 1.0, accuracy: 0.001)
