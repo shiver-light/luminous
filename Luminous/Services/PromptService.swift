@@ -20,10 +20,169 @@ struct DayKeyProvider {
     }
 }
 
+enum ThemeType: String, CaseIterable, Codable {
+    case poetry, character, color, colorPair, geometry, light, emotion, texture, symbol
+    case perspective, constraint, narrative, contrast, object
+
+    var chineseName: String {
+        switch self {
+        case .poetry: "诗意"
+        case .character: "单字"
+        case .color: "色彩"
+        case .colorPair: "双色"
+        case .geometry: "几何"
+        case .light: "光影"
+        case .emotion: "情绪"
+        case .texture: "质感"
+        case .symbol: "符号"
+        case .perspective: "视角"
+        case .constraint: "限制"
+        case .narrative: "故事"
+        case .contrast: "关系"
+        case .object: "物件"
+        }
+    }
+
+    var group: String {
+        switch self {
+        case .poetry: "poetry"
+        case .color, .colorPair: "color"
+        case .emotion: "emotion"
+        case .geometry: "geometry"
+        case .light: "light"
+        case .constraint: "constraint"
+        case .texture: "texture"
+        case .symbol: "symbol"
+        case .narrative: "narrative"
+        case .character, .perspective, .contrast, .object: "other"
+        }
+    }
+}
+
+struct ThemeVisual: Codable, Equatable {
+    var colors: [String]?
+    var geometry: String?
+    var glyph: String?
+    var style: String?
+    var object: String?
+
+    init(colors: [String]? = nil, geometry: String? = nil, glyph: String? = nil,
+         style: String? = nil, object: String? = nil) {
+        self.colors = colors
+        self.geometry = geometry
+        self.glyph = glyph
+        self.style = style
+        self.object = object
+    }
+}
+
 struct PhotoPrompt: Codable, Equatable {
     let id: String
     let title: String
     let hint: String
+    var type: String?
+    var group: String?
+    var visual: ThemeVisual?
+    var isSpecial: Bool?
+    var contentVersion: Int?
+
+    init(id: String, title: String, hint: String, type: String? = nil, group: String? = nil,
+         visual: ThemeVisual? = nil, isSpecial: Bool? = nil, contentVersion: Int? = nil) {
+        self.id = id
+        self.title = title
+        self.hint = hint
+        self.type = type
+        self.group = group
+        self.visual = visual
+        self.isSpecial = isSpecial
+        self.contentVersion = contentVersion
+    }
+
+    var themeType: ThemeType { ThemeType(rawValue: type ?? "") ?? .poetry }
+    var categoryGroup: String { group ?? themeType.group }
+}
+
+enum ThemeCatalog {
+    static let fallback: [PhotoPrompt] = [
+        .init(id: "fallback-01", title: "平凡中的微光", hint: "寻找日常里悄悄亮起的地方。", type: "poetry"),
+        .init(id: "fallback-02", title: "时间的褶皱", hint: "留意一件事物留下的岁月痕迹。", type: "poetry"),
+        .init(id: "fallback-03", title: "枝叶的另一面", hint: "换一个方向，看看熟悉的轮廓。", type: "poetry")
+    ]
+
+    static func load(bundle: Bundle = .main) -> [PhotoPrompt] {
+        guard let url = bundle.url(forResource: "prompts", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let themes = try? JSONDecoder().decode([PhotoPrompt].self, from: data),
+              validate(themes) else { return fallback }
+        return themes
+    }
+
+    static func validate(_ themes: [PhotoPrompt]) -> Bool {
+        guard themes.count >= 3, Set(themes.map(\.id)).count == themes.count else { return false }
+        return themes.allSatisfy { theme in
+            guard !theme.id.isEmpty, !theme.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !theme.hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            let colors = theme.visual?.colors ?? []
+            return colors.allSatisfy { $0.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil }
+        }
+    }
+}
+
+struct ThemeSelectionConfig {
+    static let groupWeights: [(String, Int)] = [
+        ("poetry", 25), ("color", 15), ("emotion", 10), ("geometry", 10), ("light", 10),
+        ("constraint", 10), ("texture", 5), ("symbol", 5), ("narrative", 5), ("other", 5)
+    ]
+    static let recentDayCount = 90
+    static let specialPercent = 3
+}
+
+struct InspirationEngine {
+    let themes: [PhotoPrompt]
+    let randomIndex: (Int) -> Int
+
+    func choose(count: Int, recentIDs: Set<String> = [], yesterdayType: ThemeType? = nil) -> [PhotoPrompt] {
+        var chosen: [PhotoPrompt] = []
+        for index in 0..<count {
+            let excluded = recentIDs.union(chosen.map(\.id))
+            var pool = themes.filter { !excluded.contains($0.id) && $0.isSpecial != true }
+            if pool.isEmpty { pool = themes.filter { !chosen.map(\.id).contains($0.id) && $0.isSpecial != true } }
+            if pool.isEmpty { pool = themes.filter { !chosen.map(\.id).contains($0.id) } }
+            guard !pool.isEmpty else { break }
+            if index == 0, bounded(100) < ThemeSelectionConfig.specialPercent {
+                let specials = themes.filter { $0.isSpecial == true && !excluded.contains($0.id) }
+                if !specials.isEmpty {
+                    chosen.append(specials[bounded(specials.count)])
+                    continue
+                }
+            }
+            let distinct = pool.filter { candidate in !chosen.contains { $0.themeType == candidate.themeType } }
+            if !distinct.isEmpty { pool = distinct }
+            if index == 0, let yesterdayType {
+                let otherTypes = pool.filter { $0.themeType != yesterdayType }
+                if !otherTypes.isEmpty { pool = otherTypes }
+            }
+            chosen.append(weightedChoice(from: pool))
+        }
+        return chosen
+    }
+
+    private func weightedChoice(from pool: [PhotoPrompt]) -> PhotoPrompt {
+        let groups = ThemeSelectionConfig.groupWeights.filter { pair in pool.contains { $0.categoryGroup == pair.0 } }
+        let total = groups.reduce(0) { $0 + $1.1 }
+        guard total > 0 else { return pool[bounded(pool.count)] }
+        var position = bounded(total)
+        for (group, weight) in groups {
+            if position < weight {
+                let options = pool.filter { $0.categoryGroup == group }
+                return options[bounded(options.count)]
+            }
+            position -= weight
+        }
+        return pool[bounded(pool.count)]
+    }
+
+    private func bounded(_ upperBound: Int) -> Int { min(max(0, randomIndex(upperBound)), upperBound - 1) }
 }
 
 enum InspirationMode: String, CaseIterable, Codable {
@@ -64,6 +223,7 @@ final class DailyPrompt {
     var modeRaw: String?
     var candidatesData: Data?
     var confirmedAt: Date?
+    var selectedThemeData: Data?
 
     init(dayKey: String, prompt: PhotoPrompt, createdAt: Date) {
         self.dayKey = dayKey
@@ -75,7 +235,10 @@ final class DailyPrompt {
         confirmedAt = createdAt
     }
 
-    var prompt: PhotoPrompt { PhotoPrompt(id: promptID, title: title, hint: hint) }
+    var prompt: PhotoPrompt {
+        (selectedThemeData.flatMap { try? JSONDecoder().decode(PhotoPrompt.self, from: $0) }) ??
+        PhotoPrompt(id: promptID, title: title, hint: hint, type: ThemeType.poetry.rawValue)
+    }
     var mode: InspirationMode { InspirationMode(rawValue: modeRaw ?? "") ?? .serendipity }
     var candidates: [PhotoPrompt] { (candidatesData.flatMap { try? JSONDecoder().decode([PhotoPrompt].self, from: $0) }) ?? [] }
     var selectedPrompt: PhotoPrompt? {
@@ -103,25 +266,17 @@ final class PromptService {
     private let dayKeys: DayKeyProvider
     private let prompts: [PhotoPrompt]
     private let preferences: UserDefaults
+    private let randomIndex: (Int) -> Int
 
     init(context: ModelContext, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(),
-         prompts: [PhotoPrompt]? = nil, preferences: UserDefaults = .standard) {
+         prompts: [PhotoPrompt]? = nil, preferences: UserDefaults = .standard,
+         randomIndex: @escaping (Int) -> Int = { Int.random(in: 0..<$0) }) {
         self.context = context
         self.clock = clock
         self.dayKeys = dayKeys
         self.preferences = preferences
-        if let prompts {
-            self.prompts = prompts
-        } else {
-            if let url = Bundle.main.url(forResource: "prompts", withExtension: "json"),
-               let data = try? Data(contentsOf: url),
-               let decoded = try? JSONDecoder().decode([PhotoPrompt].self, from: data),
-               decoded.count >= 365 {
-                self.prompts = decoded
-            } else {
-                self.prompts = []
-            }
-        }
+        self.randomIndex = randomIndex
+        self.prompts = prompts ?? ThemeCatalog.load()
     }
 
     var preferredMode: InspirationMode {
@@ -138,18 +293,21 @@ final class PromptService {
         let descriptor = FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == key })
         if let existing = try context.fetch(descriptor).first { return existing }
         let mode = preferredMode
-        let candidates: [PhotoPrompt]
-        if mode == .choice {
-            var ids = Set<String>()
-            candidates = prompts.shuffled().filter { ids.insert($0.id).inserted }.prefix(3).map { $0 }
-            guard candidates.count == 3 else { throw PromptError.unavailable }
-        } else {
-            candidates = []
-        }
+        let history = try context.fetch(FetchDescriptor<DailyPrompt>())
+            .filter { $0.dayKey < key }
+            .sorted { $0.dayKey > $1.dayKey }
+        let recentIDs = Set(history.prefix(ThemeSelectionConfig.recentDayCount).compactMap { $0.selectedPrompt?.id })
+        let engine = InspirationEngine(themes: prompts, randomIndex: randomIndex)
+        let candidates = mode == .choice ? engine.choose(count: 3, recentIDs: recentIDs,
+                                                          yesterdayType: history.first?.selectedPrompt?.themeType) : []
+        if mode == .choice, candidates.count != 3 { throw PromptError.unavailable }
         let prompt: PhotoPrompt
         switch mode {
         case .serendipity:
-            guard let chosen = prompts.randomElement() else { throw PromptError.unavailable }
+            guard let chosen = engine.choose(count: 1, recentIDs: recentIDs,
+                                             yesterdayType: history.first?.selectedPrompt?.themeType).first else {
+                throw PromptError.unavailable
+            }
             prompt = chosen
         case .choice, .freestyle:
             prompt = PhotoPrompt(id: "", title: "", hint: "")
@@ -157,6 +315,7 @@ final class PromptService {
         let record = DailyPrompt(dayKey: key, prompt: prompt, createdAt: now)
         record.modeRaw = mode.rawValue
         record.candidatesData = mode == .choice ? try JSONEncoder().encode(candidates) : nil
+        record.selectedThemeData = mode == .serendipity ? try JSONEncoder().encode(prompt) : nil
         record.confirmedAt = mode == .choice ? nil : now
         context.insert(record)
         do { try context.save() }
@@ -171,6 +330,7 @@ final class PromptService {
         record.promptID = candidate.id
         record.title = candidate.title
         record.hint = candidate.hint
+        record.selectedThemeData = try JSONEncoder().encode(candidate)
         record.confirmedAt = clock.now
         do { try context.save() }
         catch { context.rollback(); throw error }

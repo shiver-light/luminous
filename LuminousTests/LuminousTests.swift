@@ -36,6 +36,43 @@ private actor MockCameraService: CameraCapturing {
 
 final class LuminousTests: XCTestCase {
 
+    @MainActor func testTypedThemeSnapshotSurvivesCatalogChangesAndLegacyFallsBackToPoetry() throws {
+        let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let color = PhotoPrompt(id: "sage", title: "鼠尾草绿", hint: "寻找这一抹绿。", type: "color",
+                                visual: ThemeVisual(colors: ["#A3B18A"]), contentVersion: 1)
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: [color],
+                                    preferences: preferences, randomIndex: { _ in 50 })
+        XCTAssertEqual(try service.today().selectedPrompt, color)
+        let replaced = PromptService(context: container.mainContext, clock: clock,
+                                     prompts: [.init(id: "sage", title: "新版名称", hint: "新版")],
+                                     preferences: preferences)
+        XCTAssertEqual(try replaced.today().selectedPrompt, color)
+        let old = DailyPrompt(dayKey: "2020-01-01", prompt: .init(id: "old", title: "旧题", hint: "旧提示"), createdAt: clock.now)
+        old.modeRaw = nil
+        container.mainContext.insert(old)
+        try container.mainContext.save()
+        XCTAssertEqual(old.selectedPrompt?.themeType, .poetry)
+        XCTAssertEqual(old.selectedPrompt?.title, "旧题")
+    }
+
+    func testThemeSelectionWeightsAndFiniteDistinctFallback() {
+        XCTAssertEqual(ThemeSelectionConfig.groupWeights.reduce(0) { $0 + $1.1 }, 100)
+        let themes = [
+            PhotoPrompt(id: "one", title: "间", hint: "寻找间隙", type: "character"),
+            PhotoPrompt(id: "two", title: "青", hint: "寻找青色", type: "color"),
+            PhotoPrompt(id: "three", title: "三角", hint: "寻找三角", type: "geometry")
+        ]
+        let engine = InspirationEngine(themes: themes, randomIndex: { _ in 0 })
+        let selected = engine.choose(count: 3, recentIDs: ["one", "two", "three"], yesterdayType: .character)
+        XCTAssertEqual(Set(selected.map(\.id)).count, 3)
+        XCTAssertEqual(Set(selected.map(\.themeType)).count, 3)
+        XCTAssertFalse(ThemeCatalog.validate([.init(id: "bad", title: "色", hint: "寻找", type: "color",
+                                                 visual: ThemeVisual(colors: ["not-hex"]))]))
+        XCTAssertEqual(PhotoPrompt(id: "unknown", title: "未来类型", hint: "保留文字", type: "future").themeType, .poetry)
+    }
+
     @MainActor func testInspirationModesPersistCandidatesAndApplyNextDay() throws {
         let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let preferences = UserDefaults(suiteName: UUID().uuidString)!
