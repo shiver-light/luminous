@@ -1,13 +1,16 @@
 import AVFoundation
+import CoreLocation
 import Foundation
 import Observation
 import Photos
+import SwiftData
 import UserNotifications
 
 @MainActor @Observable
 final class SettingsViewModel {
     private let storage: PhotoStorageService
     private let inspiration: PromptService?
+    private let locationService = MomentLocationService()
     var storageDescription = "正在计算…"
     var exportCacheBytes: Int64 = 0
     var cacheStatusMessage: String?
@@ -17,6 +20,8 @@ final class SettingsViewModel {
     var cameraPermissionStatus = "检查中…"
     var photoLibraryPermissionStatus = "检查中…"
     var notificationPermissionStatus = "检查中…"
+    var locationPermissionStatus = "检查中…"
+    var locationClearMessage: String?
 
     init(storage: PhotoStorageService, inspiration: PromptService? = nil) {
         self.storage = storage
@@ -72,6 +77,21 @@ final class SettingsViewModel {
         photoLibraryPermissionStatus = Self.photoStatusText(PHPhotoLibrary.authorizationStatus(for: .addOnly))
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationPermissionStatus = Self.notificationStatusText(settings.authorizationStatus)
+        locationPermissionStatus = Self.locationStatusText(locationService.authorizationStatus)
+    }
+
+    func requestLocationPermission() {
+        locationService.requestWhenInUseIfNeeded()
+    }
+
+    func clearHistoricalLocationData(modelContext: ModelContext) {
+        do {
+            let repo = ArtworkRepository(context: modelContext)
+            try repo.clearAllLocationData()
+            locationClearMessage = "已清除历史作品中的位置记录。"
+        } catch {
+            errorMessage = "清除历史位置记录失败。"
+        }
     }
 
     private static func cameraStatusText(_ status: AVAuthorizationStatus) -> String {
@@ -101,6 +121,16 @@ final class SettingsViewModel {
         case .provisional: "临时允许"
         case .ephemeral: "短暂允许"
         case .denied: "未允许"
+        case .notDetermined: "尚未请求"
+        @unknown default: "未知"
+        }
+    }
+
+    private static func locationStatusText(_ status: CLAuthorizationStatus) -> String {
+        switch status {
+        case .authorizedWhenInUse, .authorizedAlways: "使用期间允许"
+        case .denied: "未允许"
+        case .restricted: "受限制"
         case .notDetermined: "尚未请求"
         @unknown default: "未知"
         }

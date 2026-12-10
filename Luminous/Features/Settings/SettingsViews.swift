@@ -93,6 +93,18 @@ struct SettingsScreen: View {
                         subtitle: "按下快门后，当天不能再次拍摄。",
                         isOn: $shutterWarning
                     )
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        MomentArchiveSettingsScreen(viewModel: viewModel)
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "瞬间档案",
+                            subtitle: "方向、光照、天气与位置记录"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 EditorialSettingsSection(number: "04", englishTitle: "PHOTO & STORAGE", accessibilityTitle: "照片与存储") {
@@ -381,6 +393,18 @@ struct PrivacyAndPermissionsScreen: View {
                         status: viewModel?.notificationPermissionStatus ?? "检查中…",
                         description: "仅在开启「延迟显影」与「显影完成提醒」时，用于在本地安排当天的显影到达通知。"
                     )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "位置权限",
+                        status: viewModel?.locationPermissionStatus ?? "检查中…",
+                        description: "仅在您主动开启自然光照、天气或位置记录后请求使用期间定位，不申请后台持续定位。默认不保存精确经纬度。"
+                    )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "天气与地理编码",
+                        status: "按需请求",
+                        description: "开启天气或城市记录后，仅在拍摄瞬间将位置信息用于 Apple WeatherKit 天气查询与系统地理编码以获取城市名。"
+                    )
                 }
 
                 SettingsDivider(subtle: false)
@@ -476,6 +500,158 @@ struct AboutLuminousScreen: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
+}
+
+struct MomentArchiveSettingsScreen: View {
+    var viewModel: SettingsViewModel?
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
+
+    @AppStorage(MomentArchiveSettings.recordDirectionKey) private var recordDirection = true
+    @AppStorage(MomentArchiveSettings.recordPerspectiveKey) private var recordPerspective = true
+    @AppStorage(MomentArchiveSettings.recordLightKey) private var recordLight = false
+    @AppStorage(MomentArchiveSettings.recordLunarKey) private var recordLunar = true
+    @AppStorage(MomentArchiveSettings.recordWeatherKey) private var recordWeather = false
+    @AppStorage(MomentArchiveSettings.recordCityKey) private var recordCity = false
+    @AppStorage(MomentArchiveSettings.saveExactLocationKey) private var saveExactLocation = false
+
+    @State private var showingClearLocationConfirm = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "MOMENT ARCHIVE / 瞬间档案",
+                    title: "瞬间档案",
+                    subtitle: "记录按下快门的那一刻：\n方向、光照、天气与天空的状态。"
+                )
+
+                VStack(alignment: .leading, spacing: 0) {
+                    SettingsToggleRow(
+                        title: "记录拍摄方向",
+                        subtitle: "使用设备传感器记录镜头朝向（仅采集，不开启后台定位）。",
+                        isOn: $recordDirection
+                    )
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "记录拍摄姿态",
+                        subtitle: "记录镜头仰俯角与横滚姿态。",
+                        isOn: $recordPerspective
+                    )
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "记录自然光照",
+                        subtitle: "需要位置权限，用于本地计算太阳位置与光照时段。",
+                        isOn: $recordLight
+                    )
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "记录月相",
+                        subtitle: "本地天文算法计算拍摄时的月相与照亮比例。",
+                        isOn: $recordLunar
+                    )
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "记录天气",
+                        subtitle: "需要位置权限与网络连接（Apple WeatherKit）。",
+                        isOn: $recordWeather
+                    )
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "记录拍摄城市",
+                        subtitle: "需要位置权限，仅保存地理编码后的城市名称。",
+                        isOn: $recordCity
+                    )
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "保存精确位置",
+                        subtitle: "开启后将经纬度保存在本机瞬间档案中；默认关闭。",
+                        isOn: $saveExactLocation
+                    )
+                }
+
+                EditorialSettingsSection(number: "PRIVACY", englishTitle: "权限与隐私", accessibilityTitle: "权限与隐私") {
+                    NavigationLink {
+                        PrivacyAndPermissionsScreen(viewModel: viewModel)
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "位置权限",
+                            subtitle: viewModel?.locationPermissionStatus ?? "检查中…"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        title: "清除历史作品中的位置数据",
+                        subtitle: viewModel?.locationClearMessage ?? "仅删除已保存的城市、海拔与经纬度，不影响照片和快门记录。"
+                    ) {
+                        showingClearLocationConfirm = true
+                    }
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        title: "前往系统设置管理定位授权",
+                        symbol: "arrow.up.right"
+                    ) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .task { await viewModel?.refreshPermissions() }
+        .onChange(of: recordLight) { _, newValue in
+            if newValue { requestLocationIfNeeded() }
+        }
+        .onChange(of: recordWeather) { _, newValue in
+            if newValue { requestLocationIfNeeded() }
+        }
+        .onChange(of: recordCity) { _, newValue in
+            if newValue { requestLocationIfNeeded() }
+        }
+        .onChange(of: saveExactLocation) { _, newValue in
+            if newValue { requestLocationIfNeeded() }
+        }
+        .alert("清除历史位置数据", isPresented: $showingClearLocationConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("确认清除", role: .destructive) {
+                viewModel?.clearHistoricalLocationData(modelContext: modelContext)
+            }
+        } message: {
+            Text("将清除所有历史作品档案中的城市名称、海拔及经纬度坐标，不会删除原始照片、每日命题或快门消费记录。")
+        }
+    }
+
+    @MainActor
+    private func requestLocationIfNeeded() {
+        viewModel?.requestLocationPermission()
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            await viewModel?.refreshPermissions()
+        }
     }
 }
 

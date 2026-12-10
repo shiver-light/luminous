@@ -470,12 +470,20 @@ private struct CalendarScreen: View {
                 .accessibilityLabel("\(navigation.calendar.component(.year, from: date))年\(navigation.calendar.component(.month, from: date))月\(day)日")
                 .accessibilityValue("已点击\(debugTaps.count)次")
         } else {
-            NavigationLink { PhotoDetailScreen(dayKey: key, viewModel: viewModel) } label: { cell }
+            NavigationLink {
+                PhotoDetailView(dayKey: key, viewModel: viewModel) {
+                    PhotoEditorScreen(viewModel: viewModel)
+                }
+            } label: { cell }
                 .disabled(entry?.state != .revealed || date > navigation.now)
                 .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
         }
         #else
-        NavigationLink { PhotoDetailScreen(dayKey: key, viewModel: viewModel) } label: { cell }
+        NavigationLink {
+            PhotoDetailView(dayKey: key, viewModel: viewModel) {
+                PhotoEditorScreen(viewModel: viewModel)
+            }
+        } label: { cell }
             .disabled(entry?.state != .revealed || date > navigation.now)
             .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
         #endif
@@ -672,147 +680,7 @@ private enum AdjustmentTool: String, CaseIterable, Identifiable {
     }
 }
 
-private struct PhotoDetailScreen: View {
-    let dayKey: String
-    var viewModel: LibraryViewModel?
-    @Environment(\.dismiss) private var dismiss
-    @State private var showingDelete = false
-    @State private var showingShareSheet = false
-    @State private var showingDocumentPicker = false
-    @State private var exporting = false
-    @State private var exportURL: URL?
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: LuminousSpacing.medium) {
-                if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel("作品照片")
-                } else {
-                    ProgressView("读取作品中")
-                        .frame(maxWidth: .infinity, minHeight: 280)
-                }
-                VStack(spacing: 4) {
-                    Text(viewModel?.selectedMode.title ?? "随机灵感")
-                        .font(LuminousTypography.eyebrow)
-                        .foregroundStyle(LuminousTheme.muted)
-                    if let theme = viewModel?.selectedTheme {
-                        InspirationThemeView(theme: theme, size: .detail)
-                    } else {
-                        Text(viewModel?.selectedPrompt ?? "无题")
-                            .font(LuminousTypography.detailPrompt)
-                    }
-                    if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
-                        Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
-                            .font(LuminousTypography.supporting).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.horizontal, 16)
-                if let error = viewModel?.errorMessage {
-                    Text(error)
-                        .font(LuminousTypography.eyebrow)
-                        .foregroundStyle(.red)
-                }
-            }
-            .padding(.bottom, LuminousSpacing.large)
-        }
-        .background(LuminousTheme.paper)
-        .navigationTitle("作品详情")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let viewModel, viewModel.selectedArtwork != nil {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    NavigationLink {
-                        PhotoEditorScreen(viewModel: viewModel)
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("调整图像")
-
-                    Menu {
-                        Button {
-                            prepareExport(original: false, share: false)
-                        } label: {
-                            Label("导出调整后", systemImage: "square.and.arrow.down")
-                        }
-                        Button {
-                            prepareExport(original: true, share: false)
-                        } label: {
-                            Label("导出原图", systemImage: "photo")
-                        }
-                        Button {
-                            prepareExport(original: false, share: true)
-                        } label: {
-                            Label("分享", systemImage: "square.and.arrow.up")
-                        }
-                        Button(role: .destructive) { showingDelete = true } label: {
-                            Label("删除", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .frame(width: 44, height: 44)
-                    }
-                    .disabled(exporting)
-                    .accessibilityLabel("更多操作")
-                }
-            }
-        }
-        .task { await viewModel?.open(dayKey: dayKey) }
-        .sheet(isPresented: $showingShareSheet) {
-            if let exportURL { ArtworkShareSheet(url: exportURL) }
-        }
-        .sheet(isPresented: $showingDocumentPicker) {
-            if let exportURL { ArtworkDocumentPicker(url: exportURL) }
-        }
-        .confirmationDialog("删除作品后无法恢复，今日快门也不会返还。", isPresented: $showingDelete) {
-            Button("删除作品", role: .destructive) {
-                Task {
-                    await viewModel?.deleteSelected()
-                    if viewModel?.selectedArtwork == nil { dismiss() }
-                }
-            }
-            Button("取消", role: .cancel) { }
-        }
-    }
-
-    private func prepareExport(original: Bool, share: Bool) {
-        guard !exporting, let viewModel else { return }
-        exporting = true
-        Task { @MainActor in
-            defer { exporting = false }
-            guard let url = await viewModel.export(original: original) else { return }
-            exportURL = url
-            if share { showingShareSheet = true }
-            else { showingDocumentPicker = true }
-        }
-    }
-}
-
-private struct ArtworkShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) { }
-}
-
-private struct ArtworkDocumentPicker: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
-    }
-
-    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) { }
-}
-
-private struct PhotoEditorScreen: View {
+struct PhotoEditorScreen: View {
     var viewModel: LibraryViewModel?
     @Environment(\.dismiss) private var dismiss
     @State private var showingOriginal = false

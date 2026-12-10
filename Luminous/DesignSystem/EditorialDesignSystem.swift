@@ -62,6 +62,20 @@ enum LuminousCameraTheme {
     static let unselected = Color(red: 120 / 255, green: 130 / 255, blue: 120 / 255)
 }
 
+enum LuminousArchiveTheme {
+    static let champagneGold = Color(red: 167 / 255, green: 138 / 255, blue: 86 / 255)
+    static let lunarDark = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 53 / 255, green: 61 / 255, blue: 54 / 255, alpha: 1)
+            : UIColor(red: 213 / 255, green: 216 / 255, blue: 207 / 255, alpha: 1)
+    })
+    static let secondaryMuted = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 169 / 255, green: 181 / 255, blue: 167 / 255, alpha: 1)
+            : UIColor(red: 114 / 255, green: 125 / 255, blue: 113 / 255, alpha: 1)
+    })
+}
+
 enum LuminousSpacing {
     static let unit: CGFloat = 4
     static let small: CGFloat = 8
