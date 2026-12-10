@@ -23,11 +23,12 @@ struct ContentView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
                 .toolbar(.hidden, for: .tabBar)
-            NavigationStack { CameraScreen(viewModel: cameraViewModel, theme: viewModel?.prompt)
+            NavigationStack { CameraView(viewModel: cameraViewModel, theme: viewModel?.prompt,
+                                       mode: viewModel?.mode ?? .serendipity,
+                                       onReturn: { selection = 0 })
                 .id(cameraResetVersion)
                 .toolbar(.hidden, for: .tabBar)
-                .background(NativeTabBarHider().frame(width: 0, height: 0))
-                .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
+                .background(NativeTabBarHider().frame(width: 0, height: 0)) }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
                 .toolbar(.hidden, for: .tabBar)
             NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation,
@@ -248,134 +249,6 @@ private struct InspirationScreen: View {
 
     @MainActor private var englishWeekday: String {
         viewModel?.todayDate.formatted(Date.FormatStyle().weekday(.wide).locale(Locale(identifier: "en_US"))) ?? ""
-    }
-}
-
-private struct CameraScreen: View {
-    var viewModel: CameraViewModel?
-    var theme: PhotoPrompt?
-    @AppStorage("shutterWarning") private var shutterWarning = true
-    @State private var showingConfirmation = false
-    @State private var showingZoomSlider = false
-    var body: some View {
-        VStack(spacing: 20) {
-            HStack {
-                if let theme {
-                    Text("\(theme.themeType.chineseName) · \(theme.title)")
-                        .font(.subheadline.weight(.medium))
-                        .accessibilityLabel("今日\(theme.themeType.chineseName)主题，\(theme.title)")
-                }
-                Spacer(minLength: 8)
-                if let viewModel, viewModel.isReady {
-                    Button { viewModel.toggleFlash() } label: {
-                        Image(systemName: viewModel.flashEnabled ? "bolt.fill" : "bolt.slash.fill")
-                            .font(.system(size: 18, weight: .semibold))
-                            .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.14), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(viewModel.flashEnabled ? Color.yellow : .white)
-                    .accessibilityLabel(viewModel.flashEnabled ? "关闭闪光灯" : "打开闪光灯")
-                    .accessibilityValue(viewModel.flashEnabled ? "已开启" : "已关闭")
-                }
-            }
-            if let viewModel, viewModel.isReady {
-                CameraPreview(camera: viewModel.camera, zoomFactor: viewModel.zoomFactor,
-                              onZoomChanged: { viewModel.setZoom($0) })
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-            } else if let data = viewModel?.imageData, let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("今日拍下的照片")
-            } else if viewModel?.todayState == .pendingReveal {
-                ContentUnavailableView("灵光正在显影", systemImage: "film",
-                                       description: Text(viewModel?.status ?? "今日快门已使用。"))
-                    .frame(maxHeight: .infinity)
-            } else if viewModel?.todayState != nil {
-                ContentUnavailableView("今日快门已使用", systemImage: "camera.viewfinder",
-                                       description: Text(viewModel?.status ?? "今日快门已使用。"))
-                    .frame(maxHeight: .infinity)
-            } else {
-                ContentUnavailableView("相机准备中", systemImage: "camera.viewfinder",
-                                       description: Text(viewModel?.status ?? "照片存储不可用。"))
-                    .frame(maxHeight: .infinity)
-            }
-            Text(viewModel?.status ?? "照片存储不可用。")
-                .font(LuminousTypography.supporting)
-                .foregroundStyle(.white.opacity(0.76))
-                .accessibilityLabel(viewModel?.status ?? "照片存储不可用")
-            if viewModel?.permissionDenied == true {
-                Button("打开系统设置") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        UIApplication.shared.open(url)
-                    }
-                }
-            }
-            if let viewModel, viewModel.isReady, viewModel.maximumZoomFactor > 1 {
-                HStack(spacing: 8) {
-                    zoomButton("1×", factor: 1, label: "一倍变焦", viewModel: viewModel)
-                    if viewModel.maximumZoomFactor >= 2 {
-                        zoomButton("2×", factor: 2, label: "二倍变焦", viewModel: viewModel)
-                    }
-                    Button { showingZoomSlider.toggle() } label: {
-                        Text(String(format: "%.1f×", Double(viewModel.zoomFactor)))
-                            .font(.subheadline.monospacedDigit())
-                            .frame(minWidth: 48, minHeight: 44)
-                            .padding(.horizontal, 5)
-                            .background(.white.opacity(0.14), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("当前倍率，展开精细变焦")
-                    .accessibilityValue(String(format: "%.1f 倍", Double(viewModel.zoomFactor)))
-                    .accessibilityIdentifier("zoomValue")
-                }
-                if showingZoomSlider {
-                    Slider(value: Binding(
-                        get: { Double(viewModel.zoomFactor) },
-                        set: { viewModel.setZoom(CGFloat($0)) }
-                    ), in: 1...Double(viewModel.maximumZoomFactor))
-                        .accessibilityLabel("变焦倍率")
-                        .accessibilityValue(String(format: "%.1f 倍", Double(viewModel.zoomFactor)))
-                }
-            }
-            Button {
-                if shutterWarning { showingConfirmation = true }
-                else { Task { await viewModel?.capture() } }
-            } label: {
-                Image(systemName: "circle.circle.fill")
-                    .font(.system(size: 72))
-                    .frame(minWidth: 88, minHeight: 88)
-            }
-            .disabled(viewModel?.isReady != true || viewModel?.isCapturing == true)
-            .accessibilityLabel("按下今日唯一快门")
-            .accessibilityHint("快门按下后不可重拍")
-        }
-        .padding(16)
-        .background(Color.black)
-        .foregroundStyle(.white)
-        .navigationTitle("快门")
-        .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("今天只有一次快门，按下后无法重拍。", isPresented: $showingConfirmation) {
-            Button("按下快门") { Task { await viewModel?.capture() } }
-            Button("继续构图", role: .cancel) { }
-        }
-        .task { await viewModel?.prepare() }
-    }
-
-    @MainActor private func zoomButton(_ title: String, factor: CGFloat, label: String, viewModel: CameraViewModel) -> some View {
-        let selected = abs(viewModel.zoomFactor - factor) < 0.05
-        return Button { viewModel.setZoom(factor) } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(selected ? Color.black : .white)
-                .frame(width: 44, height: 44)
-                .background(selected ? Color.white : Color.white.opacity(0.14), in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 
@@ -1089,7 +962,7 @@ private struct PhotoEditorScreen: View {
 
 #Preview { ContentView(viewModel: nil, cameraViewModel: nil, libraryViewModel: nil, settingsViewModel: nil) }
 
-#Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil, theme: nil) } }
+#Preview("相机状态") { NavigationStack { CameraView(viewModel: nil, theme: nil) } }
 #Preview("日历空状态") {
     NavigationStack { CalendarScreen(viewModel: nil, navigation: .constant(CalendarMonthNavigation())) }
 }
