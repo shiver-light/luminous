@@ -7,26 +7,26 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		4D5B235930C7F5AD00AC1325 /* LuminousApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235830C7F5AD00AC1325 /* LuminousApp.swift */; };
-		4D5B235B30C7F5AD00AC1325 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235A30C7F5AD00AC1325 /* ContentView.swift */; };
-		4D5B235D30C7F5AD00AC1325 /* Item.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235C30C7F5AD00AC1325 /* Item.swift */; };
-		A10000000000000000000001 /* PromptService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* PromptService.swift */; };
-		A10000000000000000000003 /* prompts.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* prompts.json */; };
-		A10000000000000000000005 /* ShutterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* ShutterService.swift */; };
-		A10000000000000000000007 /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000008 /* CameraService.swift */; };
-		A10000000000000000000009 /* PhotoStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* PhotoStorageService.swift */; };
-		A1000000000000000000000B /* CameraViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000C /* CameraViewModel.swift */; };
-		A1000000000000000000000D /* ImageProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000E /* ImageProcessingService.swift */; };
-		A1000000000000000000000F /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* LibraryViewModel.swift */; };
-		A10000000000000000000011 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* SettingsViewModel.swift */; };
-		B20000000000000000000001 /* EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* EditorialDesignSystem.swift */; };
-		B20000000000000000000003 /* FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* FloatingTabBar.swift */; };
-		B20000000000000000000005 /* TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* TodayPhotoStage.swift */; };
+		4D5B235930C7F5AD00AC1325 /* App/LuminousApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235830C7F5AD00AC1325 /* App/LuminousApp.swift */; };
+		4D5B235B30C7F5AD00AC1325 /* App/ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235A30C7F5AD00AC1325 /* App/ContentView.swift */; };
+		4D5B235D30C7F5AD00AC1325 /* Models/Item.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B235C30C7F5AD00AC1325 /* Models/Item.swift */; };
 		4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */; };
 		4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */; };
 		4D5B236C30C7F5AE00AC1325 /* LuminousTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B236B30C7F5AE00AC1325 /* LuminousTests.swift */; };
 		4D5B237630C7F5AE00AC1325 /* LuminousUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B237530C7F5AE00AC1325 /* LuminousUITests.swift */; };
 		4D5B237830C7F5AE00AC1325 /* LuminousUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5B237730C7F5AE00AC1325 /* LuminousUITestsLaunchTests.swift */; };
+		A10000000000000000000001 /* Services/PromptService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* Services/PromptService.swift */; };
+		A10000000000000000000003 /* Resources/prompts.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* Resources/prompts.json */; };
+		A10000000000000000000005 /* Services/ShutterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* Services/ShutterService.swift */; };
+		A10000000000000000000007 /* Services/CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000008 /* Services/CameraService.swift */; };
+		A10000000000000000000009 /* Services/PhotoStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* Services/PhotoStorageService.swift */; };
+		A1000000000000000000000B /* Features/Camera/CameraViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000C /* Features/Camera/CameraViewModel.swift */; };
+		A1000000000000000000000D /* Services/ImageProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000E /* Services/ImageProcessingService.swift */; };
+		A1000000000000000000000F /* Features/Calendar/LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */; };
+		A10000000000000000000011 /* Features/Settings/SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */; };
+		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
+		B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* Components/FloatingTabBar.swift */; };
+		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,21 +48,9 @@
 
 /* Begin PBXFileReference section */
 		4D5B235530C7F5AD00AC1325 /* Luminous.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luminous.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4D5B235830C7F5AD00AC1325 /* LuminousApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/LuminousApp.swift; sourceTree = "<group>"; };
-		4D5B235A30C7F5AD00AC1325 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ContentView.swift; sourceTree = "<group>"; };
-		4D5B235C30C7F5AD00AC1325 /* Item.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Item.swift; sourceTree = "<group>"; };
-		A10000000000000000000002 /* PromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PromptService.swift; sourceTree = "<group>"; };
-		A10000000000000000000004 /* prompts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/prompts.json; sourceTree = "<group>"; };
-		A10000000000000000000006 /* ShutterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ShutterService.swift; sourceTree = "<group>"; };
-		A10000000000000000000008 /* CameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/CameraService.swift; sourceTree = "<group>"; };
-		A1000000000000000000000A /* PhotoStorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PhotoStorageService.swift; sourceTree = "<group>"; };
-		A1000000000000000000000C /* CameraViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraViewModel.swift; sourceTree = "<group>"; };
-		A1000000000000000000000E /* ImageProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ImageProcessingService.swift; sourceTree = "<group>"; };
-		A10000000000000000000010 /* LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/LibraryViewModel.swift; sourceTree = "<group>"; };
-		A10000000000000000000012 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsViewModel.swift; sourceTree = "<group>"; };
-		B20000000000000000000002 /* EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
-		B20000000000000000000004 /* FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
-		B20000000000000000000006 /* TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
+		4D5B235830C7F5AD00AC1325 /* App/LuminousApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/LuminousApp.swift; sourceTree = "<group>"; };
+		4D5B235A30C7F5AD00AC1325 /* App/ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ContentView.swift; sourceTree = "<group>"; };
+		4D5B235C30C7F5AD00AC1325 /* Models/Item.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Item.swift; sourceTree = "<group>"; };
 		4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4D5B236130C7F5AE00AC1325 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		4D5B236730C7F5AE00AC1325 /* LuminousTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LuminousTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -70,6 +58,18 @@
 		4D5B237130C7F5AE00AC1325 /* LuminousUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LuminousUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D5B237530C7F5AE00AC1325 /* LuminousUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuminousUITests.swift; sourceTree = "<group>"; };
 		4D5B237730C7F5AE00AC1325 /* LuminousUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuminousUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000002 /* Services/PromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PromptService.swift; sourceTree = "<group>"; };
+		A10000000000000000000004 /* Resources/prompts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/prompts.json; sourceTree = "<group>"; };
+		A10000000000000000000006 /* Services/ShutterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ShutterService.swift; sourceTree = "<group>"; };
+		A10000000000000000000008 /* Services/CameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/CameraService.swift; sourceTree = "<group>"; };
+		A1000000000000000000000A /* Services/PhotoStorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PhotoStorageService.swift; sourceTree = "<group>"; };
+		A1000000000000000000000C /* Features/Camera/CameraViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraViewModel.swift; sourceTree = "<group>"; };
+		A1000000000000000000000E /* Services/ImageProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ImageProcessingService.swift; sourceTree = "<group>"; };
+		A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/LibraryViewModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsViewModel.swift; sourceTree = "<group>"; };
+		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* Components/FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
+		B20000000000000000000006 /* Components/TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -120,21 +120,21 @@
 		4D5B235730C7F5AD00AC1325 /* Luminous */ = {
 			isa = PBXGroup;
 			children = (
-				4D5B235830C7F5AD00AC1325 /* LuminousApp.swift */,
-				4D5B235A30C7F5AD00AC1325 /* ContentView.swift */,
-				4D5B235C30C7F5AD00AC1325 /* Item.swift */,
-				A10000000000000000000002 /* PromptService.swift */,
-				A10000000000000000000004 /* prompts.json */,
-				A10000000000000000000006 /* ShutterService.swift */,
-				A10000000000000000000008 /* CameraService.swift */,
-				A1000000000000000000000A /* PhotoStorageService.swift */,
-				A1000000000000000000000C /* CameraViewModel.swift */,
-				A1000000000000000000000E /* ImageProcessingService.swift */,
-				A10000000000000000000010 /* LibraryViewModel.swift */,
-				A10000000000000000000012 /* SettingsViewModel.swift */,
-				B20000000000000000000002 /* EditorialDesignSystem.swift */,
-				B20000000000000000000004 /* FloatingTabBar.swift */,
-				B20000000000000000000006 /* TodayPhotoStage.swift */,
+				4D5B235830C7F5AD00AC1325 /* App/LuminousApp.swift */,
+				4D5B235A30C7F5AD00AC1325 /* App/ContentView.swift */,
+				4D5B235C30C7F5AD00AC1325 /* Models/Item.swift */,
+				A10000000000000000000002 /* Services/PromptService.swift */,
+				A10000000000000000000004 /* Resources/prompts.json */,
+				A10000000000000000000006 /* Services/ShutterService.swift */,
+				A10000000000000000000008 /* Services/CameraService.swift */,
+				A1000000000000000000000A /* Services/PhotoStorageService.swift */,
+				A1000000000000000000000C /* Features/Camera/CameraViewModel.swift */,
+				A1000000000000000000000E /* Services/ImageProcessingService.swift */,
+				A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */,
+				A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */,
+				B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */,
+				B20000000000000000000004 /* Components/FloatingTabBar.swift */,
+				B20000000000000000000006 /* Components/TodayPhotoStage.swift */,
 				4D5B235E30C7F5AE00AC1325 /* Assets.xcassets */,
 				4D5B236030C7F5AE00AC1325 /* Preview Content */,
 			);
@@ -272,7 +272,7 @@
 			files = (
 				4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */,
 				4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */,
-				A10000000000000000000003 /* prompts.json in Resources */,
+				A10000000000000000000003 /* Resources/prompts.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -297,20 +297,20 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4D5B235B30C7F5AD00AC1325 /* ContentView.swift in Sources */,
-				4D5B235D30C7F5AD00AC1325 /* Item.swift in Sources */,
-				4D5B235930C7F5AD00AC1325 /* LuminousApp.swift in Sources */,
-				A10000000000000000000001 /* PromptService.swift in Sources */,
-				A10000000000000000000005 /* ShutterService.swift in Sources */,
-				A10000000000000000000007 /* CameraService.swift in Sources */,
-				A10000000000000000000009 /* PhotoStorageService.swift in Sources */,
-				A1000000000000000000000B /* CameraViewModel.swift in Sources */,
-				A1000000000000000000000D /* ImageProcessingService.swift in Sources */,
-				A1000000000000000000000F /* LibraryViewModel.swift in Sources */,
-				A10000000000000000000011 /* SettingsViewModel.swift in Sources */,
-				B20000000000000000000001 /* EditorialDesignSystem.swift in Sources */,
-				B20000000000000000000003 /* FloatingTabBar.swift in Sources */,
-				B20000000000000000000005 /* TodayPhotoStage.swift in Sources */,
+				4D5B235B30C7F5AD00AC1325 /* App/ContentView.swift in Sources */,
+				4D5B235D30C7F5AD00AC1325 /* Models/Item.swift in Sources */,
+				4D5B235930C7F5AD00AC1325 /* App/LuminousApp.swift in Sources */,
+				A10000000000000000000001 /* Services/PromptService.swift in Sources */,
+				A10000000000000000000005 /* Services/ShutterService.swift in Sources */,
+				A10000000000000000000007 /* Services/CameraService.swift in Sources */,
+				A10000000000000000000009 /* Services/PhotoStorageService.swift in Sources */,
+				A1000000000000000000000B /* Features/Camera/CameraViewModel.swift in Sources */,
+				A1000000000000000000000D /* Services/ImageProcessingService.swift in Sources */,
+				A1000000000000000000000F /* Features/Calendar/LibraryViewModel.swift in Sources */,
+				A10000000000000000000011 /* Features/Settings/SettingsViewModel.swift in Sources */,
+				B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */,
+				B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */,
+				B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -474,6 +474,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Luminous/Preview Content\"";
+				DEVELOPMENT_TEAM = P5XP9MKCP2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
@@ -505,6 +506,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Luminous/Preview Content\"";
+				DEVELOPMENT_TEAM = P5XP9MKCP2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";

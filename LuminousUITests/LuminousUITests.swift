@@ -195,6 +195,7 @@ final class LuminousUITests: XCTestCase {
         XCTAssertFalse(app.buttons["重置今日快门与作品"].exists)
         trigger.tap()
         XCTAssertTrue(app.buttons["重置今日快门与作品"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["重置今日灵感主题"].exists)
         app.buttons["取消"].tap()
     }
     #endif

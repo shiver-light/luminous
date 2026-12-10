@@ -284,6 +284,74 @@ final class LuminousTests: XCTestCase {
     }
 
     #if DEBUG
+    func testDebugEasterEggAcceptsFiveDatesOnlyAfterTenConsecutiveTaps() {
+        let keys = ["1991-11-01", "2002-04-29", "1966-06-09", "1965-05-21", "2023-11-05"]
+        XCTAssertEqual(DebugEasterEggTapTracker.triggerKeys, Set(keys))
+        for key in keys {
+            var tracker = DebugEasterEggTapTracker()
+            for count in 1...9 {
+                XCTAssertFalse(tracker.register(dayKey: key))
+                XCTAssertEqual(tracker.count, count)
+            }
+            XCTAssertTrue(tracker.register(dayKey: key))
+            XCTAssertEqual(tracker.count, 0)
+        }
+        var tracker = DebugEasterEggTapTracker()
+        XCTAssertFalse(tracker.register(dayKey: "1991-11-01"))
+        XCTAssertFalse(tracker.register(dayKey: "2002-04-29"))
+        XCTAssertEqual(tracker.count, 1)
+        XCTAssertFalse(tracker.register(dayKey: "2026-12-10"))
+        XCTAssertEqual(tracker.count, 0)
+    }
+
+    @MainActor func testDebugThemeRerollKeepsModeAndReplacesRandomTheme() throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-10T12:00:00Z")!)
+        let themes = ["晨光", "影子", "一扇窗", "远方"].enumerated().map {
+            PhotoPrompt(id: "test-\($0.offset)", title: $0.element, hint: "留意这一刻。", type: "poetry")
+        }
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: themes,
+                                    preferences: UserDefaults(suiteName: UUID().uuidString)!, randomIndex: { _ in 0 })
+        let original = try service.today()
+        let firstID = try XCTUnwrap(original.selectedPrompt?.id)
+        let dayKey = original.dayKey
+        let rerolled = try service.regenerateTodayForDebug()
+        XCTAssertEqual(rerolled.dayKey, dayKey)
+        XCTAssertEqual(rerolled.mode, .serendipity)
+        XCTAssertNotEqual(rerolled.selectedPrompt?.id, firstID)
+        XCTAssertEqual(try service.today().selectedPrompt?.id, rerolled.selectedPrompt?.id)
+    }
+
+    @MainActor func testDebugThemeRerollReplacesChoiceCandidatesButNeverCapturedTheme() throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let clock = FakeClock(ISO8601DateFormatter().date(from: "2026-12-10T12:00:00Z")!)
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        preferences.set(InspirationMode.choice.rawValue, forKey: "inspirationMode")
+        let types = ["poetry", "color", "geometry", "emotion", "light", "object"]
+        let themes = types.enumerated().map {
+            PhotoPrompt(id: "test-\($0.offset)", title: "主题\($0.offset)", hint: "寻找它。", type: $0.element)
+        }
+        let service = PromptService(context: container.mainContext, clock: clock, prompts: themes,
+                                    preferences: preferences, randomIndex: { _ in 0 })
+        let original = try service.today()
+        let oldIDs = Set(original.candidates.map(\.id))
+        _ = try service.confirm(candidateID: original.candidates[0].id)
+        let rerolled = try service.regenerateTodayForDebug()
+        XCTAssertEqual(rerolled.mode, .choice)
+        XCTAssertNil(rerolled.selectedPrompt)
+        XCTAssertNil(rerolled.confirmedAt)
+        XCTAssertEqual(rerolled.candidates.count, 3)
+        XCTAssertTrue(oldIDs.isDisjoint(with: Set(rerolled.candidates.map(\.id))))
+        container.mainContext.insert(ShutterRecord(dayKey: rerolled.dayKey, captureToken: UUID(),
+                                                   consumedAt: clock.now, timeZoneID: "UTC"))
+        try container.mainContext.save()
+        let savedIDs = rerolled.candidates.map(\.id)
+        XCTAssertThrowsError(try service.regenerateTodayForDebug())
+        XCTAssertEqual(try service.today().candidates.map(\.id), savedIDs)
+    }
+
     @MainActor func testDebugResetRemovesOnlyTodayArtworkAndShutter() async throws {
         let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))

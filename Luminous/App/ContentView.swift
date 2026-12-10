@@ -379,6 +379,48 @@ private struct CameraScreen: View {
     }
 }
 
+#if DEBUG
+struct DebugEasterEggTapTracker {
+    static let triggerKeys: Set<String> = [
+        "1991-11-01", "2002-04-29", "1966-06-09", "1965-05-21", "2023-11-05"
+    ]
+    private(set) var count = 0
+    private var lastKey: String?
+
+    mutating func register(dayKey: String) -> Bool {
+        guard Self.triggerKeys.contains(dayKey) else { reset(); return false }
+        if lastKey != dayKey { count = 0 }
+        lastKey = dayKey
+        count += 1
+        guard count == 10 else { return false }
+        reset()
+        return true
+    }
+
+    mutating func reset() {
+        count = 0
+        lastKey = nil
+    }
+}
+
+private enum DebugEasterEggAction: Equatable {
+    case shutter, inspiration
+
+    var title: String {
+        switch self {
+        case .shutter: "重置今日快门与作品？"
+        case .inspiration: "重抽今日灵感主题？"
+        }
+    }
+    var message: String {
+        switch self {
+        case .shutter: "将删除今天的作品文件和快门记录，历史日期不变。"
+        case .inspiration: "将保留今天的灵感模式，重新生成随机主题或自选候选。今天已拍摄时不能重抽。"
+        }
+    }
+}
+#endif
+
 private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
     @Binding var navigation: CalendarMonthNavigation
@@ -387,8 +429,10 @@ private struct CalendarScreen: View {
     @State private var isPickerOpen = false
     @State private var isYearGridOpen = false
     #if DEBUG
-    @State private var debugTapCount = 0
-    @State private var showingDebugReset = false
+    @State private var debugTaps = DebugEasterEggTapTracker()
+    @State private var showingDebugMenu = false
+    @State private var showingDebugConfirmation = false
+    @State private var debugAction: DebugEasterEggAction = .shutter
     #endif
     private let pickerColumns = Array(repeating: GridItem(.flexible(), spacing: LuminousSpacing.small), count: 3)
     private var layout: MonthLayout { MonthLayout(containing: navigation.selectedDate, calendar: navigation.calendar) }
@@ -465,16 +509,28 @@ private struct CalendarScreen: View {
         }
         .task(id: navigation.selected) { await viewModel?.refresh(visibleMonth: navigation.selectedDate) }
         #if DEBUG
-        .onChange(of: navigation.selected) { _, _ in debugTapCount = 0 }
-        .confirmationDialog("调试：删除今日作品并重置快门？", isPresented: $showingDebugReset) {
-            Button("重置今日快门与作品", role: .destructive) {
+        .onChange(of: navigation.selected) { _, _ in debugTaps.reset() }
+        .confirmationDialog("调试彩蛋", isPresented: $showingDebugMenu) {
+            Button("重置今日快门与作品", role: .destructive) { debugAction = .shutter; showingDebugConfirmation = true }
+            Button("重置今日灵感主题") { debugAction = .inspiration; showingDebugConfirmation = true }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("仅 Debug 版本可用。选择一项调试操作。")
+        }
+        .alert(debugAction.title, isPresented: $showingDebugConfirmation) {
+            Button(debugAction == .shutter ? "确认重置今日快门" : "确认重抽今日灵感", role: .destructive) {
                 Task {
-                    if await viewModel?.resetTodayForDebug() == true { await onDebugReset?() }
+                    let succeeded: Bool
+                    switch debugAction {
+                    case .shutter: succeeded = await viewModel?.resetTodayForDebug() == true
+                    case .inspiration: succeeded = await viewModel?.resetTodayThemeForDebug() == true
+                    }
+                    if succeeded { await onDebugReset?() }
                 }
             }
             Button("取消", role: .cancel) { }
         } message: {
-            Text("仅 Debug 版本可用。此操作会删除今天的作品和快门记录，不影响历史日期。")
+            Text(debugAction.message)
         }
         #endif
     }
@@ -533,17 +589,13 @@ private struct CalendarScreen: View {
         .frame(height: 56)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         #if DEBUG
-        if key == "1991-11-01" {
+        if DebugEasterEggTapTracker.triggerKeys.contains(key) {
             Button {
-                debugTapCount += 1
-                if debugTapCount == 10 {
-                    debugTapCount = 0
-                    showingDebugReset = true
-                }
+                if debugTaps.register(dayKey: key) { showingDebugMenu = true }
             } label: { cell }
                 .buttonStyle(.plain)
-                .accessibilityLabel("1991年11月1日")
-                .accessibilityValue("已点击\(debugTapCount)次")
+                .accessibilityLabel("\(navigation.calendar.component(.year, from: date))年\(navigation.calendar.component(.month, from: date))月\(day)日")
+                .accessibilityValue("已点击\(debugTaps.count)次")
         } else {
             NavigationLink { PhotoDetailScreen(dayKey: key, viewModel: viewModel) } label: { cell }
                 .disabled(entry?.state != .revealed || date > navigation.now)

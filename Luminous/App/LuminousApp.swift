@@ -38,7 +38,7 @@ struct LuminousApp: App {
             if let storage {
                 cameraViewModel = CameraViewModel(container: container, camera: CameraService(), storage: storage,
                                                   inspiration: promptService)
-                libraryViewModel = LibraryViewModel(container: container, storage: storage)
+                libraryViewModel = LibraryViewModel(container: container, storage: storage, inspiration: promptService)
                 settingsViewModel = SettingsViewModel(storage: storage, inspiration: promptService)
             } else {
                 cameraViewModel = nil

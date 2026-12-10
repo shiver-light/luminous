@@ -261,6 +261,19 @@ enum PromptError: LocalizedError {
     }
 }
 
+#if DEBUG
+enum DebugThemeResetError: LocalizedError {
+    case shutterConsumed, freestyle
+
+    var errorDescription: String? {
+        switch self {
+        case .shutterConsumed: "今日已拍摄。请先重置今日快门与作品，才能重抽主题。"
+        case .freestyle: "自由灵感没有每日主题，无需重抽。"
+        }
+    }
+}
+#endif
+
 @MainActor
 final class PromptService {
     private let context: ModelContext
@@ -338,6 +351,46 @@ final class PromptService {
         catch { context.rollback(); throw error }
         return record
     }
+
+    #if DEBUG
+    func regenerateTodayForDebug() throws -> DailyPrompt {
+        let record = try today()
+        let key = dayKeys.key(for: clock.now)
+        let consumed = try context.fetch(FetchDescriptor<ShutterRecord>(predicate: #Predicate { $0.dayKey == key })).first != nil
+        guard !consumed else { throw DebugThemeResetError.shutterConsumed }
+        guard record.mode != .freestyle else { throw DebugThemeResetError.freestyle }
+
+        let history = try context.fetch(FetchDescriptor<DailyPrompt>())
+            .filter { $0.dayKey < key }
+            .sorted { $0.dayKey > $1.dayKey }
+        var excluded = Set(history.prefix(ThemeSelectionConfig.recentDayCount).compactMap { $0.selectedPrompt?.id })
+        excluded.formUnion(record.candidates.map(\.id))
+        if let currentID = record.selectedPrompt?.id { excluded.insert(currentID) }
+        let engine = InspirationEngine(themes: prompts, randomIndex: randomIndex)
+        let generated = engine.choose(count: record.mode == .choice ? 3 : 1,
+                                      recentIDs: excluded,
+                                      yesterdayType: history.first?.selectedPrompt?.themeType)
+        guard generated.count == (record.mode == .choice ? 3 : 1) else { throw PromptError.unavailable }
+        if record.mode == .choice {
+            record.promptID = ""
+            record.title = ""
+            record.hint = ""
+            record.selectedThemeData = nil
+            record.candidatesData = try JSONEncoder().encode(generated)
+            record.confirmedAt = nil
+        } else {
+            let selected = generated[0]
+            record.promptID = selected.id
+            record.title = selected.title
+            record.hint = selected.hint
+            record.selectedThemeData = try JSONEncoder().encode(selected)
+            record.confirmedAt = clock.now
+        }
+        do { try context.save() }
+        catch { context.rollback(); throw error }
+        return record
+    }
+    #endif
 }
 
 @MainActor @Observable

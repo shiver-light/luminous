@@ -191,6 +191,7 @@ final class LibraryViewModel {
     private let processing = ImageProcessingService()
     private let clock: any Clock
     private let context: ModelContext
+    private let inspiration: PromptService
     private var visibleMonthPrefix: String
     private var previewSource: Data?
     private var previewVersion = 0
@@ -208,12 +209,14 @@ final class LibraryViewModel {
     var canUndo: Bool { editHistory?.canUndo ?? false }
     var canRedo: Bool { editHistory?.canRedo ?? false }
 
-    init(container: ModelContainer, storage: PhotoStorageService, clock: any Clock = SystemClock()) {
+    init(container: ModelContainer, storage: PhotoStorageService, clock: any Clock = SystemClock(),
+         inspiration: PromptService? = nil) {
         gate = ShutterGate(container: container, clock: clock)
         artworks = ArtworkRepository(context: container.mainContext)
         context = container.mainContext
         self.storage = storage
         self.clock = clock
+        self.inspiration = inspiration ?? PromptService(context: container.mainContext, clock: clock)
         visibleMonthPrefix = String(DayKeyProvider().key(for: clock.now).prefix(7))
     }
 
@@ -453,6 +456,18 @@ final class LibraryViewModel {
     }
 
     #if DEBUG
+    @discardableResult func resetTodayThemeForDebug() async -> Bool {
+        do {
+            _ = try inspiration.regenerateTodayForDebug()
+            errorMessage = nil
+            await refresh(visibleMonth: clock.now)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     @discardableResult func resetTodayForDebug() async -> Bool {
         let key = DayKeyProvider().key(for: clock.now)
         do {
