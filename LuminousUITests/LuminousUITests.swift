@@ -213,6 +213,31 @@ final class LuminousUITests: XCTestCase {
         attachScreenshot(app, name: "camera-advanced-mf")
     }
 
+    func testRealDeviceCameraWBAndControls() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["快门"].tap()
+        let advancedButton = app.buttons["高级摄影控制"]
+        guard advancedButton.waitForExistence(timeout: 10) else {
+            throw XCTSkip("今日快门已使用，或相机权限与设备未就绪")
+        }
+        advancedButton.tap()
+        XCTAssertTrue(app.staticTexts["WHITE BALANCE"].waitForExistence(timeout: 3))
+
+        let wbDial = app.otherElements["WHITE BALANCE"]
+        XCTAssertTrue(wbDial.waitForExistence(timeout: 3))
+        let start = wbDial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let left = wbDial.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let right = wbDial.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: left)
+        start.press(forDuration: 0.05, thenDragTo: right)
+
+        // Verify UI remains responsive after WB drag (no freeze/deadlock)
+        XCTAssertTrue(app.buttons["返回"].isHittable)
+        app.buttons["返回"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["floatingTabBar"].waitForExistence(timeout: 5))
+    }
+
     func testPhotoDetailActionsAreInNavigationBar() throws {
         let app = XCUIApplication()
         app.launch()
