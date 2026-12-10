@@ -25,6 +25,9 @@
 		A1000000000000000000000F /* Features/Calendar/LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */; };
 		A10000000000000000000011 /* Features/Settings/SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */; };
 		B20000000000000000000009 /* Features/Settings/SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000A /* Features/Settings/SettingsViews.swift */; };
+		B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000C /* Features/Camera/CameraModels.swift */; };
+		B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */; };
+		B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */; };
 		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
 		B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* Components/FloatingTabBar.swift */; };
 		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
@@ -70,6 +73,9 @@
 		A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/LibraryViewModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsViewModel.swift; sourceTree = "<group>"; };
 		B2000000000000000000000A /* Features/Settings/SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsViews.swift; sourceTree = "<group>"; };
+		B2000000000000000000000C /* Features/Camera/CameraModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraModels.swift; sourceTree = "<group>"; };
+		B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraParameterDial.swift; sourceTree = "<group>"; };
+		B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/MotionLevelMonitor.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
 		B20000000000000000000004 /* Components/FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
 		B20000000000000000000006 /* Components/TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
@@ -137,6 +143,9 @@
 				A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */,
 				A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */,
 				B2000000000000000000000A /* Features/Settings/SettingsViews.swift */,
+				B2000000000000000000000C /* Features/Camera/CameraModels.swift */,
+				B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */,
+				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
 				B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */,
 				B20000000000000000000004 /* Components/FloatingTabBar.swift */,
 				B20000000000000000000006 /* Components/TodayPhotoStage.swift */,
@@ -315,6 +324,9 @@
 				A1000000000000000000000F /* Features/Calendar/LibraryViewModel.swift in Sources */,
 				A10000000000000000000011 /* Features/Settings/SettingsViewModel.swift in Sources */,
 				B20000000000000000000009 /* Features/Settings/SettingsViews.swift in Sources */,
+				B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */,
+				B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */,
+				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
 				B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */,
 				B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */,
 				B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */,

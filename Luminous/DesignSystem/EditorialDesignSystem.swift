@@ -52,6 +52,16 @@ enum LuminousTheme {
     )
 }
 
+enum LuminousCameraTheme {
+    static let background = Color(red: 12 / 255, green: 13 / 255, blue: 12 / 255)
+    static let primaryText = Color(red: 244 / 255, green: 243 / 255, blue: 237 / 255)
+    static let shutter = Color(red: 244 / 255, green: 243 / 255, blue: 237 / 255)
+    static let secondaryText = Color(red: 145 / 255, green: 154 / 255, blue: 146 / 255)
+    static let accent = Color(red: 227 / 255, green: 194 / 255, blue: 140 / 255)
+    static let divider = Color(red: 52 / 255, green: 58 / 255, blue: 52 / 255)
+    static let unselected = Color(red: 120 / 255, green: 130 / 255, blue: 120 / 255)
+}
+
 enum LuminousSpacing {
     static let unit: CGFloat = 4
     static let small: CGFloat = 8

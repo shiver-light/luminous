@@ -1,13 +1,14 @@
+import AVFoundation
 import Foundation
 import Observation
 import SwiftData
 import UIKit
-import AVFoundation
 import UserNotifications
 
 @MainActor @Observable
 final class CameraViewModel {
     let camera: CameraService
+    let motionLevel = MotionLevelMonitor()
     private let gate: ShutterGate
     private let storage: PhotoStorageService
     private let artworks: ArtworkRepository
@@ -15,9 +16,11 @@ final class CameraViewModel {
     private let clock: any Clock
     private let inspiration: PromptService?
     private var didRecover = false
+    private var countdownTask: Task<Void, Never>?
 
     var isReady = false
     var isCapturing = false
+    var isSwitchingCamera = false
     var status = "正在配置相机…"
     var imageData: Data?
     var todayState: ShutterState?
@@ -25,6 +28,10 @@ final class CameraViewModel {
     var flashEnabled = false
     var zoomFactor: CGFloat = 1
     var maximumZoomFactor: CGFloat = 1
+    var countdownRemaining: Int?
+
+    var capabilities = CameraCapabilities.fallback()
+    var controls = CameraControlState()
 
     init(container: ModelContainer, camera: CameraService, storage: PhotoStorageService,
          clock: any Clock = SystemClock(), inspiration: PromptService? = nil) {
@@ -34,6 +41,15 @@ final class CameraViewModel {
         artworks = ArtworkRepository(context: container.mainContext)
         self.clock = clock
         self.inspiration = inspiration
+        controls.gridEnabled = UserDefaults.standard.bool(forKey: "cameraGridEnabled")
+    }
+
+    var revealScheduleText: String? {
+        guard UserDefaults.standard.bool(forKey: "delayReveal") else { return nil }
+        let now = clock.now
+        let revealAt = revealDate(after: now)
+        guard revealAt > now else { return "今日拍摄将立即显影" }
+        return "\(timeText(for: revealAt)) 显影"
     }
 
     func prepare() async {
@@ -48,6 +64,7 @@ final class CameraViewModel {
             if let record = try gate.record(for: key) {
                 isReady = false
                 camera.stop()
+                motionLevel.stop()
                 let artwork = try artworks.record(for: key)
                 let state: ShutterState
                 if record.state == .pendingReveal, let artwork, clock.now >= artwork.revealAt {
@@ -79,11 +96,21 @@ final class CameraViewModel {
                 return
             }
             try await camera.preflight()
-            maximumZoomFactor = await camera.maximumZoomFactor()
-            camera.zoom(to: zoomFactor)
+            let caps = await camera.capabilities()
+            capabilities = caps
+            controls.resetForCameraSwitch(capabilities: caps)
+            zoomFactor = controls.zoomDisplayFactor
+            maximumZoomFactor = caps.maxDisplayZoom
+            camera.setZoom(displayFactor: zoomFactor)
+            camera.setFlash(controls.flashMode.avMode)
+            camera.setLiveFilmPreset(controls.filmPreset)
+            flashEnabled = controls.flashMode == .on
             isReady = true
             permissionDenied = false
             status = captureGuidance()
+            if controls.levelEnabled {
+                motionLevel.start()
+            }
         } catch CameraError.permissionDenied {
             isReady = false
             permissionDenied = true
@@ -94,8 +121,51 @@ final class CameraViewModel {
         }
     }
 
+    func triggerShutter() {
+        guard isReady, !isCapturing, !isSwitchingCamera else { return }
+        if countdownRemaining != nil {
+            cancelCountdown()
+            return
+        }
+        guard controls.timerOption != .off else {
+            Task { await capture() }
+            return
+        }
+        let seconds = controls.timerOption.rawValue
+        countdownRemaining = seconds
+        countdownTask = Task { [weak self] in
+            guard let self else { return }
+            var remaining = seconds
+            while remaining > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                remaining -= 1
+                if remaining > 0 {
+                    self.countdownRemaining = remaining
+                }
+            }
+            self.countdownRemaining = nil
+            self.countdownTask = nil
+            if !Task.isCancelled {
+                await self.capture()
+            }
+        }
+    }
+
+    func cancelCountdown() {
+        countdownTask?.cancel()
+        countdownTask = nil
+        countdownRemaining = nil
+    }
+
+    func handleDisappearOrBackground() {
+        cancelCountdown()
+        motionLevel.stop()
+        camera.stop()
+    }
+
     func capture() async {
-        guard !isCapturing else { return }
+        guard !isCapturing, !isSwitchingCamera else { return }
         isCapturing = true
         status = "正在收藏这一刻…"
         defer { isCapturing = false }
@@ -112,6 +182,10 @@ final class CameraViewModel {
             let artwork = Artwork(dayKey: claim.dayKey, originalName: saved.originalName,
                                   thumbnailName: saved.thumbnailName, capturedAt: claim.consumedAt,
                                   revealAt: revealAt)
+            let selectedAdjustments = controls.filmPreset.adjustments
+            if selectedAdjustments != ImageAdjustments() {
+                artwork.adjustmentsData = try? JSONEncoder().encode(selectedAdjustments)
+            }
             try artworks.insert(artwork)
             let pending = clock.now < revealAt
             try gate.markSaved(dayKey: claim.dayKey, pendingReveal: pending)
@@ -131,10 +205,16 @@ final class CameraViewModel {
                 }
             } else {
                 todayState = .revealed
-                imageData = data
+                if selectedAdjustments != ImageAdjustments() {
+                    let preview = try? await processing.previewSource(from: data)
+                    imageData = (try? await processing.render(original: preview ?? data, adjustments: selectedAdjustments)) ?? data
+                } else {
+                    imageData = data
+                }
                 status = "今日灵光已收藏。"
             }
             isReady = false
+            motionLevel.stop()
             camera.stop()
         } catch {
             status = (error as? LocalizedError)?.errorDescription ?? "快门已按下，但作品未能成功保存。"
@@ -146,24 +226,158 @@ final class CameraViewModel {
                 if claimedDayKey != nil {
                     try? gate.markFailed(dayKey: key, reason: "saveOrProcessing")
                 }
+                motionLevel.stop()
                 camera.stop()
             }
             if case ShutterError.captureFailed = error {
                 isReady = false
+                motionLevel.stop()
                 camera.stop()
             }
         }
     }
 
     func toggleFlash() {
-        flashEnabled.toggle()
-        camera.setFlash(flashEnabled ? .on : .off)
+        cycleFlash()
+    }
+
+    func cycleFlash() {
+        let modes = capabilities.supportedFlashModes
+        guard !modes.isEmpty else { return }
+        if let index = modes.firstIndex(of: controls.flashMode) {
+            controls.flashMode = modes[(index + 1) % modes.count]
+        } else {
+            controls.flashMode = modes[0]
+        }
+        flashEnabled = controls.flashMode == .on
+        camera.setFlash(controls.flashMode.avMode)
+    }
+
+    func toggleGrid() {
+        controls.gridEnabled.toggle()
+        UserDefaults.standard.set(controls.gridEnabled, forKey: "cameraGridEnabled")
+    }
+
+    func toggleLevel() {
+        controls.levelEnabled.toggle()
+        if controls.levelEnabled && isReady {
+            motionLevel.start()
+        } else {
+            motionLevel.stop()
+        }
+    }
+
+    func togglePanel(_ panel: CameraParameterPanel) {
+        controls.activePanel = (controls.activePanel == panel) ? nil : panel
+    }
+
+    func selectAdvancedTool(_ tool: CameraAdvancedTool) {
+        controls.activeAdvancedTool = tool
     }
 
     func setZoom(_ factor: CGFloat) {
         guard isReady else { return }
-        zoomFactor = min(max(factor, 1), maximumZoomFactor)
-        camera.zoom(to: zoomFactor)
+        let clamped = capabilities.clampedDisplayZoom(factor)
+        zoomFactor = clamped
+        controls.zoomDisplayFactor = clamped
+        camera.setZoom(displayFactor: clamped)
+    }
+
+    func focus(at devicePoint: CGPoint, lock: Bool) {
+        guard isReady else { return }
+        if lock {
+            controls.isAutoExposure = true
+            controls.isAutoFocus = true
+            controls.aeAfLocked = true
+        } else {
+            controls.aeAfLocked = false
+        }
+        camera.focus(at: devicePoint, lock: lock)
+    }
+
+    func unlockAEAF() {
+        controls.aeAfLocked = false
+        camera.unlockAEAF()
+    }
+
+    func setExposureBias(_ bias: Float) {
+        guard isReady else { return }
+        let clamped = min(max(bias, capabilities.minEV), capabilities.maxEV)
+        controls.isAutoExposure = true
+        controls.aeAfLocked = false
+        controls.evBias = clamped
+        camera.setExposureBias(clamped)
+    }
+
+    func setFilmPreset(_ preset: CameraFilmPreset) {
+        controls.filmPreset = preset
+        camera.setLiveFilmPreset(preset)
+    }
+
+    func setWhiteBalance(kelvin: Float?) {
+        guard isReady else { return }
+        if let kelvin {
+            let clamped = min(max(kelvin, 2500), 8000)
+            controls.isAutoWhiteBalance = false
+            controls.whiteBalanceKelvin = clamped
+            camera.setWhiteBalance(kelvin: clamped)
+        } else {
+            controls.isAutoWhiteBalance = true
+            camera.setWhiteBalance(kelvin: nil)
+        }
+    }
+
+    func setManualExposure(iso: Float?, durationSeconds: Double?) {
+        guard isReady else { return }
+        if iso == nil && durationSeconds == nil {
+            controls.isAutoExposure = true
+            camera.setManualExposure(iso: nil, durationSeconds: nil)
+            return
+        }
+        let targetISO = min(max(iso ?? controls.iso, capabilities.minISO), capabilities.maxISO)
+        let targetSec = min(max(durationSeconds ?? controls.exposureDurationSeconds, capabilities.minExposureSeconds), capabilities.maxExposureSeconds)
+        controls.isAutoExposure = false
+        controls.aeAfLocked = false
+        controls.iso = targetISO
+        controls.exposureDurationSeconds = targetSec
+        camera.setManualExposure(iso: targetISO, durationSeconds: targetSec)
+    }
+
+    func setManualFocus(lensPosition: Float?) {
+        guard isReady else { return }
+        if let lensPosition, capabilities.supportsManualFocus {
+            let clamped = min(max(lensPosition, 0.0), 1.0)
+            controls.isAutoFocus = false
+            controls.aeAfLocked = false
+            controls.lensPosition = clamped
+            camera.setManualFocus(lensPosition: clamped)
+        } else {
+            controls.isAutoFocus = true
+            camera.setManualFocus(lensPosition: nil)
+        }
+    }
+
+    func setTimer(_ option: CameraTimerOption) {
+        controls.timerOption = option
+    }
+
+    func switchCamera() async {
+        guard isReady, !isCapturing, !isSwitchingCamera, capabilities.supportsFrontCamera else { return }
+        isSwitchingCamera = true
+        defer { isSwitchingCamera = false }
+        let target: AVCaptureDevice.Position = (controls.cameraPosition == .back) ? .front : .back
+        do {
+            let newCaps = try await camera.switchCamera(to: target)
+            capabilities = newCaps
+            controls.resetForCameraSwitch(capabilities: newCaps)
+            zoomFactor = controls.zoomDisplayFactor
+            maximumZoomFactor = newCaps.maxDisplayZoom
+            flashEnabled = controls.flashMode == .on
+            camera.setZoom(displayFactor: zoomFactor)
+            camera.setFlash(controls.flashMode.avMode)
+        } catch {
+            // Keep existing camera state if switch fails
+        }
     }
 
     private func revealDate(after capturedAt: Date) -> Date {
