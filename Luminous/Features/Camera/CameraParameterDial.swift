@@ -42,7 +42,7 @@ struct CameraParameterDial: View {
                     .foregroundStyle(isResetHighlighted ? LuminousCameraTheme.accent : LuminousCameraTheme.secondaryText)
                     .frame(minWidth: 44, minHeight: 32)
                     .contentShape(Rectangle())
-                    .accessibilityLabel("恢复\(title)自动或默认设置")
+                    .accessibilityLabel(resetTitle == "DONE" ? "完成" : "恢复\(title)自动或默认设置")
                 }
             }
 
@@ -64,6 +64,22 @@ struct CameraParameterDial: View {
             .frame(maxWidth: .infinity)
             .clipped()
             .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(formattedValue)
+            .accessibilityAdjustableAction { direction in
+                let delta = step ?? (range.upperBound - range.lowerBound) / 20.0
+                let next: Double
+                switch direction {
+                case .increment:
+                    next = min(value + delta, range.upperBound)
+                case .decrement:
+                    next = max(value - delta, range.lowerBound)
+                @unknown default:
+                    return
+                }
+                onChange(next)
+            }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { gesture in
@@ -106,22 +122,6 @@ struct CameraParameterDial: View {
         .padding(.horizontal, LuminousSpacing.medium)
         .padding(.vertical, 12)
         .background(LuminousCameraTheme.background)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(title)
-        .accessibilityValue(formattedValue)
-        .accessibilityAdjustableAction { direction in
-            let delta = step ?? (range.upperBound - range.lowerBound) / 20.0
-            let next: Double
-            switch direction {
-            case .increment:
-                next = min(value + delta, range.upperBound)
-            case .decrement:
-                next = max(value - delta, range.lowerBound)
-            @unknown default:
-                return
-            }
-            onChange(next)
-        }
     }
 
     private var dialTicks: some View {

@@ -95,6 +95,39 @@ final class CameraViewModel {
                 status = "存储空间不足，今日快门仍可使用。"
                 return
             }
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-debugCameraPreview") {
+                let caps = CameraCapabilities(
+                    position: .back,
+                    minDisplayZoom: 0.5,
+                    maxDisplayZoom: 6.0,
+                    displayScaleDivisor: 2.0,
+                    zoomPresets: [
+                        CameraZoomPreset(displayFactor: 0.5, isOptical: true),
+                        CameraZoomPreset(displayFactor: 1.0, isOptical: true),
+                        CameraZoomPreset(displayFactor: 2.0, isOptical: true),
+                        CameraZoomPreset(displayFactor: 3.0, isOptical: true)
+                    ],
+                    supportedFlashModes: [.auto, .on, .off],
+                    minEV: -2.0,
+                    maxEV: 2.0,
+                    minISO: 50,
+                    maxISO: 1600,
+                    minExposureSeconds: 1.0 / 2000.0,
+                    maxExposureSeconds: 0.5,
+                    supportsManualFocus: true,
+                    supportsFrontCamera: true
+                )
+                capabilities = caps
+                controls.resetForCameraSwitch(capabilities: caps)
+                zoomFactor = controls.zoomDisplayFactor
+                maximumZoomFactor = caps.maxDisplayZoom
+                isReady = true
+                permissionDenied = false
+                status = captureGuidance()
+                return
+            }
+            #endif
             try await camera.preflight()
             let caps = await camera.capabilities()
             capabilities = caps

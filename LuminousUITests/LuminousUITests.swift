@@ -29,9 +29,11 @@ final class LuminousUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["今日灵光"].waitForExistence(timeout: 5))
         app.buttons["快门"].tap()
-        XCTAssertTrue(app.navigationBars["快门"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["按下今日唯一快门"].waitForExistence(timeout: 5))
+        app.buttons["返回"].tap()
+        XCTAssertTrue(app.buttons["时光"].waitForExistence(timeout: 5))
         app.buttons["时光"].tap()
-        XCTAssertTrue(app.navigationBars["时光"].exists)
+        XCTAssertTrue(app.navigationBars["时光"].waitForExistence(timeout: 5))
         app.buttons["灵光"].tap()
         app.buttons["设置"].tap()
         XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
@@ -150,9 +152,65 @@ final class LuminousUITests: XCTestCase {
         let shutter = app.buttons["按下今日唯一快门"]
         XCTAssertTrue(shutter.waitForExistence(timeout: 5))
         XCTAssertTrue(shutter.isHittable)
+        XCTAssertFalse(app.descendants(matching: .any)["floatingTabBar"].isHittable)
         let image = XCTAttachment(screenshot: app.screenshot())
         image.lifetime = .keepAlways
         add(image)
+        app.buttons["返回"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["floatingTabBar"].waitForExistence(timeout: 5))
+    }
+
+    func testCameraRedesignFlowsAndScreenshots() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-debugCameraPreview"]
+        app.launch()
+        app.buttons["快门"].tap()
+        let shutter = app.buttons["按下今日唯一快门"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["返回"].exists)
+        XCTAssertTrue(app.buttons["翻转摄像头"].exists)
+        XCTAssertTrue(app.staticTexts["01 / 01 · 今日唯一快门"].exists)
+        let evButton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "EV")).firstMatch
+        let filmButton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "FILM")).firstMatch
+        XCTAssertTrue(app.buttons["ZOOM"].exists)
+        XCTAssertTrue(evButton.exists)
+        XCTAssertTrue(filmButton.exists)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        attachScreenshot(app, name: "camera-default")
+
+        // Expand Zoom Dial
+        app.buttons["ZOOM"].tap()
+        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "camera-zoom-dial")
+
+        // Expand EV Dial (mutually exclusive)
+        evButton.tap()
+        XCTAssertTrue(app.staticTexts["EXPOSURE"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["完成"].exists)
+        attachScreenshot(app, name: "camera-ev-panel")
+
+        // Expand Film Presets
+        filmButton.tap()
+        XCTAssertTrue(app.buttons["胶片滤镜：暖调胶片"].waitForExistence(timeout: 3))
+        app.buttons["胶片滤镜：暖调胶片"].tap()
+        attachScreenshot(app, name: "camera-film-panel")
+
+        // Expand Advanced Controls: WB -> ISO -> SHUTTER -> MF
+        app.buttons["高级摄影控制"].tap()
+        XCTAssertTrue(app.staticTexts["WHITE BALANCE"].waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "camera-advanced-wb")
+
+        app.buttons["ISO"].tap()
+        XCTAssertTrue(app.staticTexts["ISO"].waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "camera-advanced-iso")
+
+        app.buttons["SHUTTER"].tap()
+        XCTAssertTrue(app.staticTexts["SHUTTER SPEED"].waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "camera-advanced-shutter")
+
+        app.buttons["MF"].tap()
+        XCTAssertTrue(app.staticTexts["MANUAL FOCUS"].waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "camera-advanced-mf")
     }
 
     func testPhotoDetailActionsAreInNavigationBar() throws {

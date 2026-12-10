@@ -876,6 +876,86 @@ final class LuminousTests: XCTestCase {
         XCTAssertFalse(settings.notificationPermissionStatus.isEmpty)
     }
 
+    func testCameraCapabilitiesZoomMappingAndClamping() {
+        let caps = CameraCapabilities(
+            position: .back,
+            minDisplayZoom: 0.5,
+            maxDisplayZoom: 6.0,
+            displayScaleDivisor: 2.0,
+            zoomPresets: [
+                CameraZoomPreset(displayFactor: 0.5, isOptical: true),
+                CameraZoomPreset(displayFactor: 1.0, isOptical: true),
+                CameraZoomPreset(displayFactor: 2.0, isOptical: false)
+            ],
+            supportedFlashModes: [.auto, .on, .off],
+            minEV: -2.0,
+            maxEV: 2.0,
+            minISO: 50,
+            maxISO: 800,
+            minExposureSeconds: 1.0 / 1000.0,
+            maxExposureSeconds: 0.25,
+            supportsManualFocus: true,
+            supportsFrontCamera: true
+        )
+        XCTAssertEqual(caps.videoZoomFactor(forDisplay: 0.5), 1.0, accuracy: 0.001)
+        XCTAssertEqual(caps.videoZoomFactor(forDisplay: 1.0), 2.0, accuracy: 0.001)
+        XCTAssertEqual(caps.videoZoomFactor(forDisplay: 2.0), 4.0, accuracy: 0.001)
+        XCTAssertEqual(caps.displayZoomFactor(forVideo: 1.0), 0.5, accuracy: 0.001)
+        XCTAssertEqual(caps.displayZoomFactor(forVideo: 2.0), 1.0, accuracy: 0.001)
+        XCTAssertEqual(caps.clampedDisplayZoom(0.1), 0.5, accuracy: 0.001)
+        XCTAssertEqual(caps.clampedDisplayZoom(12.0), 6.0, accuracy: 0.001)
+    }
+
+    func testCameraControlStateResetForCameraSwitch() {
+        var state = CameraControlState()
+        state.zoomDisplayFactor = 2.5
+        state.evBias = 1.3
+        state.aeAfLocked = true
+        state.isAutoWhiteBalance = false
+        state.isAutoExposure = false
+        state.isAutoFocus = false
+        state.flashMode = .auto
+
+        let frontCaps = CameraCapabilities.fallback(position: .front, supportsFrontCamera: true)
+        state.resetForCameraSwitch(capabilities: frontCaps)
+
+        XCTAssertEqual(state.cameraPosition, .front)
+        XCTAssertEqual(state.zoomDisplayFactor, 1.0, accuracy: 0.001)
+        XCTAssertEqual(state.evBias, 0.0, accuracy: 0.001)
+        XCTAssertFalse(state.aeAfLocked)
+        XCTAssertTrue(state.isAutoWhiteBalance)
+        XCTAssertTrue(state.isAutoExposure)
+        XCTAssertTrue(state.isAutoFocus)
+        XCTAssertEqual(state.flashMode, .off)
+    }
+
+    @MainActor func testCameraControlsAndCancelledTimerDoNotConsumeShutter() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let camera = CameraService()
+        let vm = CameraViewModel(container: container, camera: camera, storage: storage, clock: clock)
+
+        vm.toggleGrid()
+        vm.toggleLevel()
+        vm.togglePanel(.ev)
+        XCTAssertEqual(vm.controls.activePanel, .ev)
+        vm.togglePanel(.film)
+        XCTAssertEqual(vm.controls.activePanel, .film)
+        vm.setFilmPreset(.warmFilm)
+        vm.setTimer(.three)
+        vm.cancelCountdown()
+        vm.handleDisappearOrBackground()
+
+        let key = DayKeyProvider().key(for: clock.now)
+        let gate = ShutterGate(container: container, clock: clock)
+        XCTAssertNil(try gate.record(for: key))
+        XCTAssertNil(vm.countdownRemaining)
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {
