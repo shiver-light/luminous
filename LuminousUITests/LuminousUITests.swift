@@ -248,17 +248,15 @@ final class LuminousUITests: XCTestCase {
             throw XCTSkip("当前月份没有已显影作品")
         }
         revealedDay.tap()
-        XCTAssertTrue(app.navigationBars["作品详情"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["调整图像"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["LUMINOUS / ARCHIVE"].waitForExistence(timeout: 5))
         let image = XCTAttachment(screenshot: app.screenshot())
         image.lifetime = .keepAlways
         add(image)
-        let more = app.navigationBars["作品详情"].buttons["更多操作"]
+        let more = app.buttons["更多操作"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["导出调整后"].exists)
+        XCTAssertTrue(app.buttons["调整图像"].exists)
         XCTAssertTrue(app.buttons["导出原图"].exists)
-        XCTAssertTrue(app.buttons["分享"].exists)
         XCTAssertTrue(app.buttons["删除"].exists)
     }
 
@@ -410,6 +408,29 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(lastDay.exists)
         app.swipeUp()
         XCTAssertTrue(lastDay.frame.intersects(app.frame))
+    }
+
+    func testMomentArchiveSettingsScreen() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["设置"].tap()
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let archiveRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "瞬间档案")).firstMatch
+        XCTAssertTrue(archiveRow.waitForExistence(timeout: 5))
+        archiveRow.tap()
+        XCTAssertTrue(app.staticTexts["瞬间档案"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["记录拍摄方向"].exists)
+        XCTAssertTrue(app.switches["记录拍摄姿态"].exists)
+        XCTAssertTrue(app.switches["记录自然光照"].exists)
+        XCTAssertTrue(app.switches["记录月相"].exists)
+        XCTAssertTrue(app.switches["记录天气"].exists)
+        XCTAssertTrue(app.switches["记录拍摄城市"].exists)
+        XCTAssertTrue(app.switches["保存精确位置"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "moment-archive-settings"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     func testLaunchPerformance() throws {

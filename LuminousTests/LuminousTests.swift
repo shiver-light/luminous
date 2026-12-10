@@ -5,6 +5,9 @@
 //  Created by raymond on 2026/12/8.
 //
 
+import AVFoundation
+import CoreMotion
+import ImageIO
 import XCTest
 import SwiftData
 import UIKit
@@ -1036,6 +1039,202 @@ final class LuminousTests: XCTestCase {
         let gate = ShutterGate(container: container, clock: clock)
         XCTAssertNil(try gate.record(for: key))
         XCTAssertNil(vm.countdownRemaining)
+    }
+
+    @MainActor func testMomentOrientationDirectionAndClockHourMapping() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+        let north = CameraOrientationMetadata(azimuthDegrees: 0, elevationDegrees: 0, rollDegrees: 0, headingAccuracy: 10, referenceFrame: .trueNorth, sampledAt: now, isValid: true)
+        XCTAssertEqual(north.chineseDirection, "北")
+        XCTAssertEqual(north.englishAbbreviation, "N")
+        XCTAssertEqual(north.clockHour, 12)
+
+        let wrap360 = CameraOrientationMetadata(azimuthDegrees: 359.9, elevationDegrees: 0, rollDegrees: 0, headingAccuracy: 10, referenceFrame: .trueNorth, sampledAt: now, isValid: true)
+        XCTAssertEqual(wrap360.chineseDirection, "北")
+        XCTAssertEqual(wrap360.clockHour, 12)
+
+        let east = CameraOrientationMetadata(azimuthDegrees: 90, elevationDegrees: 15, rollDegrees: 0, headingAccuracy: 10, referenceFrame: .trueNorth, sampledAt: now, isValid: true)
+        XCTAssertEqual(east.chineseDirection, "东")
+        XCTAssertEqual(east.clockHour, 3)
+        XCTAssertEqual(east.perspectiveCategory, .lookingUp)
+
+        let southWest = CameraOrientationMetadata(azimuthDegrees: 225, elevationDegrees: -18, rollDegrees: 0, headingAccuracy: 10, referenceFrame: .magneticNorth, sampledAt: now, isValid: true)
+        XCTAssertEqual(southWest.chineseDirection, "西南")
+        XCTAssertEqual(southWest.englishAbbreviation, "SW")
+        XCTAssertEqual(southWest.clockHour, 8)
+        XCTAssertEqual(southWest.perspectiveCategory, .lookingDown)
+
+        // Identity rotation: device +Z points Up, -Z points Down (so back camera points straight down, front straight up)
+        let identity = CMRotationMatrix(m11: 1, m12: 0, m13: 0,
+                                        m21: 0, m22: 1, m23: 0,
+                                        m31: 0, m32: 0, m33: 1)
+        let verticalBack = CameraOrientationService.computeOrientation(
+            rotationMatrix: identity,
+            magneticAccuracy: .high,
+            referenceFrame: .trueNorth,
+            cameraPosition: .back,
+            sampledAt: now
+        )
+        XCTAssertNil(verticalBack.azimuthDegrees)
+        XCTAssertEqual(verticalBack.elevationDegrees, -90, accuracy: 0.1)
+
+        // Device upright in portrait: device +Y = Up (0,0,1), +Z = South/Back (0,1,0) or North:
+        // R_x(+90deg): m11=1, m22=0, m23=1, m32=-1, m33=0 -> wx=m31*dz=0, wy=m32*dz=-dz, wz=0
+        let upright = CMRotationMatrix(m11: 1, m12: 0, m13: 0,
+                                       m21: 0, m22: 0, m23: 1,
+                                       m31: 0, m32: -1, m33: 0)
+        let backHeading = CameraOrientationService.computeOrientation(
+            rotationMatrix: upright,
+            magneticAccuracy: .high,
+            referenceFrame: .trueNorth,
+            cameraPosition: .back,
+            sampledAt: now
+        )
+        let frontHeading = CameraOrientationService.computeOrientation(
+            rotationMatrix: upright,
+            magneticAccuracy: .high,
+            referenceFrame: .trueNorth,
+            cameraPosition: .front,
+            sampledAt: now
+        )
+        XCTAssertNotNil(backHeading.azimuthDegrees)
+        XCTAssertNotNil(frontHeading.azimuthDegrees)
+        let diff = abs((backHeading.azimuthDegrees ?? 0) - (frontHeading.azimuthDegrees ?? 0))
+        XCTAssertEqual(diff, 180, accuracy: 0.1)
+    }
+
+    func testSolarPositionCalculatorAndPolarHandling() {
+        var cal = Calendar(identifier: .gregorian)
+        let tz = TimeZone(identifier: "Asia/Shanghai")!
+        cal.timeZone = tz
+        let noonBeijing = cal.date(from: DateComponents(year: 2026, month: 6, day: 21, hour: 12, minute: 30))!
+        let solar = SolarPositionCalculator.calculate(date: noonBeijing, latitude: 39.9042, longitude: 116.4074, timeZone: tz)
+        XCTAssertGreaterThan(solar.elevationDegrees, 50)
+        XCTAssertNotNil(solar.sunrise)
+        XCTAssertNotNil(solar.sunset)
+        XCTAssertNotNil(solar.solarNoon)
+        if let sr = solar.sunrise, let ss = solar.sunset {
+            XCTAssertLessThan(sr, ss)
+        }
+
+        // Polar summer at 80°N should not crash and sunrise/sunset are nil
+        let polar = SolarPositionCalculator.calculate(date: noonBeijing, latitude: 80.0, longitude: 15.0, timeZone: .gmt)
+        XCTAssertGreaterThan(polar.elevationDegrees, 0)
+        XCTAssertNil(polar.sunrise)
+        XCTAssertNil(polar.sunset)
+    }
+
+    func testLunarPhaseCalculatorEightPhases() {
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.01), .newMoon)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.12), .waxingCrescent)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.25), .firstQuarter)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.38), .waxingGibbous)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.50), .fullMoon)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.62), .waningGibbous)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.75), .lastQuarter)
+        XCTAssertEqual(LunarPhaseCalculator.classifyPhase(ratio: 0.88), .waningCrescent)
+
+        let lunar = LunarPhaseCalculator.calculate(date: Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertGreaterThanOrEqual(lunar.illuminationPercent, 0)
+        XCTAssertLessThanOrEqual(lunar.illuminationPercent, 100)
+    }
+
+    @MainActor func testMomentMetadataPersistenceAndClearLocationData() throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let repo = ArtworkRepository(context: container.mainContext)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+        let metadata = MomentMetadata(
+            schemaVersion: 1,
+            archiveNumber: 1,
+            capturedAt: now,
+            captureTimeSource: .shutterClaim,
+            timeZoneIdentifier: "Asia/Shanghai",
+            location: LocationMetadata(
+                city: "北京",
+                latitude: 39.9042,
+                longitude: 116.4074,
+                altitudeMeters: 48,
+                horizontalAccuracy: 10,
+                verticalAccuracy: 8,
+                sampledAt: now,
+                isCalculatedOnly: false
+            ),
+            cameraOrientation: CameraOrientationMetadata(
+                azimuthDegrees: 225,
+                elevationDegrees: 12,
+                rollDegrees: 0,
+                headingAccuracy: 10,
+                referenceFrame: .trueNorth,
+                sampledAt: now,
+                isValid: true
+            ),
+            lunarPhase: LunarPhaseCalculator.calculate(date: now)
+        )
+        let encoded = try JSONEncoder().encode(metadata)
+        let artwork = Artwork(
+            dayKey: "2026-12-10",
+            originalName: "test.jpg",
+            thumbnailName: "test_thumb.jpg",
+            capturedAt: now,
+            revealAt: now,
+            archiveNumber: 1
+        )
+        artwork.momentData = encoded
+        container.mainContext.insert(artwork)
+        try container.mainContext.save()
+
+        XCTAssertEqual(try repo.nextArchiveNumber(), 2)
+
+        try repo.clearAllLocationData()
+        let fetched = try repo.record(for: "2026-12-10")
+        let decoded = try XCTUnwrap(fetched?.momentData.flatMap { try? JSONDecoder().decode(MomentMetadata.self, from: $0) })
+        XCTAssertNil(decoded.location)
+        XCTAssertEqual(decoded.cameraOrientation?.azimuthDegrees, 225)
+        XCTAssertNotNil(decoded.lunarPhase)
+    }
+
+    func testMomentShareRendererStripsGPSMetadata() throws {
+        let baseData = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.8) { ctx in
+            UIColor.gray.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        guard let src = CGImageSourceCreateWithData(baseData as CFData, nil),
+              let type = CGImageSourceGetType(src) else {
+            return XCTFail("Failed to create image source")
+        }
+        let mutable = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(mutable, type, 1, nil) else {
+            return XCTFail("Failed to create image destination")
+        }
+        let gpsProps: [CFString: Any] = [
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 39.9042,
+                kCGImagePropertyGPSLongitude: 116.4074
+            ]
+        ]
+        CGImageDestinationAddImageFromSource(dest, src, 0, gpsProps as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(dest))
+
+        let stripped = MomentShareRenderer.stripGPSMetadata(from: mutable as Data)
+        let strippedSrc = try XCTUnwrap(CGImageSourceCreateWithData(stripped as CFData, nil))
+        let props = CGImageSourceCopyPropertiesAtIndex(strippedSrc, 0, nil) as? [CFString: Any]
+        XCTAssertNil(props?[kCGImagePropertyGPSDictionary])
+    }
+
+    func testMomentArchiveSettingsDefaults() {
+        let suiteName = "luminous.test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertTrue(MomentArchiveSettings.recordDirection(defaults))
+        XCTAssertTrue(MomentArchiveSettings.recordPerspective(defaults))
+        XCTAssertTrue(MomentArchiveSettings.recordLunar(defaults))
+        XCTAssertFalse(MomentArchiveSettings.recordLight(defaults))
+        XCTAssertFalse(MomentArchiveSettings.recordWeather(defaults))
+        XCTAssertFalse(MomentArchiveSettings.recordCity(defaults))
+        XCTAssertFalse(MomentArchiveSettings.saveExactLocation(defaults))
     }
 
     func testPerformanceExample() throws {
