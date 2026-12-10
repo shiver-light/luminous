@@ -28,6 +28,18 @@ enum LuminousTheme {
         light: UIColor(red: 218 / 255, green: 221 / 255, blue: 212 / 255, alpha: 1),
         dark: UIColor(red: 58 / 255, green: 68 / 255, blue: 59 / 255, alpha: 1)
     )
+    static let subtleDivider = semantic(
+        light: UIColor(red: 229 / 255, green: 228 / 255, blue: 222 / 255, alpha: 1),
+        dark: UIColor(red: 44 / 255, green: 52 / 255, blue: 45 / 255, alpha: 1)
+    )
+    static let toggleOn = semantic(
+        light: UIColor(red: 52 / 255, green: 75 / 255, blue: 65 / 255, alpha: 1),
+        dark: UIColor(red: 74 / 255, green: 107 / 255, blue: 93 / 255, alpha: 1)
+    )
+    static let danger = semantic(
+        light: UIColor(red: 163 / 255, green: 84 / 255, blue: 69 / 255, alpha: 1),
+        dark: UIColor(red: 214 / 255, green: 118 / 255, blue: 101 / 255, alpha: 1)
+    )
     static let moss = semantic(
         light: UIColor(red: 240 / 255, green: 241 / 255, blue: 236 / 255, alpha: 1),
         dark: UIColor(red: 36 / 255, green: 45 / 255, blue: 38 / 255, alpha: 1)
