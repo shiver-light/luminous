@@ -10,6 +10,7 @@ struct CameraView: View {
     var onReturn: () -> Void = {}
 
     @AppStorage("shutterWarning") private var shutterWarning = true
+    @AppStorage("instantDevelopAnimation") private var instantDevelopAnimation = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -245,15 +246,17 @@ struct CameraView: View {
                         }
                     )
                 }
+                .aspectRatio(viewModel.controls.filmPreset.filmProfile?.paperTemplate?.imageAspectRatio, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             } else if let data = viewModel?.imageData, let image = UIImage(data: data) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .accessibilityLabel("今日拍下的照片")
+                InstantRevealPhotoView(
+                    image: image,
+                    developStartAt: instantDevelopAnimation && !reduceMotion ? viewModel?.instantDevelopStartAt : nil
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .accessibilityLabel("今日拍下的照片")
             } else if viewModel?.todayState == .pendingReveal {
                 ContentUnavailableView(
                     "灵光正在显影",
@@ -786,12 +789,47 @@ struct CameraView: View {
     private func filmSwatchColor(_ preset: CameraFilmPreset) -> Color {
         switch preset {
         case .original: Color(red: 46 / 255, green: 49 / 255, blue: 46 / 255)
+        case .classic600: Color(red: 246 / 255, green: 243 / 255, blue: 235 / 255)
         case .warmFilm: Color(red: 140 / 255, green: 108 / 255, blue: 74 / 255)
         case .coolFilm: Color(red: 76 / 255, green: 98 / 255, blue: 116 / 255)
         case .monochrome: Color(red: 72 / 255, green: 72 / 255, blue: 72 / 255)
         case .muted: Color(red: 104 / 255, green: 108 / 255, blue: 100 / 255)
         case .vintage: Color(red: 118 / 255, green: 98 / 255, blue: 76 / 255)
         case .highContrast: Color(red: 28 / 255, green: 28 / 255, blue: 28 / 255)
+        }
+    }
+}
+
+private struct InstantRevealPhotoView: View {
+    let image: UIImage
+    let developStartAt: Date?
+    @State private var skipped = false
+
+    var body: some View {
+        if let developStartAt, !skipped {
+            TimelineView(.animation(minimumInterval: 0.25)) { context in
+                let elapsed = max(0, context.date.timeIntervalSince(developStartAt))
+                let progress = min(1.0, elapsed / 60.0)
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .opacity(0.15 + 0.85 * progress)
+                    .saturation(0.2 + 0.8 * progress)
+                    .overlay(alignment: .bottom) {
+                        if progress < 1.0 {
+                            Button("跳过显影动画") {
+                                skipped = true
+                            }
+                            .font(.caption)
+                            .foregroundStyle(LuminousCameraTheme.secondaryText)
+                            .padding(.vertical, 6)
+                        }
+                    }
+            }
+        } else {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
         }
     }
 }

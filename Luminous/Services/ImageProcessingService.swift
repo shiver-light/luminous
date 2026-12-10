@@ -12,6 +12,8 @@ struct ImageAdjustments: Codable, Equatable, Sendable {
     var sharpness = 0.0
     var highlights = 1.0
     var shadows = 0.0
+    var filmProfileID: String? = nil
+    var filmSeed: UInt64? = nil
 }
 
 enum ImageProcessingError: Error { case invalidImage, renderingFailed }
@@ -34,6 +36,17 @@ actor ImageProcessingService {
 
     func render(original: Data, adjustments: ImageAdjustments) throws -> Data {
         try Task.checkCancellation()
+        if let profileID = adjustments.filmProfileID, let profile = FilmProfileCatalog.profile(id: profileID) {
+            let rendered = try FilmEngine.shared.render(
+                data: original,
+                profile: profile,
+                seed: adjustments.filmSeed ?? 1,
+                extraAdjustments: adjustments,
+                quality: .fullResolution(includePaper: true)
+            )
+            try Task.checkCancellation()
+            return rendered
+        }
         guard var image = CIImage(data: original) else { throw ImageProcessingError.invalidImage }
         if adjustments.film {
             image = image.applyingFilter("CIPhotoEffectTransfer")

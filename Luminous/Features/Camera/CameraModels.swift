@@ -63,6 +63,7 @@ enum CameraTimerOption: Int, CaseIterable, Sendable {
 
 enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
     case original
+    case classic600
     case warmFilm
     case coolFilm
     case monochrome
@@ -75,6 +76,7 @@ enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .original: "原色"
+        case .classic600: "Classic 600"
         case .warmFilm: "暖调胶片"
         case .coolFilm: "冷调胶片"
         case .monochrome: "黑白"
@@ -84,10 +86,19 @@ enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var filmProfile: FilmProfile? {
+        switch self {
+        case .classic600: FilmProfileCatalog.classic600
+        default: nil
+        }
+    }
+
     var adjustments: ImageAdjustments {
         switch self {
         case .original:
             ImageAdjustments()
+        case .classic600:
+            ImageAdjustments(filmProfileID: FilmProfileCatalog.classic600.id, filmSeed: nil)
         case .warmFilm:
             ImageAdjustments(film: true, exposure: 0.05, contrast: 1.05, saturation: 1.08, warmth: 0.35, highlights: 0.92, shadows: 0.06)
         case .coolFilm:

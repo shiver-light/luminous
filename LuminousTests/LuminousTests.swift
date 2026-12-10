@@ -954,6 +954,63 @@ final class LuminousTests: XCTestCase {
         XCTAssertFalse(noWBCaps.supportedAdvancedTools.contains(.whiteBalance))
     }
 
+    func testClassic600ProfileAndDeterministicFilmEngineRendering() throws {
+        let profile = FilmProfileCatalog.classic600
+        XCTAssertEqual(profile.id, "classic-600")
+        XCTAssertEqual(profile.saturation, 0.84, accuracy: 0.001)
+        XCTAssertEqual(profile.contrast, 1.06, accuracy: 0.001)
+        XCTAssertEqual(profile.warmthOffsetKelvin, 350, accuracy: 0.1)
+        XCTAssertEqual(profile.softnessRadius, 0.65, accuracy: 0.001)
+        XCTAssertEqual(profile.grainAmount, 0.035, accuracy: 0.001)
+        XCTAssertEqual(profile.vignetteAmount, 0.18, accuracy: 0.001)
+        XCTAssertFalse(profile.halationEnabled)
+        XCTAssertFalse(profile.lightLeakEnabled)
+        XCTAssertFalse(profile.agingEnabled)
+        XCTAssertEqual(profile.toneCurvePoints.count, 5)
+        XCTAssertEqual(profile.paperTemplate?.outputWidth, 1760)
+        XCTAssertEqual(profile.paperTemplate?.outputHeight, 2140)
+        XCTAssertEqual(profile.paperTemplate?.imageWidth, 1540)
+        XCTAssertEqual(profile.paperTemplate?.imageHeight, 1580)
+        XCTAssertEqual(profile.paperTemplate?.leftInset, 110)
+        XCTAssertEqual(profile.paperTemplate?.topInset, 110)
+        XCTAssertEqual(profile.paperTemplate?.bottomInset, 450)
+
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 180)).jpegData(withCompressionQuality: 0.9) { ctx in
+            UIColor(red: 0.45, green: 0.62, blue: 0.50, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 240, height: 180))
+        }
+
+        let first = try FilmEngine.shared.render(data: source, profile: profile, seed: 4242, quality: .fullResolution(includePaper: true))
+        let second = try FilmEngine.shared.render(data: source, profile: profile, seed: 4242, quality: .fullResolution(includePaper: true))
+        XCTAssertEqual(first, second)
+
+        let img = try XCTUnwrap(UIImage(data: first))
+        XCTAssertEqual(Int(img.size.width * img.scale), 1760)
+        XCTAssertEqual(Int(img.size.height * img.scale), 2140)
+
+        let preview = try FilmEngine.shared.render(data: source, profile: profile, seed: 4242, quality: .preview(maxDimension: 400, includePaper: false))
+        let previewImg = try XCTUnwrap(UIImage(data: preview))
+        XCTAssertLessThanOrEqual(Int(previewImg.size.width * previewImg.scale), 400)
+    }
+
+    func testCubeLUTLoaderParsesValid2x2x2Cube() throws {
+        let cube = """
+        TITLE "Test"
+        LUT_3D_SIZE 2
+        0.0 0.0 0.0
+        1.0 0.0 0.0
+        0.0 1.0 0.0
+        1.0 1.0 0.0
+        0.0 0.0 1.0
+        1.0 0.0 1.0
+        0.0 1.0 1.0
+        1.0 1.0 1.0
+        """
+        let parsed = try CubeLUTLoader.parse(contents: cube)
+        XCTAssertEqual(parsed.dimension, 2)
+        XCTAssertEqual(parsed.cubeData.count, 8 * 4 * MemoryLayout<Float>.size)
+    }
+
     @MainActor func testCameraControlsAndCancelledTimerDoNotConsumeShutter() async throws {
         let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))

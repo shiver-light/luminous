@@ -30,6 +30,9 @@
 		B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */; };
 		B20000000000000000000011 /* Features/Camera/CameraOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000012 /* Features/Camera/CameraOverlayView.swift */; };
 		B20000000000000000000013 /* Features/Camera/CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000014 /* Features/Camera/CameraView.swift */; };
+		B20000000000000000000015 /* Services/FilmEngine/FilmProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */; };
+		B20000000000000000000017 /* Services/FilmEngine/CubeLUTLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */; };
+		B20000000000000000000019 /* Services/FilmEngine/FilmEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */; };
 		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
 		B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* Components/FloatingTabBar.swift */; };
 		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
@@ -80,6 +83,9 @@
 		B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/MotionLevelMonitor.swift; sourceTree = "<group>"; };
 		B20000000000000000000012 /* Features/Camera/CameraOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraOverlayView.swift; sourceTree = "<group>"; };
 		B20000000000000000000014 /* Features/Camera/CameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Camera/CameraView.swift; sourceTree = "<group>"; };
+		B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/FilmProfile.swift; sourceTree = "<group>"; };
+		B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/CubeLUTLoader.swift; sourceTree = "<group>"; };
+		B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/FilmEngine.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
 		B20000000000000000000004 /* Components/FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
 		B20000000000000000000006 /* Components/TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
@@ -152,6 +158,9 @@
 				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
 				B20000000000000000000012 /* Features/Camera/CameraOverlayView.swift */,
 				B20000000000000000000014 /* Features/Camera/CameraView.swift */,
+				B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */,
+				B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */,
+				B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */,
 				B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */,
 				B20000000000000000000004 /* Components/FloatingTabBar.swift */,
 				B20000000000000000000006 /* Components/TodayPhotoStage.swift */,
@@ -335,6 +344,9 @@
 				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
 				B20000000000000000000011 /* Features/Camera/CameraOverlayView.swift in Sources */,
 				B20000000000000000000013 /* Features/Camera/CameraView.swift in Sources */,
+				B20000000000000000000015 /* Services/FilmEngine/FilmProfile.swift in Sources */,
+				B20000000000000000000017 /* Services/FilmEngine/CubeLUTLoader.swift in Sources */,
+				B20000000000000000000019 /* Services/FilmEngine/FilmEngine.swift in Sources */,
 				B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */,
 				B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */,
 				B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */,

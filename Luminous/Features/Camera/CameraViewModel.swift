@@ -29,6 +29,7 @@ final class CameraViewModel {
     var zoomFactor: CGFloat = 1
     var maximumZoomFactor: CGFloat = 1
     var countdownRemaining: Int?
+    var instantDevelopStartAt: Date?
 
     var capabilities = CameraCapabilities.fallback()
     var controls = CameraControlState()
@@ -217,7 +218,10 @@ final class CameraViewModel {
             let artwork = Artwork(dayKey: claim.dayKey, originalName: saved.originalName,
                                   thumbnailName: saved.thumbnailName, capturedAt: claim.consumedAt,
                                   revealAt: revealAt)
-            let selectedAdjustments = controls.filmPreset.adjustments
+            var selectedAdjustments = controls.filmPreset.adjustments
+            if selectedAdjustments.filmProfileID != nil {
+                selectedAdjustments.filmSeed = UInt64.random(in: 1...UInt64.max)
+            }
             if selectedAdjustments != ImageAdjustments() {
                 artwork.adjustmentsData = try? JSONEncoder().encode(selectedAdjustments)
             }
@@ -227,6 +231,7 @@ final class CameraViewModel {
             if pending {
                 todayState = .pendingReveal
                 imageData = nil
+                instantDevelopStartAt = nil
                 status = "作品将在今日 \(timeText(for: revealAt)) 显影。"
                 if UserDefaults.standard.bool(forKey: "notifyReveal") {
                     let center = UNUserNotificationCenter.current()
@@ -240,7 +245,10 @@ final class CameraViewModel {
                 }
             } else {
                 todayState = .revealed
-                if selectedAdjustments != ImageAdjustments() {
+                if selectedAdjustments.filmProfileID != nil {
+                    imageData = (try? await processing.render(original: data, adjustments: selectedAdjustments)) ?? data
+                    instantDevelopStartAt = clock.now
+                } else if selectedAdjustments != ImageAdjustments() {
                     let preview = try? await processing.previewSource(from: data)
                     imageData = (try? await processing.render(original: preview ?? data, adjustments: selectedAdjustments)) ?? data
                 } else {

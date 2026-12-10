@@ -9,6 +9,7 @@ struct SettingsScreen: View {
     @AppStorage("revealHour") private var revealHour = 20
     @AppStorage("revealMinute") private var revealMinute = 0
     @AppStorage("notifyReveal") private var notifyReveal = false
+    @AppStorage("instantDevelopAnimation") private var instantDevelopAnimation = true
     @AppStorage("shutterWarning") private var shutterWarning = true
     @AppStorage("saveToLibrary") private var saveToLibrary = false
 
@@ -75,6 +76,14 @@ struct SettingsScreen: View {
                         }
                         .transition(.opacity)
                     }
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "即时相纸显影动画",
+                        subtitle: "Classic 600 拍摄后模拟 60 秒化学显影过程。",
+                        isOn: $instantDevelopAnimation
+                    )
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: delayReveal)
 

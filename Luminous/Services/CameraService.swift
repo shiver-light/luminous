@@ -444,6 +444,19 @@ extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         var image = CIImage(cvPixelBuffer: pixelBuffer).oriented(.right)
+        if let profile = activeFilmPreset.filmProfile {
+            if let cgImage = FilmEngine.shared.renderCGImage(
+                image,
+                profile: profile,
+                seed: 1,
+                quality: .preview(maxDimension: 640, includePaper: false)
+            ) {
+                DispatchQueue.main.async {
+                    handler(cgImage)
+                }
+            }
+            return
+        }
         let adj = activeFilmPreset.adjustments
         if adj.film {
             image = image.applyingFilter("CIPhotoEffectTransfer")
