@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum LuminousTheme {
     private static func semantic(light: UIColor, dark: UIColor) -> Color {
@@ -56,4 +57,379 @@ enum LuminousTypography {
     static let supporting = Font.system(.subheadline, weight: .regular)
     static let control = Font.system(.body, weight: .medium)
     static let eyebrow = Font.system(.caption, weight: .medium)
+}
+
+enum ThemeDisplaySize { case full, compact, detail }
+
+struct InspirationThemeView: View {
+    let theme: PhotoPrompt
+    let size: ThemeDisplaySize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var type: ThemeType { theme.themeType }
+    private var category: String { theme.isSpecial == true ? "SPECIAL INSPIRATION / 特别灵光" : "\(type.rawValue.uppercased()) / \(type.chineseName)" }
+
+    var body: some View {
+        Group {
+            switch size {
+            case .full: full
+            case .compact: compact
+            case .detail: detail
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(type.chineseName)主题，\(theme.title)。\(theme.hint)")
+    }
+
+    private var full: some View {
+        VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+            Text(category)
+                .font(LuminousTypography.eyebrow)
+                .tracking(1.4)
+                .foregroundStyle(theme.isSpecial == true ? LuminousTheme.filmBrown : LuminousTheme.muted)
+            if type != .poetry && type != .narrative {
+                ThemeArtwork(theme: theme)
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .padding(.vertical, LuminousSpacing.small)
+            }
+            Text(theme.title)
+                .font(.system(size: type == .poetry || type == .narrative ? 34 : 30,
+                              weight: .regular, design: .serif))
+                .foregroundStyle(LuminousTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(theme.hint)
+                .font(LuminousTypography.supporting)
+                .foregroundStyle(LuminousTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: theme.id)
+    }
+
+    private var compact: some View {
+        HStack(spacing: LuminousSpacing.medium) {
+            ThemeArtwork(theme: theme)
+                .frame(width: 80, height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
+                Text(category)
+                    .font(LuminousTypography.eyebrow)
+                    .tracking(0.8)
+                    .foregroundStyle(theme.isSpecial == true ? LuminousTheme.filmBrown : LuminousTheme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(theme.title)
+                    .font(.system(.title3, design: .serif))
+                    .foregroundStyle(LuminousTheme.ink)
+                    .lineLimit(2)
+                Text(theme.hint)
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: LuminousSpacing.unit)
+            Image(systemName: "arrow.up.right")
+                .foregroundStyle(LuminousTheme.muted)
+        }
+        .frame(minHeight: 88)
+    }
+
+    private var detail: some View {
+        HStack(spacing: LuminousSpacing.medium) {
+            ThemeArtwork(theme: theme)
+                .frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
+                Text(category)
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.muted)
+                Text(theme.title)
+                    .font(LuminousTypography.detailPrompt)
+                    .foregroundStyle(LuminousTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(theme.hint)
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.muted)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct ThemeArtwork: View {
+    let theme: PhotoPrompt
+    private var type: ThemeType { theme.themeType }
+    private var colors: [Color] { (theme.visual?.colors ?? []).compactMap(Color.themeHex) }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                switch type {
+                case .color:
+                    colorArtwork
+                case .colorPair:
+                    HStack(spacing: 0) {
+                        (colors.first ?? LuminousTheme.moss)
+                        (colors.dropFirst().first ?? LuminousTheme.paper)
+                    }
+                case .character, .symbol:
+                    LuminousTheme.paper
+                    Text(theme.visual?.glyph ?? theme.title)
+                        .font(.system(size: min(geometry.size.width * 0.58, 112), weight: .light, design: .serif))
+                        .minimumScaleFactor(0.55)
+                        .foregroundStyle(LuminousTheme.ink)
+                case .geometry:
+                    LuminousTheme.paper
+                    GeometryArtwork(name: theme.visual?.geometry ?? "circle")
+                        .stroke(LuminousTheme.forest, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                        .padding(geometry.size.width * 0.18)
+                case .light:
+                    lightArtwork(style: theme.visual?.style ?? "glimmer")
+                case .emotion:
+                    emotionArtwork(style: theme.visual?.style ?? "open")
+                case .texture:
+                    TextureArtwork(style: theme.visual?.style ?? "lines")
+                case .perspective:
+                    LuminousTheme.paper
+                    Image(systemName: "viewfinder")
+                        .font(.system(size: min(geometry.size.width * 0.35, 88), weight: .ultraLight))
+                        .foregroundStyle(LuminousTheme.forest)
+                    Image(systemName: directionSymbol)
+                        .font(.system(size: min(geometry.size.width * 0.17, 40), weight: .ultraLight))
+                        .offset(x: geometry.size.width * 0.28, y: -geometry.size.height * 0.24)
+                        .foregroundStyle(LuminousTheme.muted)
+                case .constraint:
+                    LuminousTheme.paper
+                    Image(systemName: "viewfinder")
+                        .font(.system(size: min(geometry.size.width * 0.4, 90), weight: .ultraLight))
+                        .foregroundStyle(LuminousTheme.forest)
+                    Rectangle().fill(Color.themeHex("#B85C38") ?? .red)
+                        .frame(width: geometry.size.width * 0.5, height: 2)
+                        .rotationEffect(.degrees(-35))
+                case .contrast:
+                    contrastArtwork
+                case .object:
+                    LuminousTheme.paper
+                    Image(systemName: objectSymbol)
+                        .font(.system(size: min(geometry.size.width * 0.42, 95), weight: .ultraLight))
+                        .foregroundStyle(LuminousTheme.forest)
+                case .poetry, .narrative:
+                    LuminousTheme.paper
+                    Text(type == .narrative ? "？" : String(theme.title.prefix(1)))
+                        .font(.system(size: min(geometry.size.width * 0.55, 90), weight: .ultraLight, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(LuminousTheme.divider, lineWidth: type == .color || type == .colorPair ? 0.7 : 0))
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var colorArtwork: some View {
+        colors.first ?? LuminousTheme.moss
+        if let hex = theme.visual?.colors?.first {
+            Text(hex)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle((colors.first ?? .white).isLightThemeColor ? LuminousTheme.ink : .white)
+        }
+    }
+
+    @ViewBuilder private func lightArtwork(style: String) -> some View {
+        switch style {
+        case "blueHour":
+            LinearGradient(colors: [Color.themeHex("#465D73")!, Color.themeHex("#A7B8C2")!], startPoint: .top, endPoint: .bottom)
+        case "reflection":
+            LuminousTheme.filmSurface
+            VStack(spacing: 14) {
+                Capsule().fill(Color.white.opacity(0.8)).frame(width: 88, height: 2)
+                Capsule().fill(Color.white.opacity(0.35)).frame(width: 125, height: 2)
+                Capsule().fill(Color.white.opacity(0.15)).frame(width: 65, height: 2)
+            }
+        case "dappled":
+            LuminousTheme.filmSurface
+            Circle().fill(Color.themeHex("#D6C68F")!.opacity(0.7)).frame(width: 54).offset(x: -40, y: -35)
+            Circle().fill(Color.themeHex("#D6C68F")!.opacity(0.35)).frame(width: 75).offset(x: 50, y: 40)
+        default:
+            RadialGradient(colors: [Color.themeHex("#EAD6A4")!, Color.themeHex("#586A61")!, LuminousTheme.filmSurface],
+                           center: style == "backlight" ? .center : .topTrailing, startRadius: 3, endRadius: 145)
+            if style == "backlight" || style == "silhouette" {
+                Circle().fill(LuminousTheme.filmSurface).frame(width: 82, height: 82)
+            } else if style == "glimmer" {
+                Circle().fill(.white).frame(width: 9, height: 9)
+            }
+        }
+    }
+
+    private func emotionArtwork(style: String) -> some View {
+        ZStack {
+            LinearGradient(colors: colors.isEmpty ? [LuminousTheme.moss, LuminousTheme.paper] : colors,
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle()
+                .fill(LuminousTheme.forest.opacity(style == "alone" ? 0.75 : 0.25))
+                .frame(width: style == "alone" ? 24 : 70, height: style == "alone" ? 24 : 70)
+                .offset(x: style == "alone" ? 45 : -25, y: style == "waiting" ? 35 : 0)
+        }
+    }
+
+    private var contrastArtwork: some View {
+        let parts = theme.title.components(separatedBy: "与")
+        return HStack(spacing: 0) {
+            Text(parts.first ?? theme.title)
+                .frame(maxWidth: .infinity)
+            Rectangle().fill(LuminousTheme.divider).frame(width: 1)
+            Text(parts.dropFirst().joined(separator: "与"))
+                .frame(maxWidth: .infinity)
+        }
+        .font(.system(.title, design: .serif))
+        .minimumScaleFactor(0.5)
+        .foregroundStyle(LuminousTheme.ink)
+        .padding(12)
+        .background(LuminousTheme.paper)
+    }
+
+    private var directionSymbol: String {
+        switch theme.visual?.style {
+        case "up": "arrow.up"
+        case "down": "arrow.down"
+        case "left": "arrow.left"
+        case "right": "arrow.right"
+        default: "arrow.up.right"
+        }
+    }
+
+    private var objectSymbol: String {
+        let proposed = theme.visual?.object ?? "square.on.square"
+        return UIImage(systemName: proposed) == nil ? "square.on.square" : proposed
+    }
+}
+
+private struct TextureArtwork: View {
+    let style: String
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color.themeHex("#E8EDE4")!))
+            for index in 0..<18 {
+                let x = CGFloat(index) * size.width / 17
+                let y = CGFloat((index * 7) % 17) * size.height / 17
+                var path = Path()
+                switch style {
+                case "dots", "grain":
+                    path.addEllipse(in: CGRect(x: x, y: y, width: style == "grain" ? 2 : 5, height: style == "grain" ? 2 : 5))
+                case "waves":
+                    path.move(to: CGPoint(x: x - 10, y: y))
+                    path.addQuadCurve(to: CGPoint(x: x + 20, y: y), control: CGPoint(x: x + 5, y: y - 14))
+                case "folds":
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x + CGFloat((index % 3) - 1) * 9, y: size.height))
+                default:
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: size.height))
+                }
+                context.stroke(path, with: .color(LuminousTheme.forest.opacity(0.24)), lineWidth: 1)
+            }
+        }
+    }
+}
+
+private struct GeometryArtwork: Shape {
+    let name: String
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        var path = Path()
+        func line(_ a: CGPoint, _ b: CGPoint) { path.move(to: a); path.addLine(to: b) }
+        switch name {
+        case "circle", "openCircle":
+            path.addEllipse(in: rect.insetBy(dx: w * 0.12, dy: h * 0.12))
+        case "triangle":
+            path.move(to: CGPoint(x: w / 2, y: h * 0.08))
+            path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.88))
+            path.addLine(to: CGPoint(x: w * 0.08, y: h * 0.88))
+            path.closeSubpath()
+        case "square", "rectangle", "frame", "border", "empty":
+            path.addRect(rect.insetBy(dx: w * 0.15, dy: h * 0.15))
+            if name == "frame" { path.addRect(rect.insetBy(dx: w * 0.29, dy: h * 0.29)) }
+        case "parallel", "diagonal", "horizontal":
+            let horizontal = name == "horizontal"
+            for i in 0..<3 {
+                let p = CGFloat(i + 1) / 4
+                line(CGPoint(x: horizontal ? 0 : w * p, y: horizontal ? h * p : 0),
+                     CGPoint(x: horizontal ? w : w * (p + 0.25), y: horizontal ? h * p : h))
+            }
+        case "rings", "repeat", "overlap":
+            for i in 0..<3 { path.addEllipse(in: rect.insetBy(dx: w * CGFloat(i + 1) / 8, dy: h * CGFloat(i + 1) / 8)) }
+        case "grid", "thirds":
+            for i in 1...2 {
+                let p = CGFloat(i) / 3
+                line(CGPoint(x: w * p, y: 0), CGPoint(x: w * p, y: h))
+                line(CGPoint(x: 0, y: h * p), CGPoint(x: w, y: h * p))
+            }
+        case "radial":
+            for i in 0..<8 {
+                let a = CGFloat(i) * .pi / 4
+                line(CGPoint(x: w / 2, y: h / 2),
+                     CGPoint(x: w / 2 + cos(a) * w * 0.43, y: h / 2 + sin(a) * h * 0.43))
+            }
+        case "wave", "curve", "arc", "spiral":
+            path.move(to: CGPoint(x: w * 0.08, y: h * 0.72))
+            path.addCurve(to: CGPoint(x: w * 0.92, y: h * 0.3),
+                          control1: CGPoint(x: w * 0.38, y: -h * 0.1),
+                          control2: CGPoint(x: w * 0.6, y: h * 1.1))
+        case "points":
+            for i in 0..<3 { path.addEllipse(in: CGRect(x: w * CGFloat(i + 1) / 4, y: h / 2, width: 4, height: 4)) }
+        default:
+            path.move(to: CGPoint(x: w * 0.1, y: h * 0.15))
+            path.addLine(to: CGPoint(x: w * 0.36, y: h * 0.75))
+            path.addLine(to: CGPoint(x: w * 0.66, y: h * 0.38))
+            path.addLine(to: CGPoint(x: w * 0.9, y: h * 0.85))
+        }
+        return path
+    }
+}
+
+extension Color {
+    static func themeHex(_ hex: String) -> Color? {
+        guard hex.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil,
+              let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        return Color(red: Double((value >> 16) & 255) / 255,
+                     green: Double((value >> 8) & 255) / 255,
+                     blue: Double(value & 255) / 255)
+    }
+
+    var isLightThemeColor: Bool {
+        let ui = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return r * 0.299 + g * 0.587 + b * 0.114 > 0.58
+    }
+}
+
+#Preview("十四类主题预览") {
+    ScrollView {
+        VStack(spacing: 20) {
+            ForEach(ThemeType.allCases, id: \.self) { type in
+                if let theme = ThemeCatalog.load().first(where: { $0.themeType == type }) {
+                    InspirationThemeView(theme: theme, size: .compact)
+                    Rectangle().fill(LuminousTheme.divider).frame(height: 1)
+                }
+            }
+        }
+        .padding(24)
+    }
+    .background(LuminousTheme.paper)
+}
+
+#Preview("完整主题") {
+    InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.themeType == .color }) ?? ThemeCatalog.fallback[0], size: .full)
+        .padding(24)
+        .background(LuminousTheme.paper)
+}
+
+#Preview("作品详情主题") {
+    InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.themeType == .geometry }) ?? ThemeCatalog.fallback[0], size: .detail)
+        .padding(24)
+        .background(LuminousTheme.paper)
 }
