@@ -296,3 +296,109 @@ struct LunarPhaseView: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+enum MomentSummaryIconKind: Equatable {
+    case compass(azimuthDegrees: Double)
+    case perspective(elevationDegrees: Double)
+    case lunar(illuminationPercent: Double, lunarAgeDays: Double)
+    case symbol(name: String, isGoldAccent: Bool)
+}
+
+struct MomentSummaryIconView: View {
+    let kind: MomentSummaryIconKind
+    var size: CGFloat = 26
+
+    var body: some View {
+        Group {
+            switch kind {
+            case .compass(let azimuthDegrees):
+                Canvas { context, canvasSize in
+                    let center = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+                    let radius = min(canvasSize.width, canvasSize.height) / 2 - 2
+                    let ring = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+                    context.stroke(ring, with: .color(LuminousTheme.forest.opacity(0.65)), lineWidth: 1.1)
+
+                    var northTick = Path()
+                    northTick.move(to: CGPoint(x: center.x, y: center.y - radius))
+                    northTick.addLine(to: CGPoint(x: center.x, y: center.y - radius + 3))
+                    context.stroke(northTick, with: .color(LuminousTheme.forest), lineWidth: 1.1)
+
+                    let rad = (azimuthDegrees - 90.0) * Double.pi / 180.0
+                    let tip = CGPoint(
+                        x: center.x + CGFloat(Foundation.cos(rad)) * (radius - 3.5),
+                        y: center.y + CGFloat(Foundation.sin(rad)) * (radius - 3.5)
+                    )
+                    let tail = CGPoint(
+                        x: center.x - CGFloat(Foundation.cos(rad)) * 3.5,
+                        y: center.y - CGFloat(Foundation.sin(rad)) * 3.5
+                    )
+                    var needle = Path()
+                    needle.move(to: tail)
+                    needle.addLine(to: tip)
+                    context.stroke(needle, with: .color(LuminousArchiveTheme.champagneGold), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+
+                    let dot = Path(ellipseIn: CGRect(x: center.x - 1.5, y: center.y - 1.5, width: 3, height: 3))
+                    context.fill(dot, with: .color(LuminousArchiveTheme.champagneGold))
+                }
+            case .perspective(let elevationDegrees):
+                Canvas { context, canvasSize in
+                    let center = CGPoint(x: canvasSize.width * 0.34, y: canvasSize.height * 0.56)
+                    var horizon = Path()
+                    horizon.move(to: CGPoint(x: 2, y: center.y))
+                    horizon.addLine(to: CGPoint(x: canvasSize.width - 2, y: center.y))
+                    context.stroke(horizon, with: .color(LuminousTheme.divider), style: StrokeStyle(lineWidth: 0.9, dash: [2, 2]))
+
+                    let rad = -elevationDegrees * Double.pi / 180.0
+                    let len = canvasSize.width * 0.54
+                    let end = CGPoint(
+                        x: center.x + CGFloat(Foundation.cos(rad)) * len,
+                        y: center.y + CGFloat(Foundation.sin(rad)) * len
+                    )
+                    var axis = Path()
+                    axis.move(to: center)
+                    axis.addLine(to: end)
+                    context.stroke(axis, with: .color(LuminousArchiveTheme.champagneGold), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+
+                    let boxSide = max(5, canvasSize.width * 0.24)
+                    var bodyPath = Path(roundedRect: CGRect(x: -boxSide * 0.6, y: -boxSide * 0.45, width: boxSide, height: boxSide * 0.9), cornerRadius: 1.5)
+                    bodyPath = bodyPath.applying(CGAffineTransform(rotationAngle: rad))
+                    bodyPath = bodyPath.applying(CGAffineTransform(translationX: center.x, y: center.y))
+                    context.stroke(bodyPath, with: .color(LuminousTheme.forest), lineWidth: 1.1)
+                }
+            case .lunar(let illuminationPercent, let lunarAgeDays):
+                Canvas { context, canvasSize in
+                    let rect = CGRect(origin: .zero, size: canvasSize).insetBy(dx: 2, dy: 2)
+                    let r = min(rect.width, rect.height) / 2
+                    let center = CGPoint(x: rect.midX, y: rect.midY)
+                    context.fill(Path(ellipseIn: rect), with: .color(LuminousArchiveTheme.lunarDark))
+
+                    let k = min(max(illuminationPercent / 100.0, 0), 1)
+                    let isWaxing = lunarAgeDays <= 14.765
+                    var litPath = Path()
+                    let steps = 24
+                    for step in 0...steps {
+                        let yNorm = -1.0 + 2.0 * Double(step) / Double(steps)
+                        let xCircle = sqrt(max(0, 1.0 - yNorm * yNorm))
+                        let termX = xCircle * (1.0 - 2.0 * k)
+                        let leftX = isWaxing ? -termX : -xCircle
+                        let rightX = isWaxing ? xCircle : termX
+                        let yPt = center.y + CGFloat(yNorm) * r
+                        let x1 = center.x + CGFloat(min(leftX, rightX)) * r
+                        let x2 = center.x + CGFloat(max(leftX, rightX)) * r
+                        if x2 > x1 {
+                            litPath.addRect(CGRect(x: x1, y: yPt - 0.8, width: x2 - x1, height: 1.6))
+                        }
+                    }
+                    context.fill(litPath, with: .color(LuminousTheme.paper))
+                    context.stroke(Path(ellipseIn: rect), with: .color(LuminousTheme.forest.opacity(0.45)), lineWidth: 0.9)
+                }
+            case .symbol(let name, let isGoldAccent):
+                Image(systemName: name)
+                    .font(.system(size: size * 0.85, weight: .light))
+                    .foregroundStyle(isGoldAccent ? LuminousArchiveTheme.champagneGold : LuminousTheme.forest)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}

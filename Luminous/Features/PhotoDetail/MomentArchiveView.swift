@@ -10,113 +10,209 @@ enum ArchiveSectionKind: String, Hashable {
     case location
 }
 
-struct MomentSummaryItem: Identifiable {
-    let id: ArchiveSectionKind
-    let symbolName: String
+enum MomentSummaryFieldType: String, Hashable, CaseIterable {
+    case direction
+    case weather
+    case lightPeriod
+    case perspective
+    case lunarPhase
+    case focalLength
+    case shutterSpeed
+    case iso
+}
+
+struct MomentSummaryItem: Identifiable, Equatable {
+    let id: MomentSummaryFieldType
+    let priority: Int
+    let icon: MomentSummaryIconKind
     let valueText: String
-    let isGoldAccent: Bool
+    let labelText: String
+    let targetSection: ArchiveSectionKind
     let accessibilityText: String
 }
 
-struct MomentSummaryView: View {
-    let moment: MomentMetadata
-    let onSelectSection: (ArchiveSectionKind) -> Void
-
-    private var items: [MomentSummaryItem] {
+enum MomentSummarySelector {
+    static func select(from moment: MomentMetadata) -> [MomentSummaryItem] {
         var result: [MomentSummaryItem] = []
 
+        // P1: 拍摄方向
         if let orientation = moment.cameraOrientation,
            let az = orientation.normalizedAzimuth,
            let cn = orientation.chineseDirection {
+            let deg = Int(az.rounded())
             result.append(MomentSummaryItem(
                 id: .direction,
-                symbolName: "safari",
-                valueText: "\(cn)\(Int(az.rounded()))°",
-                isGoldAccent: false,
-                accessibilityText: "拍摄方向：\(cn)\(Int(az.rounded()))度"
+                priority: 1,
+                icon: .compass(azimuthDegrees: az),
+                valueText: "\(cn) \(deg)°",
+                labelText: "方向",
+                targetSection: .direction,
+                accessibilityText: "拍摄方向：\(cn)\(deg)度"
             ))
         }
 
-        if let weather = moment.weather, weather.status == .available,
+        // P2: 当时天气
+        if let weather = moment.weather,
+           weather.status == .available,
            let temp = weather.temperatureCelsius {
             let cond = weather.condition ?? ""
-            let label = cond.isEmpty ? "\(Int(temp.rounded()))°C" : "\(cond) \(Int(temp.rounded()))°C"
+            let tempText = "\(Int(temp.rounded()))°C"
+            let label = cond.isEmpty ? tempText : "\(cond)\(tempText)"
             result.append(MomentSummaryItem(
-                id: .atmosphere,
-                symbolName: weather.symbolName ?? "cloud",
+                id: .weather,
+                priority: 2,
+                icon: .symbol(name: weather.symbolName ?? "cloud", isGoldAccent: false),
                 valueText: label,
-                isGoldAccent: false,
+                labelText: "天气",
+                targetSection: .atmosphere,
                 accessibilityText: "当时天气：\(label)"
             ))
         }
 
+        // P3: 自然光照时段
         if let solar = moment.solarPosition {
             result.append(MomentSummaryItem(
-                id: .lightAndSky,
-                symbolName: solar.lightPeriod.symbolName,
+                id: .lightPeriod,
+                priority: 3,
+                icon: .symbol(name: solar.lightPeriod.symbolName, isGoldAccent: true),
                 valueText: solar.lightPeriod.chineseName,
-                isGoldAccent: true,
+                labelText: "光照",
+                targetSection: .lightAndSky,
                 accessibilityText: "自然光照：\(solar.lightPeriod.chineseName)"
+            ))
+        }
+
+        // P4: 拍摄姿态
+        if let orientation = moment.cameraOrientation,
+           orientation.isValid,
+           orientation.elevationDegrees.isFinite {
+            let category = orientation.perspectiveCategory
+            let angle = Int(abs(orientation.elevationDegrees).rounded())
+            let value = "\(category.chineseTitle)\(angle)°"
+            result.append(MomentSummaryItem(
+                id: .perspective,
+                priority: 4,
+                icon: .perspective(elevationDegrees: orientation.elevationDegrees),
+                valueText: value,
+                labelText: "姿态",
+                targetSection: .perspective,
+                accessibilityText: "拍摄姿态：\(value)"
+            ))
+        }
+
+        // P5: 月相
+        if let lunar = moment.lunarPhase {
+            result.append(MomentSummaryItem(
+                id: .lunarPhase,
+                priority: 5,
+                icon: .lunar(illuminationPercent: lunar.illuminationPercent, lunarAgeDays: lunar.lunarAgeDays),
+                valueText: lunar.phase.chineseName,
+                labelText: "月相",
+                targetSection: .lightAndSky,
+                accessibilityText: "月相：\(lunar.phase.chineseName)"
+            ))
+        }
+
+        // P6: 35mm 等效焦距
+        if let exif = moment.cameraEXIF,
+           let focal = exif.formattedLens {
+            result.append(MomentSummaryItem(
+                id: .focalLength,
+                priority: 6,
+                icon: .symbol(name: "camera.aperture", isGoldAccent: false),
+                valueText: focal,
+                labelText: "焦距",
+                targetSection: .camera,
+                accessibilityText: "焦距：\(focal)"
+            ))
+        }
+
+        // P7: 曝光时间
+        if let exif = moment.cameraEXIF,
+           let shutter = exif.formattedShutter {
+            result.append(MomentSummaryItem(
+                id: .shutterSpeed,
+                priority: 7,
+                icon: .symbol(name: "timer", isGoldAccent: false),
+                valueText: shutter,
+                labelText: "快门",
+                targetSection: .camera,
+                accessibilityText: "曝光时间：\(shutter)"
+            ))
+        }
+
+        // P8: ISO
+        if let exif = moment.cameraEXIF,
+           let iso = exif.iso {
+            let value = "ISO \(iso)"
+            result.append(MomentSummaryItem(
+                id: .iso,
+                priority: 8,
+                icon: .symbol(name: "dial.low", isGoldAccent: false),
+                valueText: value,
+                labelText: "感光度",
+                targetSection: .camera,
+                accessibilityText: "感光度：\(iso)"
             ))
         }
 
         return Array(result.prefix(3))
     }
+}
+
+struct MomentSummaryView: View {
+    let items: [MomentSummaryItem]
+    let onSelectSection: (ArchiveSectionKind) -> Void
+
+    init(moment: MomentMetadata, onSelectSection: @escaping (ArchiveSectionKind) -> Void) {
+        self.items = MomentSummarySelector.select(from: moment)
+        self.onSelectSection = onSelectSection
+    }
+
+    init(items: [MomentSummaryItem], onSelectSection: @escaping (ArchiveSectionKind) -> Void) {
+        self.items = items
+        self.onSelectSection = onSelectSection
+    }
 
     var body: some View {
-        let activeItems = items
-        if !activeItems.isEmpty {
+        if items.count >= 2 {
             VStack(spacing: 0) {
                 SettingsDivider(subtle: false)
-                    .padding(.bottom, LuminousSpacing.medium)
+                    .padding(.bottom, 14)
 
-                if activeItems.count == 1, let only = activeItems.first {
-                    Button {
-                        onSelectSection(only.id)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: only.symbolName)
-                                .font(.system(size: 22, weight: .light))
-                                .foregroundStyle(only.isGoldAccent ? LuminousArchiveTheme.champagneGold : LuminousTheme.forest)
-                            Text(only.valueText)
-                                .font(.system(size: 14).monospacedDigit())
-                                .foregroundStyle(LuminousTheme.ink)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(only.accessibilityText)
-                } else {
-                    HStack(spacing: 0) {
-                        ForEach(Array(activeItems.enumerated()), id: \.element.id) { index, item in
-                            Button {
-                                onSelectSection(item.id)
-                            } label: {
-                                VStack(spacing: 8) {
-                                    Image(systemName: item.symbolName)
-                                        .font(.system(size: 24, weight: .light))
-                                        .foregroundStyle(item.isGoldAccent ? LuminousArchiveTheme.champagneGold : LuminousTheme.forest)
+                HStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        Button {
+                            onSelectSection(item.targetSection)
+                        } label: {
+                            VStack(spacing: 7) {
+                                MomentSummaryIconView(kind: item.icon, size: 26)
+                                VStack(spacing: 3) {
                                     Text(item.valueText)
-                                        .font(.system(size: 13.5).monospacedDigit())
+                                        .font(.system(size: 15).monospacedDigit())
                                         .foregroundStyle(LuminousTheme.ink)
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.8)
+                                        .minimumScaleFactor(0.75)
+                                    Text(item.labelText)
+                                        .font(.system(size: 10.5))
+                                        .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                                        .lineLimit(1)
                                 }
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(item.accessibilityText)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(item.accessibilityText)
 
-                            if index < activeItems.count - 1 {
-                                Rectangle()
-                                    .fill(LuminousTheme.divider)
-                                    .frame(width: 0.6, height: 34)
-                            }
+                        if index < items.count - 1 {
+                            Rectangle()
+                                .fill(LuminousTheme.divider)
+                                .frame(width: 0.6, height: 38)
                         }
                     }
                 }
+                .padding(.bottom, 14)
             }
         }
     }

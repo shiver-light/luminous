@@ -1386,6 +1386,218 @@ final class LuminousTests: XCTestCase {
         try XCTUnwrap(pendingImage.pngData()).write(to: outDir.appendingPathComponent("home-pending-reveal.png"))
     }
 
+    func testMomentSummarySelectorPriorityAndOfflineFallbacks() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let validOrientation = CameraOrientationMetadata(
+            azimuthDegrees: 281,
+            elevationDegrees: 12,
+            rollDegrees: 0,
+            headingAccuracy: 10,
+            referenceFrame: .trueNorth,
+            sampledAt: now,
+            isValid: true
+        )
+        let fullWeather = WeatherMetadata(
+            status: .available,
+            condition: "多云",
+            symbolName: "cloud.sun",
+            temperatureCelsius: 6,
+            apparentTemperatureCelsius: 4,
+            humidityPercent: 42,
+            windSpeedMetersPerSecond: 3.2,
+            windDirection: "西北",
+            observationTime: now,
+            fetchedAt: now,
+            source: "Apple Weather"
+        )
+        let solar = SolarMetadata(
+            azimuthDegrees: 238,
+            elevationDegrees: 8,
+            sunrise: now.addingTimeInterval(-36000),
+            sunset: now.addingTimeInterval(2520),
+            solarNoon: now.addingTimeInterval(-18000),
+            lightPeriod: .goldenHour,
+            minutesToSunriseOrSunset: 42,
+            calculationVersion: 1,
+            isCalculatedOnly: true
+        )
+        let lunar = LunarPhaseCalculator.calculate(date: now)
+        let exif = CameraEXIFMetadata(
+            focalLengthMM: 6.86,
+            focalLength35mm: 24,
+            aperture: 1.78,
+            exposureTimeSeconds: 1.0 / 125.0,
+            iso: 100,
+            exposureBias: 0.0,
+            flashFired: false,
+            lensModel: "iPhone Main",
+            cameraType: "iPhone"
+        )
+
+        // 1. Full metadata -> P1 direction, P2 weather, P3 lightPeriod
+        let fullMoment = MomentMetadata(
+            capturedAt: now,
+            captureTimeSource: .shutterClaim,
+            timeZoneIdentifier: "Asia/Shanghai",
+            cameraOrientation: validOrientation,
+            weather: fullWeather,
+            solarPosition: solar,
+            lunarPhase: lunar,
+            cameraEXIF: exif
+        )
+        XCTAssertEqual(MomentSummarySelector.select(from: fullMoment).map(\.id), [.direction, .weather, .lightPeriod])
+
+        // 2. Offline / no weather / no location -> P1 direction, P4 perspective, P5 lunarPhase
+        let offlineMoment = MomentMetadata(
+            capturedAt: now,
+            captureTimeSource: .shutterClaim,
+            timeZoneIdentifier: "Asia/Shanghai",
+            cameraOrientation: validOrientation,
+            weather: WeatherMetadata(status: .unavailable),
+            solarPosition: nil,
+            lunarPhase: lunar,
+            cameraEXIF: exif
+        )
+        XCTAssertEqual(MomentSummarySelector.select(from: offlineMoment).map(\.id), [.direction, .perspective, .lunarPhase])
+
+        // 3. Only EXIF -> P6 focalLength, P7 shutterSpeed, P8 iso
+        let exifOnlyMoment = MomentMetadata(
+            capturedAt: now,
+            captureTimeSource: .exif,
+            timeZoneIdentifier: "Asia/Shanghai",
+            cameraEXIF: exif
+        )
+        XCTAssertEqual(MomentSummarySelector.select(from: exifOnlyMoment).map(\.id), [.focalLength, .shutterSpeed, .iso])
+
+        // 4. Invalid direction (referenceFrame == .unavailable) -> direction skipped, perspective & lunar kept
+        var invalidDir = validOrientation
+        invalidDir.referenceFrame = .unavailable
+        let twoItemMoment = MomentMetadata(
+            capturedAt: now,
+            captureTimeSource: .shutterClaim,
+            timeZoneIdentifier: "Asia/Shanghai",
+            cameraOrientation: invalidDir,
+            lunarPhase: lunar
+        )
+        XCTAssertEqual(MomentSummarySelector.select(from: twoItemMoment).map(\.id), [.perspective, .lunarPhase])
+
+        // 5. Single valid item -> returns 1 item
+        let singleMoment = MomentMetadata(
+            capturedAt: now,
+            captureTimeSource: .shutterClaim,
+            timeZoneIdentifier: "Asia/Shanghai",
+            lunarPhase: lunar
+        )
+        XCTAssertEqual(MomentSummarySelector.select(from: singleMoment).map(\.id), [.lunarPhase])
+
+        // 6. Empty metadata -> returns 0 items
+        let emptyMoment = MomentMetadata(
+            capturedAt: now,
+            captureTimeSource: .artworkTimestamp,
+            timeZoneIdentifier: "Asia/Shanghai"
+        )
+        XCTAssertTrue(MomentSummarySelector.select(from: emptyMoment).isEmpty)
+    }
+
+    @MainActor func testMomentSummaryAdaptiveOffscreenRendering() throws {
+        let outDir = URL(fileURLWithPath: "/tmp/luminous-summary-previews")
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let orientation = CameraOrientationMetadata(
+            azimuthDegrees: 281,
+            elevationDegrees: 12,
+            rollDegrees: 0,
+            headingAccuracy: 10,
+            referenceFrame: .trueNorth,
+            sampledAt: now,
+            isValid: true
+        )
+        let lunar = LunarPhaseCalculator.calculate(date: now)
+        let weather = WeatherMetadata(
+            status: .available,
+            condition: "多云",
+            symbolName: "cloud.sun",
+            temperatureCelsius: 6
+        )
+        let solar = SolarMetadata(
+            azimuthDegrees: 238,
+            elevationDegrees: 8,
+            sunrise: nil,
+            sunset: nil,
+            solarNoon: nil,
+            lightPeriod: .goldenHour,
+            minutesToSunriseOrSunset: nil,
+            calculationVersion: 1,
+            isCalculatedOnly: true
+        )
+
+        func renderBlock(filename: String, moment: MomentMetadata) throws {
+            let items = MomentSummarySelector.select(from: moment)
+            let view = VStack(alignment: .leading, spacing: 0) {
+                if items.count >= 2 {
+                    MomentSummaryView(items: items) { _ in }
+                }
+                if moment.hasAnyArchiveContent {
+                    SettingsDivider(subtle: false)
+                    HStack(spacing: 12) {
+                        Image(systemName: "doc.text.magnifyingglass")
+                            .font(.system(size: 16, weight: .light))
+                            .foregroundStyle(LuminousTheme.forest)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("瞬间档案").font(.body).foregroundStyle(LuminousTheme.ink)
+                            Text("MOMENT ARCHIVE").font(.system(size: 10, weight: .medium)).tracking(1.1)
+                                .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                        }
+                        Spacer(minLength: 8)
+                        if items.count == 1, let only = items.first {
+                            HStack(spacing: 5) {
+                                MomentSummaryIconView(kind: only.icon, size: 16)
+                                Text(only.valueText)
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(LuminousTheme.ink)
+                            }
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                    }
+                    .frame(minHeight: 54)
+                }
+            }
+            .padding(24)
+            .frame(width: 393, alignment: .leading)
+            .background(LuminousTheme.paper)
+
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2.0
+            let img = try XCTUnwrap(renderer.uiImage)
+            try XCTUnwrap(img.pngData()).write(to: outDir.appendingPathComponent(filename))
+        }
+
+        try renderBlock(
+            filename: "summary-3-items-full.png",
+            moment: MomentMetadata(capturedAt: now, captureTimeSource: .shutterClaim, timeZoneIdentifier: "Asia/Shanghai", cameraOrientation: orientation, weather: weather, solarPosition: solar, lunarPhase: lunar)
+        )
+        try renderBlock(
+            filename: "summary-3-items-offline.png",
+            moment: MomentMetadata(capturedAt: now, captureTimeSource: .shutterClaim, timeZoneIdentifier: "Asia/Shanghai", cameraOrientation: orientation, weather: WeatherMetadata(status: .unavailable), solarPosition: nil, lunarPhase: lunar)
+        )
+        var invalidDir = orientation
+        invalidDir.referenceFrame = .unavailable
+        try renderBlock(
+            filename: "summary-2-items.png",
+            moment: MomentMetadata(capturedAt: now, captureTimeSource: .shutterClaim, timeZoneIdentifier: "Asia/Shanghai", cameraOrientation: invalidDir, lunarPhase: lunar)
+        )
+        try renderBlock(
+            filename: "summary-1-item-merged.png",
+            moment: MomentMetadata(capturedAt: now, captureTimeSource: .shutterClaim, timeZoneIdentifier: "Asia/Shanghai", lunarPhase: lunar)
+        )
+        try renderBlock(
+            filename: "summary-0-items-archive-only.png",
+            moment: MomentMetadata(capturedAt: now, captureTimeSource: .artworkTimestamp, timeZoneIdentifier: "Asia/Shanghai", location: LocationMetadata(city: "北京"))
+        )
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {

@@ -8,6 +8,7 @@ struct PhotoDetailView<EditorDestination: View>: View {
     @ViewBuilder let editorDestination: () -> EditorDestination
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingDelete = false
     @State private var showingFullScreen = false
     @State private var showingShareTemplates = false
@@ -29,43 +30,70 @@ struct PhotoDetailView<EditorDestination: View>: View {
                 photoCaptionLine
 
                 if let moment = viewModel?.selectedMoment {
-                    MomentSummaryView(moment: moment) { section in
-                        selectedArchiveSection = section
-                        navigateToArchive = true
-                    }
-
-                    if moment.hasAnyArchiveContent {
-                        VStack(spacing: 0) {
-                            SettingsDivider(subtle: false)
-                            Button {
-                                selectedArchiveSection = nil
+                    let summaryItems = MomentSummarySelector.select(from: moment)
+                    VStack(spacing: 0) {
+                        if summaryItems.count >= 2 {
+                            MomentSummaryView(items: summaryItems) { section in
+                                selectedArchiveSection = section
                                 navigateToArchive = true
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "doc.text.magnifyingglass")
-                                        .font(.system(size: 16, weight: .light))
-                                        .foregroundStyle(LuminousTheme.forest)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("瞬间档案")
-                                            .font(.body)
-                                            .foregroundStyle(LuminousTheme.ink)
-                                        Text("MOMENT ARCHIVE")
-                                            .font(.system(size: 10, weight: .medium))
-                                            .tracking(1.1)
+                            }
+                        }
+
+                        if moment.hasAnyArchiveContent {
+                            VStack(spacing: 0) {
+                                SettingsDivider(subtle: false)
+                                Button {
+                                    selectedArchiveSection = nil
+                                    navigateToArchive = true
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "doc.text.magnifyingglass")
+                                            .font(.system(size: 16, weight: .light))
+                                            .foregroundStyle(LuminousTheme.forest)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("瞬间档案")
+                                                .font(.body)
+                                                .foregroundStyle(LuminousTheme.ink)
+                                                .lineLimit(1)
+                                            Text("MOMENT ARCHIVE")
+                                                .font(.system(size: 10, weight: .medium))
+                                                .tracking(1.1)
+                                                .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                                                .lineLimit(1)
+                                        }
+                                        .layoutPriority(1)
+
+                                        Spacer(minLength: 8)
+
+                                        if summaryItems.count == 1, let only = summaryItems.first {
+                                            HStack(spacing: 5) {
+                                                MomentSummaryIconView(kind: only.icon, size: 16)
+                                                Text(only.valueText)
+                                                    .font(.subheadline.monospacedDigit())
+                                                    .foregroundStyle(LuminousTheme.ink)
+                                                    .lineLimit(1)
+                                                    .minimumScaleFactor(0.8)
+                                            }
+                                            .padding(.trailing, 2)
+                                        }
+
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 13, weight: .medium))
                                             .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
                                     }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                                    .frame(minHeight: 54)
+                                    .contentShape(Rectangle())
                                 }
-                                .frame(minHeight: 54)
-                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(
+                                    summaryItems.count == 1 && summaryItems.first != nil
+                                        ? "瞬间档案，\(summaryItems[0].accessibilityText)"
+                                        : "瞬间档案，查看拍摄方向、光照、天气与摄影参数"
+                                )
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("瞬间档案，查看拍摄方向、光照、天气与摄影参数")
                         }
                     }
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: summaryItems.map(\.id))
                 }
 
                 if viewModel?.selectedArtwork != nil {

@@ -410,7 +410,8 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 新增 `Services/Archive/`：`EXIFExtractor`、`SolarPositionCalculator`（离线太阳轨迹/光照时段/极昼夜安全）、`LunarPhaseCalculator`（离线 8 种月相）、`CameraOrientationService`（前后摄像头光轴转换、近垂直 `>78°` 省略、真北/磁北区分）、`MomentLocationService`（仅 `WhenInUse`）、`WeatherMetadataService`（WeatherKit 异步补全与 `.unavailable` 降级）、`MomentMetadataService`。
 - [x] 重构 `PhotoDetailView`（正面欣赏）、`PhotoFullScreenView`（双指/双击缩放全屏欣赏）、`MomentSummaryView`（最多三列动态摘要）、`MomentArchiveView`（背面档案页：缩略图头部、罗盘/天气/光与天际/姿态/EXIF/位置动态隐藏与连续编号）、`MomentArchiveVisuals`（矢量罗盘、太阳轨迹、月相、姿态线稿）及 `MomentShareRenderer`（纯净照片去 GPS、摄影作品相卡、瞬间档案长图）。
 - [x] 新增 `MomentArchiveSettingsScreen`（7 项默认隐私开关、系统位置权限状态、WeatherKit/地理编码披露与历史位置清理）并接入 `SettingsViews`。
-- [x] 单元测试：44 项 `LuminousTests` 全部通过（含方向/钟点/前后摄光轴、太阳位置与极昼、8 种月相、持久化与清理历史位置、GPS 元数据清除、默认设置）。
+- [x] 2026-12-10 瞬间摘要自适应布局优化：`MomentSummarySelector` 支持 P1–P8 离线优先候选选择（方向、天气、光照、姿态、月相、焦距、快门、ISO），3 项三列 / 2 项双列 / 1 项合并入「瞬间档案」右侧 / 0 项隐藏，配套微型矢量罗盘、光轴姿态与月相图标。
+- [x] 单元测试：48 项 `LuminousTests` 全部通过（含方向/钟点/前后摄光轴、太阳位置与极昼、8 种月相、持久化与清理历史位置、GPS 元数据清除、默认设置、P1–P8 摘要优先级与 3/2/1/0 项离线渲染）。
 - [ ] **阻塞项（WeatherKit）**：当前工程与开发者账号未配置 `com.apple.developer.weatherkit` Entitlement/Capability，无法直接获取真实 WeatherKit 天气，已降级为 `.unavailable` 并自动隐藏天气章节（不伪造数据，不阻塞拍摄）。
 - [ ] **待真机验证**：真机传感器罗盘/姿态方向精度、实际拍摄后 EXIF 读出、WeatherKit Capability 启用后的天气补全，以及有实拍照片时的 `PhotoDetailView` / `MomentArchiveView` / 分享模板真机视觉验收。
 
