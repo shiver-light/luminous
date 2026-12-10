@@ -57,6 +57,7 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["floatingTabBar"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["todayPhotoStage"].exists ||
                       app.descendants(matching: .any)["inspirationTheme"].exists)
+        attachScreenshot(app, name: "home-uncaptured")
         app.buttons["时光"].tap()
         XCTAssertTrue(app.navigationBars["时光"].exists)
         app.buttons["灵光"].tap()
