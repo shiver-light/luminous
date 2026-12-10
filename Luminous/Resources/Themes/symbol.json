@@ -1,0 +1,242 @@
+[
+  {
+    "id": "symbol-001",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "0",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "0"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-002",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "1",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "1"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-003",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "2",
+    "hint": "让一个简单记号成为今天的线索。",
+    "visual": {
+      "glyph": "2"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-004",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "3",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "3"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-005",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "4",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "4"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-006",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "5",
+    "hint": "让一个简单记号成为今天的线索。",
+    "visual": {
+      "glyph": "5"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-007",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "6",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "6"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-008",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "7",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "7"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-009",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "8",
+    "hint": "让一个简单记号成为今天的线索。",
+    "visual": {
+      "glyph": "8"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-010",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "9",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "9"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-011",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "∞",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "∞"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-012",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "＋",
+    "hint": "让一个简单记号成为今天的线索。",
+    "visual": {
+      "glyph": "＋"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-013",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "－",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "－"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-014",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "＝",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "＝"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-015",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "？",
+    "hint": "让一个简单记号成为今天的线索。",
+    "visual": {
+      "glyph": "？"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-016",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "！",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "！"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-017",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "＆",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "＆"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-018",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "％",
+    "hint": "让一个简单记号成为今天的线索。",
+    "visual": {
+      "glyph": "％"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-019",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "＃",
+    "hint": "它可以是数量、形状，也可以是真实的符号。",
+    "visual": {
+      "glyph": "＃"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "symbol-020",
+    "type": "symbol",
+    "group": "symbol",
+    "title": "……",
+    "hint": "试着用画面回应这个符号。",
+    "visual": {
+      "glyph": "……"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

@@ -73,6 +73,23 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(PhotoPrompt(id: "unknown", title: "未来类型", hint: "保留文字", type: "future").themeType, .poetry)
     }
 
+    func testBundledThemeCatalogHasAllFourteenTypesAndValidVisualData() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "prompts", withExtension: "json"))
+        let themes = try JSONDecoder().decode([PhotoPrompt].self, from: Data(contentsOf: url))
+        let expected: [ThemeType: Int] = [
+            .poetry: 200, .character: 50, .color: 80, .colorPair: 40, .geometry: 30,
+            .light: 30, .emotion: 50, .texture: 40, .symbol: 20, .perspective: 30,
+            .constraint: 50, .narrative: 100, .contrast: 60, .object: 100
+        ]
+        XCTAssertEqual(themes.count, 880)
+        XCTAssertTrue(ThemeCatalog.validate(themes))
+        for (type, count) in expected { XCTAssertEqual(themes.filter { $0.themeType == type }.count, count) }
+        XCTAssertEqual(themes.filter { $0.isSpecial == true }.count, 6)
+        XCTAssertTrue(themes.filter { $0.themeType == .color }.allSatisfy { $0.visual?.colors?.count == 1 })
+        XCTAssertTrue(themes.filter { $0.themeType == .colorPair }.allSatisfy { $0.visual?.colors?.count == 2 })
+        XCTAssertTrue(themes.filter { $0.themeType == .geometry }.allSatisfy { $0.visual?.geometry != nil })
+    }
+
     @MainActor func testInspirationModesPersistCandidatesAndApplyNextDay() throws {
         let container = try ModelContainer(for: DailyPrompt.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let preferences = UserDefaults(suiteName: UUID().uuidString)!

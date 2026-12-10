@@ -1,0 +1,602 @@
+[
+  {
+    "id": "character-001",
+    "type": "character",
+    "group": "other",
+    "title": "间",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "间"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-002",
+    "type": "character",
+    "group": "other",
+    "title": "静",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "静"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-003",
+    "type": "character",
+    "group": "other",
+    "title": "空",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "空"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-004",
+    "type": "character",
+    "group": "other",
+    "title": "归",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "归"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-005",
+    "type": "character",
+    "group": "other",
+    "title": "远",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "远"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-006",
+    "type": "character",
+    "group": "other",
+    "title": "近",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "近"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-007",
+    "type": "character",
+    "group": "other",
+    "title": "念",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "念"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-008",
+    "type": "character",
+    "group": "other",
+    "title": "藏",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "藏"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-009",
+    "type": "character",
+    "group": "other",
+    "title": "野",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "野"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-010",
+    "type": "character",
+    "group": "other",
+    "title": "息",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "息"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-011",
+    "type": "character",
+    "group": "other",
+    "title": "隙",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "隙"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-012",
+    "type": "character",
+    "group": "other",
+    "title": "影",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "影"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-013",
+    "type": "character",
+    "group": "other",
+    "title": "界",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "界"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-014",
+    "type": "character",
+    "group": "other",
+    "title": "遇",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "遇"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-015",
+    "type": "character",
+    "group": "other",
+    "title": "微",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "微"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-016",
+    "type": "character",
+    "group": "other",
+    "title": "留",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "留"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-017",
+    "type": "character",
+    "group": "other",
+    "title": "初",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "初"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-018",
+    "type": "character",
+    "group": "other",
+    "title": "旧",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "旧"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-019",
+    "type": "character",
+    "group": "other",
+    "title": "暖",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "暖"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-020",
+    "type": "character",
+    "group": "other",
+    "title": "凉",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "凉"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-021",
+    "type": "character",
+    "group": "other",
+    "title": "慢",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "慢"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-022",
+    "type": "character",
+    "group": "other",
+    "title": "轻",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "轻"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-023",
+    "type": "character",
+    "group": "other",
+    "title": "深",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "深"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-024",
+    "type": "character",
+    "group": "other",
+    "title": "浅",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "浅"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-025",
+    "type": "character",
+    "group": "other",
+    "title": "明",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "明"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-026",
+    "type": "character",
+    "group": "other",
+    "title": "暗",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "暗"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-027",
+    "type": "character",
+    "group": "other",
+    "title": "来",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "来"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-028",
+    "type": "character",
+    "group": "other",
+    "title": "往",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "往"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-029",
+    "type": "character",
+    "group": "other",
+    "title": "寻",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "寻"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-030",
+    "type": "character",
+    "group": "other",
+    "title": "望",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "望"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-031",
+    "type": "character",
+    "group": "other",
+    "title": "听",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "听"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-032",
+    "type": "character",
+    "group": "other",
+    "title": "触",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "触"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-033",
+    "type": "character",
+    "group": "other",
+    "title": "等",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "等"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-034",
+    "type": "character",
+    "group": "other",
+    "title": "行",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "行"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-035",
+    "type": "character",
+    "group": "other",
+    "title": "止",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "止"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-036",
+    "type": "character",
+    "group": "other",
+    "title": "开",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "开"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-037",
+    "type": "character",
+    "group": "other",
+    "title": "合",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "合"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-038",
+    "type": "character",
+    "group": "other",
+    "title": "散",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "散"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-039",
+    "type": "character",
+    "group": "other",
+    "title": "聚",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "聚"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-040",
+    "type": "character",
+    "group": "other",
+    "title": "生",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "生"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-041",
+    "type": "character",
+    "group": "other",
+    "title": "长",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "长"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-042",
+    "type": "character",
+    "group": "other",
+    "title": "落",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "落"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-043",
+    "type": "character",
+    "group": "other",
+    "title": "升",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "升"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-044",
+    "type": "character",
+    "group": "other",
+    "title": "圆",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "圆"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-045",
+    "type": "character",
+    "group": "other",
+    "title": "缺",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "缺"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-046",
+    "type": "character",
+    "group": "other",
+    "title": "真",
+    "hint": "让这个字在今天找到自己的形状。",
+    "visual": {
+      "glyph": "真"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-047",
+    "type": "character",
+    "group": "other",
+    "title": "梦",
+    "hint": "试着用一处细节回应它。",
+    "visual": {
+      "glyph": "梦"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-048",
+    "type": "character",
+    "group": "other",
+    "title": "柔",
+    "hint": "不必直译，寻找属于你的理解。",
+    "visual": {
+      "glyph": "柔"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-049",
+    "type": "character",
+    "group": "other",
+    "title": "坚",
+    "hint": "给这个字留一个安静的画面。",
+    "visual": {
+      "glyph": "坚"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "character-050",
+    "type": "character",
+    "group": "other",
+    "title": "新",
+    "hint": "从光、影或距离中寻找线索。",
+    "visual": {
+      "glyph": "新"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

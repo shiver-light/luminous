@@ -1,0 +1,802 @@
+[
+  {
+    "id": "emotion-001",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "孤独",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-002",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "温暖",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-003",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "松弛",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-004",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "等待",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-005",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "希望",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-006",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "释然",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-007",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "疏离",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-008",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "遗憾",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-009",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "心动",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-010",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "怀念",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-011",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "安心",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-012",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "迟疑",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-013",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "好奇",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-014",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "勇气",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-015",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "羞怯",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-016",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "欢喜",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-017",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "失落",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-018",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "平静",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-019",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "惊喜",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-020",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "眷恋",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-021",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "惦念",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-022",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "不舍",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-023",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "轻盈",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-024",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "坚定",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-025",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "宁静",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-026",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "雀跃",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-027",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "寂静",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-028",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "宽慰",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-029",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "迷惘",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-030",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "渴望",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-031",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "自由",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-032",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "克制",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-033",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "柔软",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-034",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "倔强",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-035",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "疲惫",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-036",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "清醒",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-037",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "怀旧",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-038",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "期待",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-039",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "无畏",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-040",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "脆弱",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-041",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "从容",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-042",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "怅然",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-043",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "感激",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-044",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "亲近",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-045",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "陌生",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-046",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "满足",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "alone",
+      "colors": [
+        "#80929B",
+        "#DCE3E3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-047",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "犹豫",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "warm",
+      "colors": [
+        "#DBC4A2",
+        "#F4E6D1"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-048",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "坦然",
+    "hint": "寻找这一情绪在日常里的痕迹。",
+    "visual": {
+      "style": "open",
+      "colors": [
+        "#A7B9A1",
+        "#E6ECE3"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-049",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "敏感",
+    "hint": "不必拍下人物，也能表达这种心情。",
+    "visual": {
+      "style": "waiting",
+      "colors": [
+        "#A4A4A2",
+        "#E9E7E2"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "emotion-050",
+    "type": "emotion",
+    "group": "emotion",
+    "title": "怜惜",
+    "hint": "让颜色和距离替你描述它。",
+    "visual": {
+      "style": "hope",
+      "colors": [
+        "#8FA8A0",
+        "#E3EACB"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

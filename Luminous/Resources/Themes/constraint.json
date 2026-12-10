@@ -1,0 +1,652 @@
+[
+  {
+    "id": "constraint-001",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不许拍天空",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-002",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍影子",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-003",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "画面中不能有人",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-004",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍一种颜色",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-005",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不拍完整的事物",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-006",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让主体远离画面中心",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-007",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍自己身后的世界",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-008",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍一条线",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-009",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "画面里保留空白",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-010",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只看脚下",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-011",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不要使用正面角度",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-012",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让画面只有一个亮点",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-013",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不拍熟悉的入口",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-014",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍反射",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-015",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让主要物体保持很小",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-016",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍圆形",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-017",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍一件旧物",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-018",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "画面里不能有文字",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-019",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍光落下的地方",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-020",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "避开最显眼的颜色",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-021",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍手可触及的地方",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-022",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不让地平线居中",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-023",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍被遮挡的部分",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-024",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "寻找三处重复",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-025",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不拍完整的人脸",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-026",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍自然形成的图案",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-027",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让边框进入画面",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-028",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只用逆光构图",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-029",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍雨留下的痕迹",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-030",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让影子比主体更重要",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-031",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍窗外",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-032",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍窗内",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-033",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "选择一个低角度",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-034",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让前景占一半",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-035",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让背景讲故事",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-036",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍安静的角落",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-037",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不拍正在移动的主体",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-038",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "拍下即将消失的光",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-039",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍一种质地",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-040",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让两种距离同时出现",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-041",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍路上的标记",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-042",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍水与岸相遇处",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-043",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "寻找一处不对称",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-044",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍白色以外的亮色",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-045",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "让主体靠近边缘",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-046",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍一扇门",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-047",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "不把天空放进画面",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-048",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只拍没有被注意的细节",
+    "hint": "不必勉强，选择安全而熟悉的地方。",
+    "visual": {
+      "style": "limit",
+      "glyph": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-049",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "选择一处安全的高处视角",
+    "hint": "把限制当作一次温柔的实验。",
+    "visual": {
+      "style": "limit",
+      "glyph": "viewfinder"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "constraint-050",
+    "type": "constraint",
+    "group": "constraint",
+    "title": "只用一个形状构图",
+    "hint": "在规则之内寻找新的自由。",
+    "visual": {
+      "style": "limit",
+      "glyph": "camera"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

@@ -1,0 +1,362 @@
+[
+  {
+    "id": "light-001",
+    "type": "light",
+    "group": "light",
+    "title": "逆光",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "backlight"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-002",
+    "type": "light",
+    "group": "light",
+    "title": "微光",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "glimmer"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-003",
+    "type": "light",
+    "group": "light",
+    "title": "倒影",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "reflection"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-004",
+    "type": "light",
+    "group": "light",
+    "title": "透光",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "translucent"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-005",
+    "type": "light",
+    "group": "light",
+    "title": "剪影",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "silhouette"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-006",
+    "type": "light",
+    "group": "light",
+    "title": "斑驳",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "dappled"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-007",
+    "type": "light",
+    "group": "light",
+    "title": "蓝调时刻",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "blueHour"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-008",
+    "type": "light",
+    "group": "light",
+    "title": "明暗交界",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "boundary"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-009",
+    "type": "light",
+    "group": "light",
+    "title": "窗边的光",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "backlight"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-010",
+    "type": "light",
+    "group": "light",
+    "title": "雨后的反光",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "glimmer"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-011",
+    "type": "light",
+    "group": "light",
+    "title": "一束侧光",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "reflection"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-012",
+    "type": "light",
+    "group": "light",
+    "title": "黄昏余晖",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "translucent"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-013",
+    "type": "light",
+    "group": "light",
+    "title": "日出前的亮度",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "silhouette"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-014",
+    "type": "light",
+    "group": "light",
+    "title": "路灯下",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "dappled"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-015",
+    "type": "light",
+    "group": "light",
+    "title": "阴影的边",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "blueHour"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-016",
+    "type": "light",
+    "group": "light",
+    "title": "树叶漏下的光",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "boundary"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-017",
+    "type": "light",
+    "group": "light",
+    "title": "水面闪烁",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "backlight"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-018",
+    "type": "light",
+    "group": "light",
+    "title": "玻璃上的亮点",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "glimmer"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-019",
+    "type": "light",
+    "group": "light",
+    "title": "晨光的方向",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "reflection"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-020",
+    "type": "light",
+    "group": "light",
+    "title": "云缝间的光",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "translucent"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-021",
+    "type": "light",
+    "group": "light",
+    "title": "光的回声",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "silhouette"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-022",
+    "type": "light",
+    "group": "light",
+    "title": "暗处的细节",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "dappled"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-023",
+    "type": "light",
+    "group": "light",
+    "title": "背光的轮廓",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "blueHour"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-024",
+    "type": "light",
+    "group": "light",
+    "title": "冷光与暖光",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "boundary"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-025",
+    "type": "light",
+    "group": "light",
+    "title": "灯熄之前",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "backlight"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-026",
+    "type": "light",
+    "group": "light",
+    "title": "地上的光斑",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "glimmer"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-027",
+    "type": "light",
+    "group": "light",
+    "title": "墙上的日影",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "reflection"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-028",
+    "type": "light",
+    "group": "light",
+    "title": "夜里的孤光",
+    "hint": "等待光线改变熟悉的事物。",
+    "visual": {
+      "style": "translucent"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-029",
+    "type": "light",
+    "group": "light",
+    "title": "雾中的亮处",
+    "hint": "留意明暗交界处的细节。",
+    "visual": {
+      "style": "silhouette"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "light-030",
+    "type": "light",
+    "group": "light",
+    "title": "月下的形状",
+    "hint": "让光成为画面的主角。",
+    "visual": {
+      "style": "dappled"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

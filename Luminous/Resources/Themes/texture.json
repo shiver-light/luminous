@@ -1,0 +1,482 @@
+[
+  {
+    "id": "texture-001",
+    "type": "texture",
+    "group": "texture",
+    "title": "粗糙",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-002",
+    "type": "texture",
+    "group": "texture",
+    "title": "光滑",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-003",
+    "type": "texture",
+    "group": "texture",
+    "title": "褶皱",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-004",
+    "type": "texture",
+    "group": "texture",
+    "title": "透明",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-005",
+    "type": "texture",
+    "group": "texture",
+    "title": "锈蚀",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-006",
+    "type": "texture",
+    "group": "texture",
+    "title": "柔软",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-007",
+    "type": "texture",
+    "group": "texture",
+    "title": "颗粒",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-008",
+    "type": "texture",
+    "group": "texture",
+    "title": "磨损",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-009",
+    "type": "texture",
+    "group": "texture",
+    "title": "湿润",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-010",
+    "type": "texture",
+    "group": "texture",
+    "title": "干燥",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-011",
+    "type": "texture",
+    "group": "texture",
+    "title": "起伏",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-012",
+    "type": "texture",
+    "group": "texture",
+    "title": "裂纹",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-013",
+    "type": "texture",
+    "group": "texture",
+    "title": "绒面",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-014",
+    "type": "texture",
+    "group": "texture",
+    "title": "冰冷",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-015",
+    "type": "texture",
+    "group": "texture",
+    "title": "温热",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-016",
+    "type": "texture",
+    "group": "texture",
+    "title": "斑点",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-017",
+    "type": "texture",
+    "group": "texture",
+    "title": "孔洞",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-018",
+    "type": "texture",
+    "group": "texture",
+    "title": "纤维",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-019",
+    "type": "texture",
+    "group": "texture",
+    "title": "剥落",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-020",
+    "type": "texture",
+    "group": "texture",
+    "title": "磨砂",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-021",
+    "type": "texture",
+    "group": "texture",
+    "title": "反光",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-022",
+    "type": "texture",
+    "group": "texture",
+    "title": "哑光",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-023",
+    "type": "texture",
+    "group": "texture",
+    "title": "层叠",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-024",
+    "type": "texture",
+    "group": "texture",
+    "title": "松散",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-025",
+    "type": "texture",
+    "group": "texture",
+    "title": "紧密",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-026",
+    "type": "texture",
+    "group": "texture",
+    "title": "斑驳",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-027",
+    "type": "texture",
+    "group": "texture",
+    "title": "潮湿",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-028",
+    "type": "texture",
+    "group": "texture",
+    "title": "粉末",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-029",
+    "type": "texture",
+    "group": "texture",
+    "title": "皮革",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-030",
+    "type": "texture",
+    "group": "texture",
+    "title": "木纹",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-031",
+    "type": "texture",
+    "group": "texture",
+    "title": "石纹",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-032",
+    "type": "texture",
+    "group": "texture",
+    "title": "水痕",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-033",
+    "type": "texture",
+    "group": "texture",
+    "title": "纸褶",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-034",
+    "type": "texture",
+    "group": "texture",
+    "title": "金属光泽",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-035",
+    "type": "texture",
+    "group": "texture",
+    "title": "细密",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-036",
+    "type": "texture",
+    "group": "texture",
+    "title": "蓬松",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "grain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-037",
+    "type": "texture",
+    "group": "texture",
+    "title": "坚硬",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "lines"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-038",
+    "type": "texture",
+    "group": "texture",
+    "title": "轻薄",
+    "hint": "让触感通过光线被看见。",
+    "visual": {
+      "style": "folds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-039",
+    "type": "texture",
+    "group": "texture",
+    "title": "沉重",
+    "hint": "观察时间如何改变质地。",
+    "visual": {
+      "style": "dots"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "texture-040",
+    "type": "texture",
+    "group": "texture",
+    "title": "有棱有角",
+    "hint": "靠近一点，看看表面留下了什么。",
+    "visual": {
+      "style": "waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

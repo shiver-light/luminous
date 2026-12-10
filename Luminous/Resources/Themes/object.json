@@ -1,0 +1,1202 @@
+[
+  {
+    "id": "object-001",
+    "type": "object",
+    "group": "other",
+    "title": "一扇窗",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "window.vertical.closed"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-002",
+    "type": "object",
+    "group": "other",
+    "title": "一片叶子",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-003",
+    "type": "object",
+    "group": "other",
+    "title": "一把椅子",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "chair"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-004",
+    "type": "object",
+    "group": "other",
+    "title": "一块石头",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "circle.hexagongrid"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-005",
+    "type": "object",
+    "group": "other",
+    "title": "一封信",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "envelope"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-006",
+    "type": "object",
+    "group": "other",
+    "title": "一棵树",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-007",
+    "type": "object",
+    "group": "other",
+    "title": "一条小路",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "road.lanes"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-008",
+    "type": "object",
+    "group": "other",
+    "title": "一杯水",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "drop"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-009",
+    "type": "object",
+    "group": "other",
+    "title": "一盏灯",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "lightbulb"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-010",
+    "type": "object",
+    "group": "other",
+    "title": "一双鞋",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "shoe"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-011",
+    "type": "object",
+    "group": "other",
+    "title": "一张桌子",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "table.furniture"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-012",
+    "type": "object",
+    "group": "other",
+    "title": "一只杯子",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "cup.and.saucer"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-013",
+    "type": "object",
+    "group": "other",
+    "title": "一把钥匙",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "key"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-014",
+    "type": "object",
+    "group": "other",
+    "title": "一个门把手",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "door.left.hand.closed"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-015",
+    "type": "object",
+    "group": "other",
+    "title": "一面镜子",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "mirror.side.left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-016",
+    "type": "object",
+    "group": "other",
+    "title": "一本旧书",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "book.closed"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-017",
+    "type": "object",
+    "group": "other",
+    "title": "一张纸",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "doc"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-018",
+    "type": "object",
+    "group": "other",
+    "title": "一支笔",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "pencil"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-019",
+    "type": "object",
+    "group": "other",
+    "title": "一只钟表",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "clock"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-020",
+    "type": "object",
+    "group": "other",
+    "title": "一个花瓶",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "camera.macro"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-021",
+    "type": "object",
+    "group": "other",
+    "title": "一根树枝",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-022",
+    "type": "object",
+    "group": "other",
+    "title": "一朵云",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "cloud"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-023",
+    "type": "object",
+    "group": "other",
+    "title": "一滴雨",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "cloud.rain"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-024",
+    "type": "object",
+    "group": "other",
+    "title": "一片影子",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "sun.max"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-025",
+    "type": "object",
+    "group": "other",
+    "title": "一块砖",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "square.grid.3x3"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-026",
+    "type": "object",
+    "group": "other",
+    "title": "一段台阶",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-027",
+    "type": "object",
+    "group": "other",
+    "title": "一张车票",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "ticket"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-028",
+    "type": "object",
+    "group": "other",
+    "title": "一只碗",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "circle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-029",
+    "type": "object",
+    "group": "other",
+    "title": "一枚纽扣",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "circle.dotted"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-030",
+    "type": "object",
+    "group": "other",
+    "title": "一条围巾",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "scarf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-031",
+    "type": "object",
+    "group": "other",
+    "title": "一把伞",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "umbrella"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-032",
+    "type": "object",
+    "group": "other",
+    "title": "一个纸袋",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "doc"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-033",
+    "type": "object",
+    "group": "other",
+    "title": "一只篮子",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "basket"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-034",
+    "type": "object",
+    "group": "other",
+    "title": "一扇铁门",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "door.left.hand.closed"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-035",
+    "type": "object",
+    "group": "other",
+    "title": "一块玻璃",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-036",
+    "type": "object",
+    "group": "other",
+    "title": "一条长椅",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "chair"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-037",
+    "type": "object",
+    "group": "other",
+    "title": "一张地图",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "map"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-038",
+    "type": "object",
+    "group": "other",
+    "title": "一只贝壳",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "shell"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-039",
+    "type": "object",
+    "group": "other",
+    "title": "一束花",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "camera.macro"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-040",
+    "type": "object",
+    "group": "other",
+    "title": "一片草地",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-041",
+    "type": "object",
+    "group": "other",
+    "title": "一株野草",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-042",
+    "type": "object",
+    "group": "other",
+    "title": "一根羽毛",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "feather"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-043",
+    "type": "object",
+    "group": "other",
+    "title": "一条河",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "water.waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-044",
+    "type": "object",
+    "group": "other",
+    "title": "一座桥",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "bridge"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-045",
+    "type": "object",
+    "group": "other",
+    "title": "一面墙",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-046",
+    "type": "object",
+    "group": "other",
+    "title": "一条栏杆",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "line.3.horizontal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-047",
+    "type": "object",
+    "group": "other",
+    "title": "一盏路灯",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "road.lanes"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-048",
+    "type": "object",
+    "group": "other",
+    "title": "一只手套",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "hand.raised"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-049",
+    "type": "object",
+    "group": "other",
+    "title": "一枚硬币",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "circle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-050",
+    "type": "object",
+    "group": "other",
+    "title": "一片落叶",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-051",
+    "type": "object",
+    "group": "other",
+    "title": "一串果实",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-052",
+    "type": "object",
+    "group": "other",
+    "title": "一颗种子",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "circle.fill"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-053",
+    "type": "object",
+    "group": "other",
+    "title": "一个花蕾",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "camera.macro"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-054",
+    "type": "object",
+    "group": "other",
+    "title": "一截树根",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-055",
+    "type": "object",
+    "group": "other",
+    "title": "一片苔藓",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-056",
+    "type": "object",
+    "group": "other",
+    "title": "一朵蘑菇",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "camera.macro"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-057",
+    "type": "object",
+    "group": "other",
+    "title": "一段篱笆",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-058",
+    "type": "object",
+    "group": "other",
+    "title": "一座小亭",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "house"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-059",
+    "type": "object",
+    "group": "other",
+    "title": "一处屋檐",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "house"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-060",
+    "type": "object",
+    "group": "other",
+    "title": "一块地砖",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.grid.3x3"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-061",
+    "type": "object",
+    "group": "other",
+    "title": "一个影框",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "sun.max"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-062",
+    "type": "object",
+    "group": "other",
+    "title": "一扇纱窗",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "window.vertical.closed"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-063",
+    "type": "object",
+    "group": "other",
+    "title": "一条晾衣绳",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-064",
+    "type": "object",
+    "group": "other",
+    "title": "一只水壶",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "drop"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-065",
+    "type": "object",
+    "group": "other",
+    "title": "一副眼镜",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "mirror.side.left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-066",
+    "type": "object",
+    "group": "other",
+    "title": "一个信箱",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "envelope"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-067",
+    "type": "object",
+    "group": "other",
+    "title": "一块路牌",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "road.lanes"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-068",
+    "type": "object",
+    "group": "other",
+    "title": "一张海报",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "rectangle.portrait"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-069",
+    "type": "object",
+    "group": "other",
+    "title": "一条裂缝",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "line.diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-070",
+    "type": "object",
+    "group": "other",
+    "title": "一处水洼",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "drop"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-071",
+    "type": "object",
+    "group": "other",
+    "title": "一颗露珠",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "drop"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-072",
+    "type": "object",
+    "group": "other",
+    "title": "一片羽叶",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-073",
+    "type": "object",
+    "group": "other",
+    "title": "一根电线",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-074",
+    "type": "object",
+    "group": "other",
+    "title": "一段铁轨",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "tram"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-075",
+    "type": "object",
+    "group": "other",
+    "title": "一个瓶盖",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "circle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-076",
+    "type": "object",
+    "group": "other",
+    "title": "一只木箱",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "shippingbox"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-077",
+    "type": "object",
+    "group": "other",
+    "title": "一把扫帚",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "broom"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-078",
+    "type": "object",
+    "group": "other",
+    "title": "一只纸船",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "doc"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-079",
+    "type": "object",
+    "group": "other",
+    "title": "一块手帕",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-080",
+    "type": "object",
+    "group": "other",
+    "title": "一个果核",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-081",
+    "type": "object",
+    "group": "other",
+    "title": "一条树影",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-082",
+    "type": "object",
+    "group": "other",
+    "title": "一只鸟巢",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "bird"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-083",
+    "type": "object",
+    "group": "other",
+    "title": "一株藤蔓",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "leaf"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-084",
+    "type": "object",
+    "group": "other",
+    "title": "一朵野花",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "camera.macro"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-085",
+    "type": "object",
+    "group": "other",
+    "title": "一块云影",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "cloud"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-086",
+    "type": "object",
+    "group": "other",
+    "title": "一片沙地",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-087",
+    "type": "object",
+    "group": "other",
+    "title": "一截木桩",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-088",
+    "type": "object",
+    "group": "other",
+    "title": "一只陶罐",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-089",
+    "type": "object",
+    "group": "other",
+    "title": "一面旗",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "flag"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-090",
+    "type": "object",
+    "group": "other",
+    "title": "一张餐巾",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-091",
+    "type": "object",
+    "group": "other",
+    "title": "一条窗帘",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "window.vertical.closed"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-092",
+    "type": "object",
+    "group": "other",
+    "title": "一颗鹅卵石",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "circle.hexagongrid"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-093",
+    "type": "object",
+    "group": "other",
+    "title": "一段围墙",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-094",
+    "type": "object",
+    "group": "other",
+    "title": "一只风铃",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "bell"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-095",
+    "type": "object",
+    "group": "other",
+    "title": "一把旧锁",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-096",
+    "type": "object",
+    "group": "other",
+    "title": "一面招牌",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-097",
+    "type": "object",
+    "group": "other",
+    "title": "一片瓦",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "square.grid.2x2"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-098",
+    "type": "object",
+    "group": "other",
+    "title": "一条小溪",
+    "hint": "留意它与光线、空间和时间的关系。",
+    "visual": {
+      "object": "water.waves"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-099",
+    "type": "object",
+    "group": "other",
+    "title": "一片树皮",
+    "hint": "从熟悉物件里找到新的角度。",
+    "visual": {
+      "object": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "object-100",
+    "type": "object",
+    "group": "other",
+    "title": "一枚印记",
+    "hint": "让普通事物拥有被认真观看的一刻。",
+    "visual": {
+      "object": "square.on.square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]
