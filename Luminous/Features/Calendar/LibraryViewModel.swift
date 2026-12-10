@@ -204,6 +204,7 @@ final class LibraryViewModel {
     var selectedTheme: PhotoPrompt?
     var selectedMode: InspirationMode = .serendipity
     var selectedArtwork: Artwork?
+    var selectedMoment: MomentMetadata?
     var adjustments = ImageAdjustments()
     var errorMessage: String?
     var canUndo: Bool { editHistory?.canUndo ?? false }
@@ -268,6 +269,7 @@ final class LibraryViewModel {
         selectedImage = nil
         selectedArtwork = nil
         selectedTheme = nil
+        selectedMoment = nil
         previewSource = nil
         editHistory = nil
         do {
@@ -280,6 +282,23 @@ final class LibraryViewModel {
             selectedPrompt = selectedMode == .freestyle ? "无题" : prompt?.title ?? "当日命题"
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
             let original = try await storage.image(named: artwork.originalName)
+            if let mData = artwork.momentData,
+               let decoded = try? JSONDecoder().decode(MomentMetadata.self, from: mData) {
+                selectedMoment = decoded
+            } else {
+                let exif = EXIFExtractor.extract(from: original)
+                selectedMoment = MomentMetadata(
+                    archiveNumber: artwork.archiveNumber,
+                    capturedAt: artwork.capturedAt,
+                    captureTimeSource: .artworkTimestamp,
+                    timeZoneIdentifier: TimeZone.current.identifier,
+                    cameraEXIF: exif,
+                    filmMetadata: FilmArchiveMetadata(
+                        capturedFilmName: nil,
+                        currentFilmName: resolvedFilmName(from: adjustments)
+                    )
+                )
+            }
             let source = try await processing.previewSource(from: original)
             guard version == previewVersion else { return }
             previewSource = source
@@ -446,6 +465,7 @@ final class LibraryViewModel {
             try await storage.delete(SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             selectedArtwork = nil
             selectedImage = nil
+            selectedMoment = nil
             previewSource = nil
             editHistory = nil
             previewVersion += 1
@@ -453,6 +473,23 @@ final class LibraryViewModel {
         } catch {
             errorMessage = "作品删除未完成，请稍后重试。"
         }
+    }
+
+    var archiveNumberText: String? {
+        guard let num = selectedArtwork?.archiveNumber ?? selectedMoment?.archiveNumber else { return nil }
+        return String(format: "No.%03d", num)
+    }
+
+    var currentFilmTitle: String? {
+        resolvedFilmName(from: adjustments) ?? selectedMoment?.filmMetadata?.currentFilmName
+    }
+
+    private func resolvedFilmName(from adj: ImageAdjustments) -> String? {
+        if let profileID = adj.filmProfileID, let profile = FilmProfileCatalog.profile(id: profileID) {
+            return profile.name
+        }
+        if adj.film { return "胶片" }
+        return nil
     }
 
     #if DEBUG

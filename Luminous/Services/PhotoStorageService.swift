@@ -13,13 +13,16 @@ final class Artwork {
     var revealAt: Date
     var deletedAt: Date?
     var adjustmentsData: Data?
+    var archiveNumber: Int?
+    var momentData: Data?
 
-    init(dayKey: String, originalName: String, thumbnailName: String, capturedAt: Date, revealAt: Date) {
+    init(dayKey: String, originalName: String, thumbnailName: String, capturedAt: Date, revealAt: Date, archiveNumber: Int? = nil) {
         self.dayKey = dayKey
         self.originalName = originalName
         self.thumbnailName = thumbnailName
         self.capturedAt = capturedAt
         self.revealAt = revealAt
+        self.archiveNumber = archiveNumber
     }
 }
 
@@ -165,5 +168,34 @@ final class ArtworkRepository {
     func updateAdjustments(_ record: Artwork, data: Data) throws {
         record.adjustmentsData = data
         try context.save()
+    }
+
+    func nextArchiveNumber() throws -> Int {
+        let records = try all()
+        let maxNumber = records.compactMap(\.archiveNumber).max() ?? 0
+        return maxNumber + 1
+    }
+
+    func updateMomentData(_ record: Artwork, data: Data?) throws {
+        record.momentData = data
+        try context.save()
+    }
+
+    func clearAllLocationData() throws {
+        let records = try all()
+        let decoder = JSONDecoder()
+        let encoder = JSONEncoder()
+        var changed = false
+        for record in records {
+            guard let data = record.momentData,
+                  var moment = try? decoder.decode(MomentMetadata.self, from: data),
+                  moment.location != nil else { continue }
+            moment.location = nil
+            record.momentData = try encoder.encode(moment)
+            changed = true
+        }
+        if changed {
+            try context.save()
+        }
     }
 }

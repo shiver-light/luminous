@@ -9,6 +9,7 @@ import UserNotifications
 final class CameraViewModel {
     let camera: CameraService
     let motionLevel = MotionLevelMonitor()
+    let momentService = MomentMetadataService()
     private let gate: ShutterGate
     private let storage: PhotoStorageService
     private let artworks: ArtworkRepository
@@ -147,6 +148,7 @@ final class CameraViewModel {
             if controls.levelEnabled {
                 motionLevel.start()
             }
+            momentService.startSamplingIfNeeded()
         } catch CameraError.permissionDenied {
             isReady = false
             permissionDenied = true
@@ -197,6 +199,7 @@ final class CameraViewModel {
     func handleDisappearOrBackground() {
         cancelCountdown()
         motionLevel.stop()
+        momentService.stopSampling()
         camera.stop()
     }
 
@@ -215,9 +218,19 @@ final class CameraViewModel {
             claimedDayKey = claim.dayKey
             let saved = try await storage.save(data: data)
             let revealAt = revealDate(after: claim.consumedAt)
+            let archiveNumber = (try? artworks.nextArchiveNumber()) ?? 1
+            let filmName = controls.filmPreset == .original ? nil : controls.filmPreset.title
+            let snapshot = momentService.captureSnapshot(
+                capturedAt: claim.consumedAt,
+                cameraPosition: controls.cameraPosition,
+                photoData: data,
+                filmName: filmName,
+                archiveNumber: archiveNumber
+            )
             let artwork = Artwork(dayKey: claim.dayKey, originalName: saved.originalName,
                                   thumbnailName: saved.thumbnailName, capturedAt: claim.consumedAt,
-                                  revealAt: revealAt)
+                                  revealAt: revealAt, archiveNumber: archiveNumber)
+            artwork.momentData = try? JSONEncoder().encode(snapshot.metadata)
             var selectedAdjustments = controls.filmPreset.adjustments
             if selectedAdjustments.filmProfileID != nil {
                 selectedAdjustments.filmSeed = UInt64.random(in: 1...UInt64.max)
@@ -226,6 +239,14 @@ final class CameraViewModel {
                 artwork.adjustmentsData = try? JSONEncoder().encode(selectedAdjustments)
             }
             try artworks.insert(artwork)
+            if let loc = snapshot.temporaryLocation {
+                momentService.enrichAsynchronously(
+                    artwork: artwork,
+                    initialMetadata: snapshot.metadata,
+                    location: loc,
+                    artworks: artworks
+                )
+            }
             let pending = clock.now < revealAt
             try gate.markSaved(dayKey: claim.dayKey, pendingReveal: pending)
             if pending {

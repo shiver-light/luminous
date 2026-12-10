@@ -33,6 +33,19 @@
 		B20000000000000000000015 /* Services/FilmEngine/FilmProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */; };
 		B20000000000000000000017 /* Services/FilmEngine/CubeLUTLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */; };
 		B20000000000000000000019 /* Services/FilmEngine/FilmEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */; };
+		B2000000000000000000001B /* Models/MomentMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000001C /* Models/MomentMetadata.swift */; };
+		B2000000000000000000001D /* Services/Archive/EXIFExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000001E /* Services/Archive/EXIFExtractor.swift */; };
+		B2000000000000000000001F /* Services/Archive/SolarPositionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000020 /* Services/Archive/SolarPositionCalculator.swift */; };
+		B20000000000000000000021 /* Services/Archive/LunarPhaseCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000022 /* Services/Archive/LunarPhaseCalculator.swift */; };
+		B20000000000000000000023 /* Services/Archive/CameraOrientationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000024 /* Services/Archive/CameraOrientationService.swift */; };
+		B20000000000000000000025 /* Services/Archive/MomentLocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000026 /* Services/Archive/MomentLocationService.swift */; };
+		B20000000000000000000027 /* Services/Archive/WeatherMetadataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000028 /* Services/Archive/WeatherMetadataService.swift */; };
+		B20000000000000000000029 /* Services/Archive/MomentMetadataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000002A /* Services/Archive/MomentMetadataService.swift */; };
+		B2000000000000000000002B /* Features/PhotoDetail/MomentArchiveVisuals.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000002C /* Features/PhotoDetail/MomentArchiveVisuals.swift */; };
+		B2000000000000000000002D /* Features/PhotoDetail/PhotoFullScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000002E /* Features/PhotoDetail/PhotoFullScreenView.swift */; };
+		B2000000000000000000002F /* Features/PhotoDetail/MomentArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000030 /* Features/PhotoDetail/MomentArchiveView.swift */; };
+		B20000000000000000000031 /* Features/PhotoDetail/MomentShareRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000032 /* Features/PhotoDetail/MomentShareRenderer.swift */; };
+		B20000000000000000000033 /* Features/PhotoDetail/PhotoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000034 /* Features/PhotoDetail/PhotoDetailView.swift */; };
 		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
 		B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* Components/FloatingTabBar.swift */; };
 		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
@@ -86,6 +99,19 @@
 		B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/FilmProfile.swift; sourceTree = "<group>"; };
 		B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/CubeLUTLoader.swift; sourceTree = "<group>"; };
 		B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/FilmEngine.swift; sourceTree = "<group>"; };
+		B2000000000000000000001C /* Models/MomentMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/MomentMetadata.swift; sourceTree = "<group>"; };
+		B2000000000000000000001E /* Services/Archive/EXIFExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/EXIFExtractor.swift; sourceTree = "<group>"; };
+		B20000000000000000000020 /* Services/Archive/SolarPositionCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/SolarPositionCalculator.swift; sourceTree = "<group>"; };
+		B20000000000000000000022 /* Services/Archive/LunarPhaseCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/LunarPhaseCalculator.swift; sourceTree = "<group>"; };
+		B20000000000000000000024 /* Services/Archive/CameraOrientationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/CameraOrientationService.swift; sourceTree = "<group>"; };
+		B20000000000000000000026 /* Services/Archive/MomentLocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/MomentLocationService.swift; sourceTree = "<group>"; };
+		B20000000000000000000028 /* Services/Archive/WeatherMetadataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/WeatherMetadataService.swift; sourceTree = "<group>"; };
+		B2000000000000000000002A /* Services/Archive/MomentMetadataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Archive/MomentMetadataService.swift; sourceTree = "<group>"; };
+		B2000000000000000000002C /* Features/PhotoDetail/MomentArchiveVisuals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/MomentArchiveVisuals.swift; sourceTree = "<group>"; };
+		B2000000000000000000002E /* Features/PhotoDetail/PhotoFullScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/PhotoFullScreenView.swift; sourceTree = "<group>"; };
+		B20000000000000000000030 /* Features/PhotoDetail/MomentArchiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/MomentArchiveView.swift; sourceTree = "<group>"; };
+		B20000000000000000000032 /* Features/PhotoDetail/MomentShareRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/MomentShareRenderer.swift; sourceTree = "<group>"; };
+		B20000000000000000000034 /* Features/PhotoDetail/PhotoDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/PhotoDetailView.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
 		B20000000000000000000004 /* Components/FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
 		B20000000000000000000006 /* Components/TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
@@ -161,6 +187,19 @@
 				B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */,
 				B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */,
 				B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */,
+				B2000000000000000000001C /* Models/MomentMetadata.swift */,
+				B2000000000000000000001E /* Services/Archive/EXIFExtractor.swift */,
+				B20000000000000000000020 /* Services/Archive/SolarPositionCalculator.swift */,
+				B20000000000000000000022 /* Services/Archive/LunarPhaseCalculator.swift */,
+				B20000000000000000000024 /* Services/Archive/CameraOrientationService.swift */,
+				B20000000000000000000026 /* Services/Archive/MomentLocationService.swift */,
+				B20000000000000000000028 /* Services/Archive/WeatherMetadataService.swift */,
+				B2000000000000000000002A /* Services/Archive/MomentMetadataService.swift */,
+				B2000000000000000000002C /* Features/PhotoDetail/MomentArchiveVisuals.swift */,
+				B2000000000000000000002E /* Features/PhotoDetail/PhotoFullScreenView.swift */,
+				B20000000000000000000030 /* Features/PhotoDetail/MomentArchiveView.swift */,
+				B20000000000000000000032 /* Features/PhotoDetail/MomentShareRenderer.swift */,
+				B20000000000000000000034 /* Features/PhotoDetail/PhotoDetailView.swift */,
 				B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */,
 				B20000000000000000000004 /* Components/FloatingTabBar.swift */,
 				B20000000000000000000006 /* Components/TodayPhotoStage.swift */,
@@ -347,6 +386,19 @@
 				B20000000000000000000015 /* Services/FilmEngine/FilmProfile.swift in Sources */,
 				B20000000000000000000017 /* Services/FilmEngine/CubeLUTLoader.swift in Sources */,
 				B20000000000000000000019 /* Services/FilmEngine/FilmEngine.swift in Sources */,
+				B2000000000000000000001B /* Models/MomentMetadata.swift in Sources */,
+				B2000000000000000000001D /* Services/Archive/EXIFExtractor.swift in Sources */,
+				B2000000000000000000001F /* Services/Archive/SolarPositionCalculator.swift in Sources */,
+				B20000000000000000000021 /* Services/Archive/LunarPhaseCalculator.swift in Sources */,
+				B20000000000000000000023 /* Services/Archive/CameraOrientationService.swift in Sources */,
+				B20000000000000000000025 /* Services/Archive/MomentLocationService.swift in Sources */,
+				B20000000000000000000027 /* Services/Archive/WeatherMetadataService.swift in Sources */,
+				B20000000000000000000029 /* Services/Archive/MomentMetadataService.swift in Sources */,
+				B2000000000000000000002B /* Features/PhotoDetail/MomentArchiveVisuals.swift in Sources */,
+				B2000000000000000000002D /* Features/PhotoDetail/PhotoFullScreenView.swift in Sources */,
+				B2000000000000000000002F /* Features/PhotoDetail/MomentArchiveView.swift in Sources */,
+				B20000000000000000000031 /* Features/PhotoDetail/MomentShareRenderer.swift in Sources */,
+				B20000000000000000000033 /* Features/PhotoDetail/PhotoDetailView.swift in Sources */,
 				B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */,
 				B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */,
 				B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */,
@@ -519,6 +571,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "仅在您开启光照、天气或位置记录时获取当前位置。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "仅在您主动导出作品时保存到系统相册。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -551,6 +604,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "仅在您开启光照、天气或位置记录时获取当前位置。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "仅在您主动导出作品时保存到系统相册。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
