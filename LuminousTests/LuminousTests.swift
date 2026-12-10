@@ -8,6 +8,7 @@
 import XCTest
 import SwiftData
 import UIKit
+import SwiftUI
 @testable import Luminous
 
 private final class FakeClock: Clock {
@@ -88,6 +89,52 @@ final class LuminousTests: XCTestCase {
         XCTAssertTrue(themes.filter { $0.themeType == .color }.allSatisfy { $0.visual?.colors?.count == 1 })
         XCTAssertTrue(themes.filter { $0.themeType == .colorPair }.allSatisfy { $0.visual?.colors?.count == 2 })
         XCTAssertTrue(themes.filter { $0.themeType == .geometry }.allSatisfy { $0.visual?.geometry != nil })
+    }
+
+    @MainActor func testEveryThemeTypeRendersCompactPreview() throws {
+        let themes = ThemeCatalog.load()
+        XCTAssertEqual(themes.count, 880)
+        for type in ThemeType.allCases {
+            let theme = try XCTUnwrap(themes.first { $0.themeType == type })
+            let renderer = ImageRenderer(content: InspirationThemeView(theme: theme, size: .compact)
+                .frame(width: 340, height: 100))
+            renderer.scale = 1
+            XCTAssertNotNil(renderer.uiImage, "\(type.rawValue) 渲染失败")
+        }
+    }
+
+    func testWeightedThemeSamplingAndSpecialRateWithSeededRandomness() {
+        let themes = ThemeCatalog.load()
+        var state: UInt64 = 0x12345678
+        let engine = InspirationEngine(themes: themes, randomIndex: { upper in
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Int((state >> 32) % UInt64(upper))
+        })
+        var groups: [String: Int] = [:]
+        var specials = 0
+        for _ in 0..<10_000 {
+            let theme = engine.choose(count: 1)[0]
+            groups[theme.categoryGroup, default: 0] += 1
+            if theme.isSpecial == true { specials += 1 }
+        }
+        XCTAssertTrue((180...400).contains(specials), "特别灵光比例失衡: \(specials)")
+        for (group, weight) in ThemeSelectionConfig.groupWeights {
+            let actual = groups[group, default: 0]
+            XCTAssertGreaterThan(actual, 0, "\(group) 从未出现")
+            XCTAssertLessThan(abs(actual - weight * 100), 360, "\(group) 抽取偏差过大")
+        }
+    }
+
+    func testThemeEngineAvoidsRecentIDsAndKeepsChoiceVisuallyDistinct() {
+        let themes = ThemeCatalog.load()
+        let recent = Set(themes.prefix(90).map(\.id))
+        let engine = InspirationEngine(themes: themes, randomIndex: { _ in 50 })
+        let choice = engine.choose(count: 3, recentIDs: recent, yesterdayType: .poetry)
+        XCTAssertEqual(choice.count, 3)
+        XCTAssertEqual(Set(choice.map(\.id)).count, 3)
+        XCTAssertEqual(Set(choice.map(\.themeType)).count, 3)
+        XCTAssertTrue(choice.allSatisfy { !recent.contains($0.id) })
+        XCTAssertLessThanOrEqual(choice.filter { $0.isSpecial == true }.count, 1)
     }
 
     @MainActor func testInspirationModesPersistCandidatesAndApplyNextDay() throws {
