@@ -120,6 +120,14 @@ actor PhotoStorageService {
         }
     }
 
+    func exportCacheBytes() throws -> Int64 {
+        let directory = root.appendingPathComponent("Exports")
+        let urls = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])
+        return try urls.reduce(0) { total, url in
+            total + Int64((try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0)
+        }
+    }
+
     private func atomicWrite(_ data: Data, to destination: URL) throws {
         let temporary = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).tmp")
         do {

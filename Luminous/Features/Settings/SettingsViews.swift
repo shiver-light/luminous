@@ -1,0 +1,480 @@
+import SwiftUI
+import UIKit
+import UserNotifications
+
+struct SettingsScreen: View {
+    var viewModel: SettingsViewModel?
+
+    @AppStorage("delayReveal") private var delayReveal = false
+    @AppStorage("revealHour") private var revealHour = 20
+    @AppStorage("revealMinute") private var revealMinute = 0
+    @AppStorage("notifyReveal") private var notifyReveal = false
+    @AppStorage("shutterWarning") private var shutterWarning = true
+    @AppStorage("saveToLibrary") private var saveToLibrary = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showingTimePicker = false
+    @State private var showingClearCacheConfirm = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "LUMINOUS / SETTINGS",
+                    title: "设置",
+                    subtitle: "让灵光以你喜欢的方式出现。"
+                )
+
+                EditorialSettingsSection(number: "01", englishTitle: "CREATION", accessibilityTitle: "创作") {
+                    NavigationLink {
+                        InspirationModeSettingsScreen(viewModel: viewModel)
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "灵感模式",
+                            subtitle: viewModel?.todayMode.title ?? "随机灵感",
+                            symbol: "arrow.up.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("灵感模式，当前为\(viewModel?.todayMode.title ?? "随机灵感")")
+                }
+
+                EditorialSettingsSection(number: "02", englishTitle: "DEVELOPMENT", accessibilityTitle: "显影") {
+                    SettingsToggleRow(title: "延迟显影", isOn: $delayReveal)
+
+                    if delayReveal {
+                        VStack(alignment: .leading, spacing: 0) {
+                            SettingsDivider()
+
+                            Button {
+                                showingTimePicker = true
+                            } label: {
+                                SettingsNavigationRow(
+                                    title: "显影时间",
+                                    subtitle: "晚于这个时间拍摄，将立即显影。",
+                                    trailingValue: formattedRevealTime,
+                                    symbol: "chevron.right",
+                                    isMonospacedValue: true
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("显影时间，\(formattedRevealTime)，晚于这个时间拍摄，将立即显影。")
+
+                            SettingsDivider()
+
+                            SettingsToggleRow(title: "显影完成提醒", isOn: $notifyReveal)
+                                .onChange(of: notifyReveal) { _, enabled in
+                                    if enabled {
+                                        Task {
+                                            _ = try? await UNUserNotificationCenter.current()
+                                                .requestAuthorization(options: [.alert, .sound])
+                                        }
+                                    }
+                                }
+                        }
+                        .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: delayReveal)
+
+                EditorialSettingsSection(number: "03", englishTitle: "CAMERA", accessibilityTitle: "拍摄") {
+                    SettingsToggleRow(
+                        title: "快门前提醒",
+                        subtitle: "按下快门后，当天不能再次拍摄。",
+                        isOn: $shutterWarning
+                    )
+                }
+
+                EditorialSettingsSection(number: "04", englishTitle: "PHOTO & STORAGE", accessibilityTitle: "照片与存储") {
+                    SettingsToggleRow(title: "导出时保存到系统相册", isOn: $saveToLibrary)
+
+                    SettingsDivider()
+
+                    SettingsValueRow(
+                        title: "本机占用",
+                        value: viewModel?.storageDescription ?? "正在计算…"
+                    )
+
+                    SettingsDivider()
+
+                    SettingsActionRow(
+                        title: "清理导出缓存",
+                        subtitle: viewModel?.cacheStatusMessage
+                    ) {
+                        if (viewModel?.exportCacheBytes ?? 0) == 0 {
+                            Task { await viewModel?.clearExportCache() }
+                        } else {
+                            showingClearCacheConfirm = true
+                        }
+                    }
+                }
+
+                EditorialSettingsSection(number: "05", englishTitle: "INFORMATION", accessibilityTitle: "信息") {
+                    NavigationLink {
+                        PrivacyAndPermissionsScreen(viewModel: viewModel)
+                    } label: {
+                        SettingsNavigationRow(title: "隐私与权限")
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        AboutLuminousScreen()
+                    } label: {
+                        SettingsNavigationRow(title: "关于灵光摄影")
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let error = viewModel?.errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(LuminousTheme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                EditorialFooter()
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .sheet(isPresented: $showingTimePicker) {
+            DevelopmentTimeSheet(hour: revealHour, minute: revealMinute) { newHour, newMinute in
+                revealHour = newHour
+                revealMinute = newMinute
+            }
+        }
+        .alert("清理导出缓存", isPresented: $showingClearCacheConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("清理") {
+                Task { await viewModel?.clearExportCache() }
+            }
+        } message: {
+            Text("仅删除临时导出缓存，不会删除原始作品、缩略图、每日记录或快门状态。")
+        }
+        .task {
+            viewModel?.refreshInspiration()
+            await viewModel?.refreshStorage()
+        }
+    }
+
+    private var formattedRevealTime: String {
+        String(format: "%02d:%02d", revealHour, revealMinute)
+    }
+}
+
+struct DevelopmentTimeSheet: View {
+    let initialHour: Int
+    let initialMinute: Int
+    let onSave: (Int, Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var draftDate: Date
+    @ScaledMetric(relativeTo: .caption2) private var eyebrowSize: CGFloat = 10.5
+    @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
+
+    init(hour: Int, minute: Int, onSave: @escaping (Int, Int) -> Void) {
+        self.initialHour = hour
+        self.initialMinute = minute
+        self.onSave = onSave
+        var components = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        components.hour = hour
+        components.minute = minute
+        _draftDate = State(initialValue: Calendar.current.date(from: components) ?? Date())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LuminousSpacing.medium) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
+                    Text("DEVELOPMENT TIME")
+                        .font(.system(size: min(eyebrowSize, 13), weight: .medium))
+                        .tracking(1.2)
+                        .foregroundStyle(LuminousTheme.muted)
+                    Text("显影时间")
+                        .font(.system(size: titleSize, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                    Text("选择照片在当天揭晓的时间。")
+                        .font(.subheadline)
+                        .foregroundStyle(LuminousTheme.muted)
+                }
+                Spacer(minLength: LuminousSpacing.small)
+                Button("完成") {
+                    let parts = Calendar.current.dateComponents([.hour, .minute], from: draftDate)
+                    onSave(parts.hour ?? initialHour, parts.minute ?? initialMinute)
+                    dismiss()
+                }
+                .font(.body.weight(.medium))
+                .foregroundStyle(LuminousTheme.forest)
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .accessibilityLabel("完成显影时间选择")
+            }
+
+            SettingsDivider(subtle: false)
+
+            VStack(spacing: LuminousSpacing.unit) {
+                DatePicker("显影时间", selection: $draftDate, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .environment(\.locale, Locale(identifier: "en_GB"))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("显影时间，24小时制")
+
+                HStack(spacing: 48) {
+                    Text("时")
+                    Text("分")
+                }
+                .font(.caption)
+                .foregroundStyle(LuminousTheme.muted)
+                .accessibilityHidden(true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, LuminousSpacing.large)
+        .padding(.top, LuminousSpacing.large)
+        .padding(.bottom, LuminousSpacing.medium)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .presentationDetents([.height(400), .medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(LuminousTheme.paper)
+    }
+}
+
+struct InspirationModeSettingsScreen: View {
+    var viewModel: SettingsViewModel?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.large) {
+                EditorialPageHeader(
+                    eyebrow: "LUMINOUS / CREATION",
+                    title: "灵感模式",
+                    subtitle: "选择每日命题出现在你面前的节奏。"
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("今日 · \(viewModel?.todayMode.title ?? "随机灵感")")
+                        .font(.subheadline)
+                        .foregroundStyle(LuminousTheme.ink)
+                    Text(nextDayNotice)
+                        .font(.footnote)
+                        .foregroundStyle(LuminousTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                SettingsDivider(subtle: false)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(InspirationMode.allCases.enumerated()), id: \.element) { index, mode in
+                        let selected = viewModel?.preferredMode == mode
+                        Button {
+                            viewModel?.selectMode(mode)
+                        } label: {
+                            HStack(alignment: .center, spacing: LuminousSpacing.medium) {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(mode.englishName.uppercased())
+                                        .font(.caption2.weight(.medium))
+                                        .tracking(1.1)
+                                        .foregroundStyle(LuminousTheme.muted)
+                                    Text(mode.title)
+                                        .font(.system(.title3, design: .serif))
+                                        .fontWeight(selected ? .medium : .regular)
+                                        .foregroundStyle(selected ? LuminousTheme.forest : LuminousTheme.ink)
+                                    Text(mode.summary)
+                                        .font(.subheadline)
+                                        .foregroundStyle(LuminousTheme.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: LuminousSpacing.small)
+                                if selected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(LuminousTheme.forest)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(mode.title)，\(mode.englishName)，\(mode.summary)")
+                        .accessibilityAddTraits(selected ? [.isSelected] : [])
+
+                        if index < InspirationMode.allCases.count - 1 {
+                            SettingsDivider()
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .onAppear { viewModel?.refreshInspiration() }
+    }
+
+    @MainActor private var nextDayNotice: String {
+        let preferred = viewModel?.preferredMode ?? .serendipity
+        let today = viewModel?.todayMode ?? .serendipity
+        if preferred == today {
+            return "明日继续保持 · \(preferred.title)（修改后将于次日生效）"
+        }
+        return "明日生效 · \(preferred.title)（今日已生成命题保持不变）"
+    }
+}
+
+struct PrivacyAndPermissionsScreen: View {
+    var viewModel: SettingsViewModel?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.large) {
+                EditorialPageHeader(
+                    eyebrow: "PRIVACY / LUMINOUS",
+                    title: "你的照片，\n只属于你。",
+                    subtitle: "作品与命题仅保存在本机。"
+                )
+
+                SettingsDivider(subtle: false)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    privacyItem(
+                        title: "本地存储",
+                        status: "仅本机",
+                        description: "照片原图、缩略图与每日命题均保存在当前设备的本机目录与 SwiftData 数据库中。V1 不包含账号系统或云端上传。"
+                    )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "相机权限",
+                        status: viewModel?.cameraPermissionStatus ?? "检查中…",
+                        description: "仅用于每天一次的取景与拍摄。权限拒绝或相机未就绪时不会消耗当天快门。"
+                    )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "相册权限",
+                        status: viewModel?.photoLibraryPermissionStatus ?? "检查中…",
+                        description: "仅在开启「导出时保存到系统相册」或手动导出作品时使用仅添加权限写入系统相册，不读取已有相册内容。"
+                    )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "通知权限",
+                        status: viewModel?.notificationPermissionStatus ?? "检查中…",
+                        description: "仅在开启「延迟显影」与「显影完成提醒」时，用于在本地安排当天的显影到达通知。"
+                    )
+                }
+
+                SettingsDivider(subtle: false)
+
+                SettingsActionRow(
+                    title: "前往系统设置管理权限",
+                    symbol: "arrow.up.right"
+                ) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .task { await viewModel?.refreshPermissions() }
+    }
+
+    private func privacyItem(title: String, status: String, description: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: LuminousSpacing.small) {
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(LuminousTheme.ink)
+                Spacer(minLength: LuminousSpacing.small)
+                Text(status)
+                    .font(.footnote)
+                    .foregroundStyle(LuminousTheme.muted)
+            }
+            Text(description)
+                .font(.subheadline)
+                .foregroundStyle(LuminousTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct AboutLuminousScreen: View {
+    @ScaledMetric(relativeTo: .title) private var brandSize: CGFloat = 32
+    @ScaledMetric(relativeTo: .title3) private var statementSize: CGFloat = 22
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.large) {
+                EditorialPageHeader(eyebrow: "LUMINOUS / ABOUT")
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Luminous.")
+                        .font(.system(size: brandSize, weight: .semibold, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                    Text("灵光摄影")
+                        .font(.title3)
+                        .foregroundStyle(LuminousTheme.ink)
+                    Text("ONE DAY. ONE FRAME.")
+                        .font(.caption.weight(.medium))
+                        .tracking(1.4)
+                        .foregroundStyle(LuminousTheme.muted)
+                        .padding(.top, 2)
+                }
+
+                SettingsDivider(subtle: false)
+
+                VStack(alignment: .leading, spacing: LuminousSpacing.medium) {
+                    Text("每天一次快门，\n留下属于今天的瞬间。")
+                        .font(.system(size: statementSize, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("每天随机获得一个摄影命题，每个自然日只有一次有效快门机会。拍下的照片进入个人摄影日历，成为时间里的一首无字诗。")
+                        .font(.subheadline)
+                        .foregroundStyle(LuminousTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                SettingsDivider()
+
+                SettingsValueRow(title: "版本", value: "Version \(appVersion)")
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+    }
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
+}
+
+#Preview("设置首页") {
+    NavigationStack {
+        SettingsScreen(viewModel: nil)
+    }
+}
+
+#Preview("显影时间选择") {
+    DevelopmentTimeSheet(hour: 20, minute: 0) { _, _ in }
+}
