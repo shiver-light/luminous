@@ -527,6 +527,7 @@ private struct CalendarScreen: View {
             } label: { cell }
                 .buttonStyle(.plain)
                 .accessibilityLabel("1991年11月1日")
+                .accessibilityValue("已点击\(debugTapCount)次")
         } else {
             NavigationLink { PhotoDetailScreen(dayKey: key, viewModel: viewModel) } label: { cell }
                 .disabled(entry?.state != .revealed || date > navigation.now)

@@ -177,14 +177,20 @@ final class LuminousUITests: XCTestCase {
         app.launch()
         let floatingBar = app.descendants(matching: .any)["floatingTabBar"]
         floatingBar.buttons["时光"].tap()
-        app.buttons["年月选择"].tap()
+        let monthPicker = app.buttons["年月选择"]
+        if !monthPicker.waitForExistence(timeout: 3) { floatingBar.buttons["时光"].tap() }
+        XCTAssertTrue(monthPicker.waitForExistence(timeout: 5))
+        monthPicker.tap()
         app.buttons["选择年份"].tap()
         for _ in 0..<3 { app.buttons["更早年份"].tap() }
         app.buttons["1991"].tap()
         app.buttons["11月"].tap()
         let trigger = app.buttons["1991年11月1日"]
         XCTAssertTrue(trigger.waitForExistence(timeout: 5))
-        for _ in 0..<9 { trigger.tap() }
+        for count in 1...9 {
+            trigger.tap()
+            XCTAssertEqual(trigger.value as? String, "已点击\(count)次")
+        }
         XCTAssertFalse(app.buttons["重置今日快门与作品"].exists)
         trigger.tap()
         XCTAssertTrue(app.buttons["重置今日快门与作品"].waitForExistence(timeout: 5))
