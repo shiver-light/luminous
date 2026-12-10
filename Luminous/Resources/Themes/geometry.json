@@ -303,10 +303,10 @@
     "id": "geometry-026",
     "type": "geometry",
     "group": "geometry",
-    "title": "窄长的路",
+    "title": "黄金分割",
     "hint": "观察线条如何分割空间。",
     "visual": {
-      "geometry": "path"
+      "geometry": "golden"
     },
     "isSpecial": false,
     "contentVersion": 1

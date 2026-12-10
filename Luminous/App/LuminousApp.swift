@@ -56,7 +56,9 @@ struct LuminousApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let themeType = ThemeScreenshotOptions.selectedType {
+            if ThemeScreenshotOptions.showsSpecial {
+                ThemeScreenshotScreen(themeType: nil, special: true)
+            } else if let themeType = ThemeScreenshotOptions.selectedType {
                 ThemeScreenshotScreen(themeType: themeType)
             } else if ThemeScreenshotOptions.showsChoice {
                 ThemeScreenshotScreen(themeType: nil)
@@ -86,6 +88,14 @@ private enum ThemeScreenshotOptions {
     static var showsChoice: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("-themeChoicePreview")
+        #else
+        return false
+        #endif
+    }
+
+    static var showsSpecial: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-themeSpecialPreview")
         #else
         return false
         #endif

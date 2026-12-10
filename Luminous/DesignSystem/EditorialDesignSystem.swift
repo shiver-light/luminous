@@ -63,6 +63,7 @@ enum ThemeDisplaySize: Equatable { case full, compact, detail }
 
 struct ThemeScreenshotScreen: View {
     let themeType: ThemeType?
+    var special = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -72,7 +73,9 @@ struct ThemeScreenshotScreen: View {
                         .font(LuminousTypography.brand)
                         .foregroundStyle(LuminousTheme.ink)
                         .id("top")
-                    if let themeType {
+                    if special {
+                        InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.isSpecial == true }) ?? ThemeCatalog.fallback[0], size: .full)
+                    } else if let themeType {
                         InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.themeType == themeType }) ?? ThemeCatalog.fallback[0], size: .full)
                     } else {
                         Text("选择今日灵光")
@@ -121,6 +124,12 @@ struct InspirationThemeView: View {
                 .font(LuminousTypography.eyebrow)
                 .tracking(1.4)
                 .foregroundStyle(theme.isSpecial == true ? LuminousTheme.filmBrown : LuminousTheme.muted)
+            if theme.isSpecial == true {
+                Rectangle()
+                    .fill(LuminousTheme.filmBrown)
+                    .frame(width: 36, height: 1)
+                    .padding(.vertical, LuminousSpacing.small)
+            }
             if type != .poetry && type != .narrative {
                 ThemeArtwork(theme: theme)
                     .aspectRatio(4 / 3, contentMode: .fit)
@@ -143,7 +152,7 @@ struct InspirationThemeView: View {
                 .font(LuminousTypography.eyebrow)
             }
             Text(theme.title)
-                .font(.system(size: type == .poetry || type == .narrative ? 34 : 30,
+                .font(.system(size: theme.isSpecial == true ? 36 : (type == .poetry || type == .narrative ? 34 : 30),
                               weight: .regular, design: .serif))
                 .foregroundStyle(LuminousTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -260,9 +269,15 @@ private struct ThemeArtwork: View {
                     contrastArtwork
                 case .object:
                     LuminousTheme.paper
-                    Image(systemName: objectSymbol)
-                        .font(.system(size: min(geometry.size.width * 0.42, 95), weight: .ultraLight))
-                        .foregroundStyle(LuminousTheme.forest)
+                    if ObjectArtworkCatalog.customNames.contains(theme.visual?.object ?? "") {
+                        CustomObjectArtwork(name: theme.visual?.object ?? "")
+                            .stroke(LuminousTheme.forest, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                            .padding(geometry.size.width * 0.25)
+                    } else {
+                        Image(systemName: objectSymbol)
+                            .font(.system(size: min(geometry.size.width * 0.42, 95), weight: .ultraLight))
+                            .foregroundStyle(LuminousTheme.forest)
+                    }
                 case .poetry, .narrative:
                     LuminousTheme.paper
                     Text(type == .narrative ? "？" : String(theme.title.prefix(1)))
@@ -354,6 +369,62 @@ private struct ThemeArtwork: View {
     }
 }
 
+enum ObjectArtworkCatalog {
+    static let customNames: Set<String> = ["scarf", "shell", "feather", "bridge", "broom"]
+}
+
+private struct CustomObjectArtwork: Shape {
+    let name: String
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        var path = Path()
+        switch name {
+        case "shell":
+            path.move(to: CGPoint(x: w * 0.5, y: h * 0.86))
+            path.addQuadCurve(to: CGPoint(x: w * 0.12, y: h * 0.54), control: CGPoint(x: 0, y: h * 0.1))
+            path.addQuadCurve(to: CGPoint(x: w * 0.88, y: h * 0.54), control: CGPoint(x: w * 0.5, y: -h * 0.04))
+            path.addQuadCurve(to: CGPoint(x: w * 0.5, y: h * 0.86), control: CGPoint(x: w, y: h * 0.1))
+            for x in [CGFloat(0.3), 0.5, 0.7] {
+                path.move(to: CGPoint(x: w * 0.5, y: h * 0.82))
+                path.addLine(to: CGPoint(x: w * x, y: h * 0.28))
+            }
+        case "feather":
+            path.move(to: CGPoint(x: w * 0.22, y: h * 0.9))
+            path.addQuadCurve(to: CGPoint(x: w * 0.78, y: h * 0.12), control: CGPoint(x: w * 0.36, y: h * 0.38))
+            path.addQuadCurve(to: CGPoint(x: w * 0.22, y: h * 0.9), control: CGPoint(x: w * 0.96, y: h * 0.55))
+            path.move(to: CGPoint(x: w * 0.12, y: h))
+            path.addLine(to: CGPoint(x: w * 0.72, y: h * 0.24))
+        case "bridge":
+            path.move(to: CGPoint(x: 0, y: h * 0.42))
+            path.addLine(to: CGPoint(x: w, y: h * 0.42))
+            path.move(to: CGPoint(x: w * 0.08, y: h * 0.84))
+            path.addLine(to: CGPoint(x: w * 0.08, y: h * 0.42))
+            path.move(to: CGPoint(x: w * 0.92, y: h * 0.84))
+            path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.42))
+            path.move(to: CGPoint(x: w * 0.08, y: h * 0.84))
+            path.addQuadCurve(to: CGPoint(x: w * 0.92, y: h * 0.84), control: CGPoint(x: w * 0.5, y: h * 0.1))
+        case "broom":
+            path.move(to: CGPoint(x: w * 0.68, y: h * 0.08))
+            path.addLine(to: CGPoint(x: w * 0.38, y: h * 0.72))
+            path.addLine(to: CGPoint(x: w * 0.16, y: h * 0.87))
+            path.addQuadCurve(to: CGPoint(x: w * 0.58, y: h * 0.95), control: CGPoint(x: w * 0.35, y: h * 1.05))
+            path.addLine(to: CGPoint(x: w * 0.38, y: h * 0.72))
+            for offset in [CGFloat(0.0), 0.1, 0.2] {
+                path.move(to: CGPoint(x: w * (0.22 + offset), y: h * 0.82))
+                path.addLine(to: CGPoint(x: w * (0.18 + offset), y: h * 0.96))
+            }
+        default:
+            path.move(to: CGPoint(x: w * 0.18, y: h * 0.7))
+            path.addQuadCurve(to: CGPoint(x: w * 0.75, y: h * 0.38), control: CGPoint(x: w * 0.26, y: h * 0.1))
+            path.addLine(to: CGPoint(x: w * 0.85, y: h * 0.83))
+            path.move(to: CGPoint(x: w * 0.38, y: h * 0.62))
+            path.addLine(to: CGPoint(x: w * 0.54, y: h * 0.88))
+        }
+        return path
+    }
+}
+
 private struct TextureArtwork: View {
     let style: String
 
@@ -398,6 +469,10 @@ private struct GeometryArtwork: Shape {
         case "openCircle":
             path.addArc(center: CGPoint(x: w / 2, y: h / 2), radius: min(w, h) * 0.38,
                         startAngle: .degrees(30), endAngle: .degrees(315), clockwise: false)
+        case "golden":
+            path.addRect(rect.insetBy(dx: w * 0.12, dy: h * 0.12))
+            line(CGPoint(x: w * 0.618, y: h * 0.12), CGPoint(x: w * 0.618, y: h * 0.88))
+            line(CGPoint(x: w * 0.12, y: h * 0.59), CGPoint(x: w * 0.618, y: h * 0.59))
         case "triangle":
             path.move(to: CGPoint(x: w / 2, y: h * 0.08))
             path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.88))

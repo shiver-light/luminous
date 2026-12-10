@@ -63,7 +63,7 @@
     "id": "texture-006",
     "type": "texture",
     "group": "texture",
-    "title": "柔软",
+    "title": "柔软的边缘",
     "hint": "观察时间如何改变质地。",
     "visual": {
       "style": "grain"
@@ -303,7 +303,7 @@
     "id": "texture-026",
     "type": "texture",
     "group": "texture",
-    "title": "斑驳",
+    "title": "剥落的色层",
     "hint": "让触感通过光线被看见。",
     "visual": {
       "style": "grain"

@@ -94,7 +94,7 @@ COLORS = split("""
 """)
 
 COLOR_PAIRS = split("""
-森林与阳光|冷与热|黑与白|海岸与沙滩|苔藓与砖瓦|琥珀与黛青|贝壳与雨云|桂花与薄荷|葡萄与乳白|栗壳与湖水|
+森林与阳光|冷色与暖色|黑与白|海岸与沙滩|苔藓与砖瓦|琥珀与黛青|贝壳与雨云|桂花与薄荷|葡萄与乳白|栗壳与湖水|
 蓝莓与落叶|月光与樱花|松针与晨雾|赤陶与麦田|山影与海盐|莓果与孔雀|亚麻与竹叶|晚霞与靛青|砂岩与薰衣草|云母与铜锈|
 珊瑚与泥土|冰川与柠檬|墨绿与燕麦|胭脂与青瓷|深梅与芦苇|河石与海棠|夜幕与青柠|胡桃与水洗蓝|杏花与烟草|松露与薄暮|
 深湖与霜叶|蜜桃与雨后青|沙丘与蓝灰|紫藤与石墨|春草与陶土|暮蓝与银杏|雾紫与杏仁|天空与橄榄|烟粉与森林|深海与麦芽
@@ -103,7 +103,7 @@ COLOR_PAIRS = split("""
 GEOMETRY = split("""
 圆形|三角形|正方形|长方形|平行线|交错的线|对称轴|重复的形状|螺旋|自由曲线|
 对角线|放射线|框中框|留白|三等分|弧线|折线|同心圆|波纹|网格|
-重叠|斜面|垂直|水平|不完整的圆|窄长的路|向心|一条边界|阶梯形|两点之间
+重叠|斜面|垂直|水平|不完整的圆|黄金分割|向心|一条边界|阶梯形|两点之间
 """)
 
 LIGHT = split("""
@@ -121,9 +121,9 @@ EMOTION = split("""
 """)
 
 TEXTURE = split("""
-粗糙|光滑|褶皱|透明|锈蚀|柔软|颗粒|磨损|湿润|干燥|
+粗糙|光滑|褶皱|透明|锈蚀|柔软的边缘|颗粒|磨损|湿润|干燥|
 起伏|裂纹|绒面|冰冷|温热|斑点|孔洞|纤维|剥落|磨砂|
-反光|哑光|层叠|松散|紧密|斑驳|潮湿|粉末|皮革|木纹|
+反光|哑光|层叠|松散|紧密|剥落的色层|潮湿|粉末|皮革|木纹|
 石纹|水痕|纸褶|金属光泽|细密|蓬松|坚硬|轻薄|沉重|有棱有角
 """)
 
@@ -183,7 +183,7 @@ NARRATIVE = split("""
 GEOMETRY_KEYS = split("""
 circle|triangle|square|rectangle|parallel|cross|mirror|repeat|spiral|curve|
 diagonal|radial|frame|empty|thirds|arc|zigzag|rings|wave|grid|
-overlap|diagonal|parallel|horizontal|openCircle|path|radial|border|steps|points
+overlap|diagonal|parallel|horizontal|openCircle|golden|radial|border|steps|points
 """)
 
 PAIR_COLOR_INDICES = [
@@ -276,6 +276,12 @@ def build():
         all_themes.extend(themes)
     if len(all_themes) != 880 or len({theme["id"] for theme in all_themes}) != 880:
         raise ValueError("catalog must contain 880 unique stable IDs")
+    if len({theme["title"] for theme in all_themes}) != 880:
+        raise ValueError("catalog must contain 880 distinct titles")
+    specials = [theme for theme in all_themes if theme["isSpecial"]]
+    if len(specials) != 6:
+        raise ValueError("special collection must contain six themes")
+    (SOURCE / "special.json").write_text(json.dumps(specials, ensure_ascii=False, indent=2) + "\n")
     BUNDLE.write_text(json.dumps(all_themes, ensure_ascii=False, separators=(",", ":")) + "\n")
     print("Built 880 themes across 14 categories")
 

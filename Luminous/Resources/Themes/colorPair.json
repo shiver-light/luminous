@@ -22,7 +22,7 @@
     "id": "colorPair-002",
     "type": "colorPair",
     "group": "color",
-    "title": "冷与热",
+    "title": "冷色与暖色",
     "hint": "让冷暖或明暗在同一画面里对话。",
     "visual": {
       "colors": [
@@ -30,8 +30,8 @@
         "#E63946"
       ],
       "colorNames": [
-        "冷",
-        "热"
+        "冷色",
+        "暖色"
       ]
     },
     "isSpecial": false,

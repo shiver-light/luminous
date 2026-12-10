@@ -84,6 +84,7 @@ final class LuminousTests: XCTestCase {
         ]
         XCTAssertEqual(themes.count, 880)
         XCTAssertTrue(ThemeCatalog.validate(themes))
+        XCTAssertEqual(Set(themes.map(\.title)).count, 880)
         for (type, count) in expected { XCTAssertEqual(themes.filter { $0.themeType == type }.count, count) }
         XCTAssertEqual(themes.filter { $0.isSpecial == true }.count, 6)
         XCTAssertTrue(themes.filter { $0.themeType == .color }.allSatisfy { $0.visual?.colors?.count == 1 })
@@ -91,6 +92,11 @@ final class LuminousTests: XCTestCase {
         XCTAssertTrue(themes.filter { $0.themeType == .color || $0.themeType == .colorPair }
             .allSatisfy { $0.visual?.colorNames?.count == $0.visual?.colors?.count })
         XCTAssertTrue(themes.filter { $0.themeType == .geometry }.allSatisfy { $0.visual?.geometry != nil })
+        for theme in themes where theme.themeType == .object {
+            let symbol = try XCTUnwrap(theme.visual?.object, "\(theme.id) 缺少物件线稿")
+            XCTAssertTrue(ObjectArtworkCatalog.customNames.contains(symbol) || UIImage(systemName: symbol) != nil,
+                          "\(theme.id) 无效图标：\(symbol)")
+        }
     }
 
     @MainActor func testEveryThemeTypeRendersFullCompactAndDetail() throws {
@@ -104,6 +110,12 @@ final class LuminousTests: XCTestCase {
                 renderer.scale = 1
                 XCTAssertNotNil(renderer.uiImage, "\(type.rawValue) \(size) 渲染失败")
             }
+        }
+        for name in ObjectArtworkCatalog.customNames {
+            let theme = try XCTUnwrap(themes.first { $0.visual?.object == name })
+            let renderer = ImageRenderer(content: InspirationThemeView(theme: theme, size: .compact)
+                .frame(width: 340, height: 100))
+            XCTAssertNotNil(renderer.uiImage, "\(name) 自定义线稿渲染失败")
         }
     }
 

@@ -2,7 +2,7 @@
 
 ## 内容与兼容
 
-内置 14 种主题，实际数量依次为 poetry 200、character 50、color 80、colorPair 40、geometry 30、light 30、emotion 50、texture 40、symbol 20、perspective 30、constraint 50、narrative 100、contrast 60、object 100，共 880 条。内容清单以 `scripts/build_themes.py` 为生成源；运行该脚本会重写 `Resources/Themes/` 的分类 JSON 及 App 打包的 `prompts.json`。每条主题保存稳定 ID、类型、分类组、标题、引导、结构化视觉参数、特别标记和内容版本；颜色参数另存色名与 HEX 数组。运行时资源加载校验 ID 唯一、色值与非空文字，资源完整性测试检查 14 类数量与必需视觉字段；坏资源回退到内置安全诗意命题。旧 `DailyPrompt` 的 ID、标题和引导保留，类型缺失时按 poetry 显示，照片与快门记录无需改动。
+内置 14 种主题，实际数量依次为 poetry 200、character 50、color 80、colorPair 40、geometry 30、light 30、emotion 50、texture 40、symbol 20、perspective 30、constraint 50、narrative 100、contrast 60、object 100，共 880 条，标题全库互不重复。内容清单以 `scripts/build_themes.py` 为生成源；运行该脚本会重写 `Resources/Themes/` 的分类 JSON、6 条特别主题的 `special.json` 及 App 打包的 `prompts.json`。每条主题保存稳定 ID、类型、分类组、标题、引导、结构化视觉参数、特别标记和内容版本；颜色参数另存色名与 HEX 数组。运行时资源加载校验 ID 唯一、色值与非空文字，资源完整性测试检查 14 类数量与必需视觉字段；坏资源回退到内置安全诗意命题。旧 `DailyPrompt` 的 ID、标题和引导保留，类型缺失时按 poetry 显示，照片与快门记录无需改动。
 
 ## 抽取规则
 
@@ -10,8 +10,8 @@
 
 ## 视觉
 
-页面延续暖白背景、墨绿主色和 24pt 边距。Full 显示分类、专属视觉、标题及引导；Compact 在 72–88pt 预览区之外保留分类和标题；Detail 在历史作品下方保留较小视觉标识。颜色主题使用真实纯色色块、双色左右拼接并展示色名与 HEX；几何用 SwiftUI Path/Shape 绘制，物件使用本地 SF Symbols 线稿；单字与数字采用自适应大字号衬线体；光影、情绪与质感使用静态抽象形状；对立关系左右分栏；诗意与故事使用无边框编辑式排版。所有类型均提供文字替代说明。已显影照片优先，待显影不显示照片。
+页面延续暖白背景、墨绿主色和 24pt 边距。Full 显示分类、专属视觉、标题及引导；Compact 在 72–88pt 预览区之外保留分类和标题；Detail 在历史作品下方保留较小视觉标识。颜色主题使用真实纯色色块、双色左右拼接并展示色名与 HEX；几何用 SwiftUI Path/Shape 绘制，物件优先使用本地 SF Symbols 线稿，对 iOS 17 缺少图标的围巾、贝壳、羽毛、桥和扫帚使用自绘 Path；单字与数字采用自适应大字号衬线体；光影、情绪与质感使用静态抽象形状；对立关系左右分栏；诗意与故事使用无边框编辑式排版。所有类型均提供文字替代说明。已显影照片优先，待显影不显示照片。
 
 ## 验证
 
-校验 14 类数量、ID 唯一、颜色格式、资源可解析、权重和特别概率配置。以可注入随机源测试去重、候选多样性及资源不足回退。14 类截图位于 `docs/screenshots/themes/`；`actual-home.png` 与 `actual-choice-home.png` 是实际模拟器首页，分类截图由 Debug 主题预览入口呈现同一套真实主题组件。iPhone SE 辅助字号布局见 `choice-se-accessibility.png`。真机拍摄仍沿用现有 `ShutterGate` 原子核销；主题视图不调用相机或存储服务。真机拍摄与显影截图仍需不消耗用户当日快门的独立验收机会。
+校验 14 类数量、ID 与标题唯一、颜色格式、资源可解析、权重和特别概率配置。以可注入随机源测试去重、候选多样性及资源不足回退。14 类截图位于 `docs/screenshots/themes/`；`actual-home.png` 与 `actual-choice-home.png` 是实际模拟器首页，`special.png` 与分类截图由 Debug 主题预览入口呈现同一套真实主题组件。iPhone SE 辅助字号布局见 `choice-se-accessibility.png`。真机拍摄仍沿用现有 `ShutterGate` 原子核销；主题视图不调用相机或存储服务。真机实拍与显影截图需要用户授权消耗一次当日快门，或改用专用测试设备。
