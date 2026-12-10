@@ -92,10 +92,15 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
                 }
                 let settings = AVCapturePhotoSettings()
                 settings.flashMode = self.output.supportedFlashModes.contains(self.flashMode) ? self.flashMode : .off
-                if let connection = self.output.connection(with: .video), let coordinator = self.rotationCoordinator {
-                    let angle = coordinator.videoRotationAngleForHorizonLevelCapture
-                    if connection.isVideoRotationAngleSupported(angle) {
-                        connection.videoRotationAngle = angle
+                if let connection = self.output.connection(with: .video) {
+                    if let coordinator = self.rotationCoordinator {
+                        let angle = coordinator.videoRotationAngleForHorizonLevelCapture
+                        if connection.isVideoRotationAngleSupported(angle) {
+                            connection.videoRotationAngle = angle
+                        }
+                    }
+                    if connection.isVideoMirroringSupported {
+                        connection.isVideoMirrored = (self.currentPosition == .front)
                     }
                 }
                 let id = UUID()
