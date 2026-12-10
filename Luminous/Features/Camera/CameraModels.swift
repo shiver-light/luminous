@@ -180,6 +180,17 @@ struct CameraCapabilities: Equatable, Sendable {
     func displayZoomFactor(forVideo videoZoom: CGFloat) -> CGFloat {
         clampedDisplayZoom(videoZoom / max(displayScaleDivisor, 0.1))
     }
+
+    var supportedAdvancedTools: [CameraAdvancedTool] {
+        CameraAdvancedTool.allCases.filter { tool in
+            switch tool {
+            case .manualFocus: return supportsManualFocus
+            case .whiteBalance: return supportsManualWhiteBalance
+            case .iso, .shutterSpeed: return supportsManualExposure
+            case .level, .timer: return true
+            }
+        }
+    }
 }
 
 enum CameraParameterPanel: Equatable, Sendable {
@@ -249,6 +260,9 @@ struct CameraControlState: Equatable, Sendable {
         }
         if activePanel == .zoom, capabilities.maxDisplayZoom <= capabilities.minDisplayZoom {
             activePanel = nil
+        }
+        if !capabilities.supportedAdvancedTools.contains(activeAdvancedTool) {
+            activeAdvancedTool = capabilities.supportedAdvancedTools.first ?? .level
         }
     }
 }

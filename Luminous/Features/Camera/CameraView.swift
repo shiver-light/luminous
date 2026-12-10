@@ -489,14 +489,7 @@ struct CameraView: View {
     }
 
     private func advancedToolSelector(viewModel: CameraViewModel) -> some View {
-        let tools = CameraAdvancedTool.allCases.filter { tool in
-            switch tool {
-            case .manualFocus: return viewModel.capabilities.supportsManualFocus
-            case .whiteBalance: return viewModel.capabilities.supportsManualWhiteBalance
-            case .iso, .shutterSpeed: return viewModel.capabilities.supportsManualExposure
-            default: return true
-            }
-        }
+        let tools = viewModel.capabilities.supportedAdvancedTools
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 16) {
                 ForEach(tools) { tool in

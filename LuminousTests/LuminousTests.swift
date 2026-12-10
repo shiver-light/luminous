@@ -929,6 +929,29 @@ final class LuminousTests: XCTestCase {
         XCTAssertTrue(state.isAutoExposure)
         XCTAssertTrue(state.isAutoFocus)
         XCTAssertEqual(state.flashMode, .off)
+
+        let noWBCaps = CameraCapabilities(
+            position: .back,
+            minDisplayZoom: 0.5,
+            maxDisplayZoom: 6.0,
+            displayScaleDivisor: 2.0,
+            zoomPresets: [CameraZoomPreset(displayFactor: 1.0, isOptical: true)],
+            supportedFlashModes: [.auto, .on, .off],
+            minEV: -2.0,
+            maxEV: 2.0,
+            minISO: 50,
+            maxISO: 800,
+            minExposureSeconds: 1.0 / 1000.0,
+            maxExposureSeconds: 0.25,
+            supportsManualFocus: false,
+            supportsManualWhiteBalance: false,
+            supportsManualExposure: true,
+            supportsFrontCamera: true
+        )
+        state.activeAdvancedTool = .whiteBalance
+        state.resetForCameraSwitch(capabilities: noWBCaps)
+        XCTAssertEqual(state.activeAdvancedTool, .iso)
+        XCTAssertFalse(noWBCaps.supportedAdvancedTools.contains(.whiteBalance))
     }
 
     @MainActor func testCameraControlsAndCancelledTimerDoNotConsumeShutter() async throws {
