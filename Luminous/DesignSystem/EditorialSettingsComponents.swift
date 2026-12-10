@@ -195,13 +195,17 @@ struct SettingsToggleRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Toggle(isOn: $isOn) {
+            HStack(alignment: .center, spacing: LuminousSpacing.medium) {
                 Text(title)
                     .font(.body)
                     .foregroundStyle(LuminousTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: LuminousSpacing.small)
+                Toggle(title, isOn: $isOn)
+                    .labelsHidden()
+                    .tint(LuminousTheme.toggleOn)
+                    .accessibilityLabel(title)
             }
-            .tint(LuminousTheme.toggleOn)
 
             if let subtitle {
                 Text(subtitle)

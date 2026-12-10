@@ -828,6 +828,54 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(restarted.todayState, .revealed)
     }
 
+    @MainActor func testSettingsViewModelClearsOnlyExportCacheAndTracksModes() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.gray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        let saved = try await storage.save(data: original)
+        _ = try await storage.export(data: original)
+
+        let suiteName = "LuminousTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let promptService = PromptService(context: container.mainContext, clock: FakeClock(Date(timeIntervalSince1970: 1_700_000_000)),
+                                          preferences: defaults)
+
+        let settings = SettingsViewModel(storage: storage, inspiration: promptService)
+        settings.refreshInspiration()
+        XCTAssertEqual(settings.todayMode, .serendipity)
+
+        settings.selectMode(.choice)
+        XCTAssertEqual(settings.preferredMode, .choice)
+        XCTAssertEqual(settings.todayMode, .serendipity)
+
+        await settings.refreshStorage()
+        XCTAssertGreaterThan(settings.exportCacheBytes, 0)
+
+        await settings.clearExportCache()
+        XCTAssertEqual(settings.exportCacheBytes, 0)
+        XCTAssertEqual(settings.cacheStatusMessage, "已清理临时导出缓存。")
+
+        // Original photo remains intact after clearing export cache.
+        let preservedOriginal = try await storage.image(named: saved.originalName)
+        XCTAssertEqual(preservedOriginal, original)
+
+        // Second clear reports empty cache feedback.
+        await settings.clearExportCache()
+        XCTAssertEqual(settings.cacheStatusMessage, "当前没有可清理的导出缓存。")
+
+        await settings.refreshPermissions()
+        XCTAssertFalse(settings.cameraPermissionStatus.isEmpty)
+        XCTAssertFalse(settings.photoLibraryPermissionStatus.isEmpty)
+        XCTAssertFalse(settings.notificationPermissionStatus.isEmpty)
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {

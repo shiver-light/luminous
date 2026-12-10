@@ -279,6 +279,8 @@
 
 2026-12-09 修正：显影设置显示完整的 24 小时制 `HH:mm`，并明确提示设定时间之后拍摄会立即显影；快门就绪状态也显示当前设定时间和本次拍摄将立即或延迟显影。新增设置页 UI 回归测试。真机字体与 VoiceOver 表现仍待人工检查。
 
+2026-12-10 Editorial Minimalism 设置重构：移除白色圆角卡片与传统导航栏，改用 `ScrollView` + `EditorialSettingsComponents`（`EditorialPageHeader`、`EditorialSectionHeader`、`SettingsNavigationRow`、`SettingsToggleRow`、`SettingsValueRow`、`SettingsActionRow`、`EditorialFooter`）与五个编号章节。合并显影时间为 `HH:mm` 等宽数字行及底部原生 24 小时制 `DatePicker` Sheet，延迟显影关闭时折叠子项并保留原配置。简化拍摄提示文案；异步计算本机占用与导出缓存大小（空缓存直接提示）；独立「隐私与权限」（读取真实相机/相册/通知权限状态）和「关于灵光摄影」（读取 Bundle 实际版本）子页面。iPhone 15 模拟器 34 项单元测试（含 `SettingsViewModel` 缓存清理与灵感模式测试）通过，6 张浅色模式截图（`docs/screenshots/settings/`）已视觉核验。
+
 ## 12. P9 集成测试与真机验证
 
 目标：确认完整业务闭环和异常恢复能力。

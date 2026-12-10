@@ -59,6 +59,7 @@ struct SettingsScreen: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("显影时间，\(formattedRevealTime)，晚于这个时间拍摄，将立即显影。")
+                            .accessibilityIdentifier("developmentTimeRow")
 
                             SettingsDivider()
 

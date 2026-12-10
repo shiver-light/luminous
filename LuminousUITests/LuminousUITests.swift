@@ -34,7 +34,8 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["时光"].exists)
         app.buttons["灵光"].tap()
         app.buttons["设置"].tap()
-        XCTAssertTrue(app.navigationBars["设置"].exists)
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorialBackButton"].exists)
     }
 
     func testDelayedRevealSettingsExplainLateCapture() throws {
@@ -42,8 +43,9 @@ final class LuminousUITests: XCTestCase {
         app.launchArguments += ["-delayReveal", "YES", "-revealHour", "2", "-revealMinute", "0"]
         app.launch()
         app.buttons["设置"].tap()
-        XCTAssertTrue(app.staticTexts["当天 02:00 显影"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["在这个时间之后拍摄，会立即显影。"].exists)
+        let timeRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "02:00")).firstMatch
+        XCTAssertTrue(timeRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "晚于这个时间拍摄，将立即显影。")).firstMatch.exists)
     }
 
     func testEditorialHomeAndFloatingNavigation() throws {
@@ -57,7 +59,88 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["时光"].exists)
         app.buttons["灵光"].tap()
         app.buttons["设置"].tap()
-        XCTAssertTrue(app.navigationBars["设置"].exists)
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+    }
+
+    func testDelayedRevealCollapsedByDefault() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["设置"].tap()
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        let delaySwitch = app.switches["延迟显影"]
+        XCTAssertTrue(delaySwitch.waitForExistence(timeout: 5))
+        XCTAssertFalse(isSwitchOn(delaySwitch))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "晚于这个时间拍摄，将立即显影。")).firstMatch.exists)
+        XCTAssertFalse(app.switches["显影完成提醒"].exists)
+        attachScreenshot(app, name: "settings-home-delay-off")
+    }
+
+    func testSettingsRedesignFlowsAndScreenshots() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-delayReveal", "YES", "-revealHour", "20", "-revealMinute", "0"]
+        app.launch()
+        app.buttons["设置"].tap()
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertFalse(app.descendants(matching: .any)["floatingTabBar"].isHittable)
+
+        let timeRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "20:00")).firstMatch
+        XCTAssertTrue(timeRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "晚于这个时间拍摄，将立即显影。")).firstMatch.exists)
+        attachScreenshot(app, name: "settings-home-delay-on")
+
+        // Open DevelopmentTimeSheet
+        timeRow.tap()
+        XCTAssertTrue(app.staticTexts["选择照片在当天揭晓的时间。"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "settings-time-picker")
+        app.buttons["完成显影时间选择"].tap()
+
+        // Navigate to Inspiration Mode
+        let inspirationRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "灵感模式")).firstMatch
+        XCTAssertTrue(inspirationRow.waitForExistence(timeout: 5))
+        inspirationRow.tap()
+        XCTAssertTrue(app.staticTexts["选择每日命题出现在你面前的节奏。"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "settings-inspiration-mode")
+        app.buttons["editorialBackButton"].tap()
+
+        // Navigate to Privacy & Permissions
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+        let privacyRow = app.buttons["隐私与权限"]
+        privacyRow.tap()
+        XCTAssertTrue(app.staticTexts["作品与命题仅保存在本机。"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "settings-privacy")
+        app.buttons["editorialBackButton"].tap()
+
+        // Navigate to About Luminous
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+        app.scrollViews.firstMatch.swipeUp()
+        let aboutRow = app.buttons["关于灵光摄影"]
+        XCTAssertTrue(aboutRow.waitForExistence(timeout: 5))
+        aboutRow.tap()
+        XCTAssertTrue(app.staticTexts["灵光摄影"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "settings-about")
+        app.buttons["editorialBackButton"].tap()
+    }
+
+    private func isSwitchOn(_ element: XCUIElement) -> Bool {
+        if let stringValue = element.value as? String {
+            return stringValue == "1" || stringValue.lowercased() == "true"
+        }
+        if let numberValue = element.value as? NSNumber {
+            return numberValue.intValue == 1
+        }
+        return false
+    }
+
+    private func attachScreenshot(_ app: XCUIApplication, name: String) {
+        let shot = app.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("luminous-settings-\(name).png")
+        try? shot.pngRepresentation.write(to: url)
     }
 
     func testFloatingNavigationLeavesCameraShutterVisible() throws {
