@@ -56,7 +56,11 @@ struct LuminousApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let sharedModelContainer, let inspirationViewModel {
+            if let themeType = ThemeScreenshotOptions.selectedType {
+                ThemeScreenshotScreen(themeType: themeType)
+            } else if ThemeScreenshotOptions.showsChoice {
+                ThemeScreenshotScreen(themeType: nil)
+            } else if let sharedModelContainer, let inspirationViewModel {
                 ContentView(viewModel: inspirationViewModel, cameraViewModel: cameraViewModel,
                             libraryViewModel: libraryViewModel, settingsViewModel: settingsViewModel)
                     .modelContainer(sharedModelContainer)
@@ -65,5 +69,25 @@ struct LuminousApp: App {
                                        description: Text("请保留 App 数据，稍后重试或联系支持。卸载 App 可能删除本机照片。"))
             }
         }
+    }
+}
+
+private enum ThemeScreenshotOptions {
+    static var selectedType: ThemeType? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-themePreviewType"), arguments.indices.contains(index + 1) else { return nil }
+        return ThemeType(rawValue: arguments[index + 1])
+        #else
+        return nil
+        #endif
+    }
+
+    static var showsChoice: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-themeChoicePreview")
+        #else
+        return false
+        #endif
     }
 }

@@ -61,14 +61,16 @@ enum ThemeType: String, CaseIterable, Codable {
 
 struct ThemeVisual: Codable, Equatable {
     var colors: [String]?
+    var colorNames: [String]?
     var geometry: String?
     var glyph: String?
     var style: String?
     var object: String?
 
-    init(colors: [String]? = nil, geometry: String? = nil, glyph: String? = nil,
+    init(colors: [String]? = nil, colorNames: [String]? = nil, geometry: String? = nil, glyph: String? = nil,
          style: String? = nil, object: String? = nil) {
         self.colors = colors
+        self.colorNames = colorNames
         self.geometry = geometry
         self.glyph = glyph
         self.style = style
@@ -76,7 +78,7 @@ struct ThemeVisual: Codable, Equatable {
     }
 }
 
-struct PhotoPrompt: Codable, Equatable {
+struct PhotoPrompt: Codable, Equatable, Identifiable {
     let id: String
     let title: String
     let hint: String

@@ -9,6 +9,10 @@
       "colors": [
         "#283618",
         "#DDA15E"
+      ],
+      "colorNames": [
+        "森林",
+        "阳光"
       ]
     },
     "isSpecial": false,
@@ -24,6 +28,10 @@
       "colors": [
         "#1D3557",
         "#E63946"
+      ],
+      "colorNames": [
+        "冷",
+        "热"
       ]
     },
     "isSpecial": false,
@@ -39,6 +47,10 @@
       "colors": [
         "#292929",
         "#EAE4D9"
+      ],
+      "colorNames": [
+        "黑",
+        "白"
       ]
     },
     "isSpecial": false,
@@ -54,6 +66,10 @@
       "colors": [
         "#4A8DB0",
         "#E7CFA8"
+      ],
+      "colorNames": [
+        "海岸",
+        "沙滩"
       ]
     },
     "isSpecial": false,
@@ -69,6 +85,10 @@
       "colors": [
         "#667C5C",
         "#A44A3F"
+      ],
+      "colorNames": [
+        "苔藓",
+        "砖瓦"
       ]
     },
     "isSpecial": false,
@@ -84,6 +104,10 @@
       "colors": [
         "#C8863C",
         "#41646B"
+      ],
+      "colorNames": [
+        "琥珀",
+        "黛青"
       ]
     },
     "isSpecial": false,
@@ -99,6 +123,10 @@
       "colors": [
         "#EAC9C1",
         "#7B858B"
+      ],
+      "colorNames": [
+        "贝壳",
+        "雨云"
       ]
     },
     "isSpecial": false,
@@ -114,6 +142,10 @@
       "colors": [
         "#D9B44A",
         "#A6C9B2"
+      ],
+      "colorNames": [
+        "桂花",
+        "薄荷"
       ]
     },
     "isSpecial": false,
@@ -129,6 +161,10 @@
       "colors": [
         "#755C78",
         "#F3EFE5"
+      ],
+      "colorNames": [
+        "葡萄",
+        "乳白"
       ]
     },
     "isSpecial": false,
@@ -144,6 +180,10 @@
       "colors": [
         "#75543D",
         "#5E9F94"
+      ],
+      "colorNames": [
+        "栗壳",
+        "湖水"
       ]
     },
     "isSpecial": false,
@@ -159,6 +199,10 @@
       "colors": [
         "#445A8C",
         "#D28149"
+      ],
+      "colorNames": [
+        "蓝莓",
+        "落叶"
       ]
     },
     "isSpecial": false,
@@ -174,6 +218,10 @@
       "colors": [
         "#C9D0D1",
         "#E8B9C3"
+      ],
+      "colorNames": [
+        "月光",
+        "樱花"
       ]
     },
     "isSpecial": false,
@@ -189,6 +237,10 @@
       "colors": [
         "#3D5A48",
         "#A5C3CF"
+      ],
+      "colorNames": [
+        "松针",
+        "晨雾"
       ]
     },
     "isSpecial": false,
@@ -204,6 +256,10 @@
       "colors": [
         "#C66D50",
         "#C6A052"
+      ],
+      "colorNames": [
+        "赤陶",
+        "麦田"
       ]
     },
     "isSpecial": false,
@@ -219,6 +275,10 @@
       "colors": [
         "#6F7771",
         "#F4F1E9"
+      ],
+      "colorNames": [
+        "山影",
+        "海盐"
       ]
     },
     "isSpecial": false,
@@ -234,6 +294,10 @@
       "colors": [
         "#9F4055",
         "#267D8A"
+      ],
+      "colorNames": [
+        "莓果",
+        "孔雀"
       ]
     },
     "isSpecial": false,
@@ -249,6 +313,10 @@
       "colors": [
         "#CDBD9F",
         "#729477"
+      ],
+      "colorNames": [
+        "亚麻",
+        "竹叶"
       ]
     },
     "isSpecial": false,
@@ -264,6 +332,10 @@
       "colors": [
         "#DE8D65",
         "#3D4C8A"
+      ],
+      "colorNames": [
+        "晚霞",
+        "靛青"
       ]
     },
     "isSpecial": false,
@@ -279,6 +351,10 @@
       "colors": [
         "#C9B59B",
         "#A99AC6"
+      ],
+      "colorNames": [
+        "砂岩",
+        "薰衣草"
       ]
     },
     "isSpecial": false,
@@ -294,6 +370,10 @@
       "colors": [
         "#B5B2A9",
         "#5B8B7F"
+      ],
+      "colorNames": [
+        "云母",
+        "铜锈"
       ]
     },
     "isSpecial": false,
@@ -309,6 +389,10 @@
       "colors": [
         "#E79C8C",
         "#80634E"
+      ],
+      "colorNames": [
+        "珊瑚",
+        "泥土"
       ]
     },
     "isSpecial": false,
@@ -324,6 +408,10 @@
       "colors": [
         "#B7D8E4",
         "#E7D85B"
+      ],
+      "colorNames": [
+        "冰川",
+        "柠檬"
       ]
     },
     "isSpecial": false,
@@ -339,6 +427,10 @@
       "colors": [
         "#223C33",
         "#E6DCC7"
+      ],
+      "colorNames": [
+        "墨绿",
+        "燕麦"
       ]
     },
     "isSpecial": false,
@@ -354,6 +446,10 @@
       "colors": [
         "#B44C63",
         "#91ADA4"
+      ],
+      "colorNames": [
+        "胭脂",
+        "青瓷"
       ]
     },
     "isSpecial": false,
@@ -369,6 +465,10 @@
       "colors": [
         "#563C58",
         "#C8BD81"
+      ],
+      "colorNames": [
+        "深梅",
+        "芦苇"
       ]
     },
     "isSpecial": false,
@@ -384,6 +484,10 @@
       "colors": [
         "#929A98",
         "#CF6A70"
+      ],
+      "colorNames": [
+        "河石",
+        "海棠"
       ]
     },
     "isSpecial": false,
@@ -399,6 +503,10 @@
       "colors": [
         "#46425E",
         "#A9BE63"
+      ],
+      "colorNames": [
+        "夜幕",
+        "青柠"
       ]
     },
     "isSpecial": false,
@@ -414,6 +522,10 @@
       "colors": [
         "#5E473A",
         "#7398AC"
+      ],
+      "colorNames": [
+        "胡桃",
+        "水洗蓝"
       ]
     },
     "isSpecial": false,
@@ -429,6 +541,10 @@
       "colors": [
         "#F6E7E0",
         "#A47C4B"
+      ],
+      "colorNames": [
+        "杏花",
+        "烟草"
       ]
     },
     "isSpecial": false,
@@ -444,6 +560,10 @@
       "colors": [
         "#77736C",
         "#C5A1A4"
+      ],
+      "colorNames": [
+        "松露",
+        "薄暮"
       ]
     },
     "isSpecial": false,
@@ -459,6 +579,10 @@
       "colors": [
         "#295C57",
         "#B65B50"
+      ],
+      "colorNames": [
+        "深湖",
+        "霜叶"
       ]
     },
     "isSpecial": false,
@@ -474,6 +598,10 @@
       "colors": [
         "#E8A478",
         "#6F9E9A"
+      ],
+      "colorNames": [
+        "蜜桃",
+        "雨后青"
       ]
     },
     "isSpecial": false,
@@ -489,6 +617,10 @@
       "colors": [
         "#DBC28F",
         "#748A9B"
+      ],
+      "colorNames": [
+        "沙丘",
+        "蓝灰"
       ]
     },
     "isSpecial": false,
@@ -504,6 +636,10 @@
       "colors": [
         "#9D87AC",
         "#4F5556"
+      ],
+      "colorNames": [
+        "紫藤",
+        "石墨"
       ]
     },
     "isSpecial": false,
@@ -519,6 +655,10 @@
       "colors": [
         "#8FAD72",
         "#B85C38"
+      ],
+      "colorNames": [
+        "春草",
+        "陶土"
       ]
     },
     "isSpecial": false,
@@ -534,6 +674,10 @@
       "colors": [
         "#457B9D",
         "#E9C46A"
+      ],
+      "colorNames": [
+        "暮蓝",
+        "银杏"
       ]
     },
     "isSpecial": false,
@@ -549,6 +693,10 @@
       "colors": [
         "#6D6875",
         "#F2E9D8"
+      ],
+      "colorNames": [
+        "雾紫",
+        "杏仁"
       ]
     },
     "isSpecial": false,
@@ -564,6 +712,10 @@
       "colors": [
         "#A8B6BF",
         "#808A51"
+      ],
+      "colorNames": [
+        "天空",
+        "橄榄"
       ]
     },
     "isSpecial": false,
@@ -579,6 +731,10 @@
       "colors": [
         "#D4A5A5",
         "#283618"
+      ],
+      "colorNames": [
+        "烟粉",
+        "森林"
       ]
     },
     "isSpecial": false,
@@ -594,6 +750,10 @@
       "colors": [
         "#264653",
         "#E9D8A6"
+      ],
+      "colorNames": [
+        "深海",
+        "麦芽"
       ]
     },
     "isSpecial": false,

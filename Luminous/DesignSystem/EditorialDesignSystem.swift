@@ -61,6 +61,34 @@ enum LuminousTypography {
 
 enum ThemeDisplaySize { case full, compact, detail }
 
+struct ThemeScreenshotScreen: View {
+    let themeType: ThemeType?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.large) {
+                Text("Luminous.")
+                    .font(LuminousTypography.brand)
+                    .foregroundStyle(LuminousTheme.ink)
+                if let themeType {
+                    InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.themeType == themeType }) ?? ThemeCatalog.fallback[0], size: .full)
+                } else {
+                    Text("选择今日灵光")
+                        .font(LuminousTypography.section)
+                    ForEach([ThemeType.color, .geometry, .character], id: \.self) { type in
+                        if let theme = ThemeCatalog.load().first(where: { $0.themeType == type }) {
+                            InspirationThemeView(theme: theme, size: .compact)
+                            LuminousTheme.divider.frame(height: 1)
+                        }
+                    }
+                }
+            }
+            .padding(LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper)
+    }
+}
+
 struct InspirationThemeView: View {
     let theme: PhotoPrompt
     let size: ThemeDisplaySize
@@ -79,6 +107,7 @@ struct InspirationThemeView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(type.chineseName)主题，\(theme.title)。\(theme.hint)")
+        .accessibilityIdentifier("inspirationTheme")
     }
 
     private var full: some View {
@@ -92,6 +121,21 @@ struct InspirationThemeView: View {
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .padding(.vertical, LuminousSpacing.small)
+            }
+            if type == .color || type == .colorPair {
+                HStack(spacing: LuminousSpacing.small) {
+                    ForEach(Array((theme.visual?.colors ?? []).enumerated()), id: \.offset) { index, hex in
+                        HStack(spacing: LuminousSpacing.unit) {
+                            Text((theme.visual?.colorNames ?? []).indices.contains(index) ? (theme.visual?.colorNames?[index] ?? "色彩 \(index + 1)") : "色彩 \(index + 1)")
+                                .foregroundStyle(LuminousTheme.ink)
+                            Text(hex)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(LuminousTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .font(LuminousTypography.eyebrow)
             }
             Text(theme.title)
                 .font(.system(size: type == .poetry || type == .narrative ? 34 : 30,
@@ -342,8 +386,13 @@ private struct GeometryArtwork: Shape {
         var path = Path()
         func line(_ a: CGPoint, _ b: CGPoint) { path.move(to: a); path.addLine(to: b) }
         switch name {
-        case "circle", "openCircle":
-            path.addEllipse(in: rect.insetBy(dx: w * 0.12, dy: h * 0.12))
+        case "circle":
+            let diameter = min(w, h) * 0.76
+            path.addEllipse(in: CGRect(x: (w - diameter) / 2, y: (h - diameter) / 2,
+                                       width: diameter, height: diameter))
+        case "openCircle":
+            path.addArc(center: CGPoint(x: w / 2, y: h / 2), radius: min(w, h) * 0.38,
+                        startAngle: .degrees(30), endAngle: .degrees(315), clockwise: false)
         case "triangle":
             path.move(to: CGPoint(x: w / 2, y: h * 0.08))
             path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.88))
@@ -359,8 +408,19 @@ private struct GeometryArtwork: Shape {
                 line(CGPoint(x: horizontal ? 0 : w * p, y: horizontal ? h * p : 0),
                      CGPoint(x: horizontal ? w : w * (p + 0.25), y: horizontal ? h * p : h))
             }
+        case "cross":
+            line(CGPoint(x: w * 0.15, y: h * 0.2), CGPoint(x: w * 0.85, y: h * 0.8))
+            line(CGPoint(x: w * 0.8, y: h * 0.15), CGPoint(x: w * 0.2, y: h * 0.85))
+        case "mirror":
+            line(CGPoint(x: w / 2, y: 0), CGPoint(x: w / 2, y: h))
+            path.addEllipse(in: CGRect(x: w * 0.1, y: h * 0.28, width: w * 0.23, height: h * 0.44))
+            path.addEllipse(in: CGRect(x: w * 0.67, y: h * 0.28, width: w * 0.23, height: h * 0.44))
         case "rings", "repeat", "overlap":
-            for i in 0..<3 { path.addEllipse(in: rect.insetBy(dx: w * CGFloat(i + 1) / 8, dy: h * CGFloat(i + 1) / 8)) }
+            for i in 0..<3 {
+                let diameter = min(w, h) * (0.82 - CGFloat(i) * 0.23)
+                path.addEllipse(in: CGRect(x: (w - diameter) / 2, y: (h - diameter) / 2,
+                                           width: diameter, height: diameter))
+            }
         case "grid", "thirds":
             for i in 1...2 {
                 let p = CGFloat(i) / 3
@@ -373,11 +433,33 @@ private struct GeometryArtwork: Shape {
                 line(CGPoint(x: w / 2, y: h / 2),
                      CGPoint(x: w / 2 + cos(a) * w * 0.43, y: h / 2 + sin(a) * h * 0.43))
             }
-        case "wave", "curve", "arc", "spiral":
+        case "spiral":
+            for step in 0...80 {
+                let angle = CGFloat(step) * .pi / 12
+                let radius = CGFloat(step) / 80 * min(w, h) * 0.43
+                let point = CGPoint(x: w / 2 + cos(angle) * radius, y: h / 2 + sin(angle) * radius)
+                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+        case "wave", "curve", "arc":
             path.move(to: CGPoint(x: w * 0.08, y: h * 0.72))
             path.addCurve(to: CGPoint(x: w * 0.92, y: h * 0.3),
                           control1: CGPoint(x: w * 0.38, y: -h * 0.1),
                           control2: CGPoint(x: w * 0.6, y: h * 1.1))
+        case "zigzag", "steps", "path":
+            let points: [CGPoint]
+            if name == "steps" {
+                points = [CGPoint(x: 0, y: h * 0.8), CGPoint(x: w * 0.3, y: h * 0.8),
+                          CGPoint(x: w * 0.3, y: h * 0.55), CGPoint(x: w * 0.6, y: h * 0.55),
+                          CGPoint(x: w * 0.6, y: h * 0.3), CGPoint(x: w, y: h * 0.3)]
+            } else if name == "path" {
+                points = [CGPoint(x: w * 0.35, y: h), CGPoint(x: w * 0.44, y: 0),
+                          CGPoint(x: w * 0.56, y: 0), CGPoint(x: w * 0.65, y: h)]
+            } else {
+                points = [CGPoint(x: 0, y: h * 0.7), CGPoint(x: w * 0.25, y: h * 0.25),
+                          CGPoint(x: w * 0.5, y: h * 0.7), CGPoint(x: w * 0.75, y: h * 0.25),
+                          CGPoint(x: w, y: h * 0.7)]
+            }
+            path.addLines(points)
         case "points":
             for i in 0..<3 { path.addEllipse(in: CGRect(x: w * CGFloat(i + 1) / 4, y: h / 2, width: 4, height: 4)) }
         default:

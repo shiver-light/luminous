@@ -215,10 +215,12 @@ OBJECT_ICONS = {
 
 def visual_for(kind, title, index):
     if kind == "color":
-        return {"colors": [COLORS[index].split(":", 1)[1]]}
+        name, color = COLORS[index].split(":", 1)
+        return {"colors": [color], "colorNames": [name]}
     if kind == "colorPair":
         a, b = PAIR_COLOR_INDICES[index]
-        return {"colors": [COLORS[a].split(":", 1)[1], COLORS[b].split(":", 1)[1]]}
+        return {"colors": [COLORS[a].split(":", 1)[1], COLORS[b].split(":", 1)[1]],
+                "colorNames": title.split("与", 1)}
     if kind == "geometry":
         return {"geometry": GEOMETRY_KEYS[index]}
     if kind == "character" or kind == "symbol":

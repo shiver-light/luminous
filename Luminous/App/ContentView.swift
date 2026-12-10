@@ -23,7 +23,7 @@ struct ContentView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar } }
                 .tabItem { Label("灵光", systemImage: "sparkles") }.tag(0)
                 .toolbar(.hidden, for: .tabBar)
-            NavigationStack { CameraScreen(viewModel: cameraViewModel, promptTitle: viewModel?.prompt?.title)
+            NavigationStack { CameraScreen(viewModel: cameraViewModel, theme: viewModel?.prompt)
                 .id(cameraResetVersion)
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0))
@@ -132,27 +132,21 @@ private struct InspirationScreen: View {
                     if viewModel?.mode == .choice, viewModel?.prompt == nil,
                        let candidates = viewModel?.candidates, !candidates.isEmpty {
                         VStack(alignment: .leading, spacing: LuminousSpacing.small) {
-                            Text("三个方向，选一个留给今天。")
+                            Text("选择今日灵光")
                                 .font(LuminousTypography.supporting)
                                 .foregroundStyle(LuminousTheme.muted)
                             ForEach(candidates, id: \.id) { candidate in
                                 Button { candidateToConfirm = candidate } label: {
-                                    HStack(alignment: .firstTextBaseline, spacing: LuminousSpacing.medium) {
-                                        Text(candidate.title)
-                                            .font(.system(size: promptSize * 0.75, weight: .regular, design: .serif))
-                                            .foregroundStyle(LuminousTheme.ink)
-                                        Spacer()
-                                        Image(systemName: "arrow.up.right")
-                                            .font(LuminousTypography.eyebrow)
-                                            .foregroundStyle(LuminousTheme.muted)
-                                    }
-                                    .frame(minHeight: 52)
-                                    .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
+                                    InspirationThemeView(theme: candidate, size: .compact)
+                                        .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("选择命题，\(candidate.title)")
+                                .accessibilityLabel("预览并选择，\(candidate.themeType.chineseName)主题，\(candidate.title)")
                             }
                         }
+                    } else if let theme = viewModel?.prompt {
+                        InspirationThemeView(theme: theme,
+                                             size: viewModel?.shutterState == nil ? .full : .detail)
                     } else {
                         Text(viewModel?.mode == .freestyle ? "今日，无题。" : viewModel?.prompt?.title ?? "今日命题读取中")
                             .font(.system(size: promptSize, weight: .regular, design: .serif))
@@ -166,17 +160,17 @@ private struct InspirationScreen: View {
                             .padding(.top, LuminousSpacing.small)
                     }
 
-                    TodayPhotoStage(
-                        state: viewModel?.shutterState,
-                        statusKnown: viewModel?.isStatusKnown == true,
-                        imageData: viewModel?.todayImage,
-                        revealAt: viewModel?.revealAt
-                    )
-                    .frame(height: viewModel?.mode == .choice && viewModel?.prompt == nil ?
-                           (compact ? 190 : 220) :
-                           min(max(geometry.size.width * (compact ? 0.61 : 0.76), compact ? 210 : 240),
-                               compact ? 240 : 300))
-                    .padding(.top, compact ? LuminousSpacing.small : LuminousSpacing.medium)
+                    if showsPhotoStage {
+                        TodayPhotoStage(
+                            state: viewModel?.shutterState,
+                            statusKnown: viewModel?.isStatusKnown == true,
+                            imageData: viewModel?.todayImage,
+                            revealAt: viewModel?.revealAt
+                        )
+                        .frame(height: min(max(geometry.size.width * (compact ? 0.61 : 0.76), compact ? 210 : 240),
+                                           compact ? 240 : 300))
+                        .padding(.top, compact ? LuminousSpacing.small : LuminousSpacing.medium)
+                    }
 
                     HStack(alignment: .center, spacing: LuminousSpacing.medium) {
                         VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
@@ -211,13 +205,27 @@ private struct InspirationScreen: View {
         }
         .background(LuminousTheme.paper)
         .task { await viewModel?.refresh() }
-        .confirmationDialog("确定今天选择「\(candidateToConfirm?.title ?? "")」？确认后不能更换。",
-                            isPresented: Binding(get: { candidateToConfirm != nil }, set: { if !$0 { candidateToConfirm = nil } })) {
-            Button("确认命题") {
-                if let id = candidateToConfirm?.id { Task { await viewModel?.confirm(candidateID: id) } }
-                candidateToConfirm = nil
+        .sheet(item: $candidateToConfirm) { candidate in
+            NavigationStack {
+                ScrollView {
+                    InspirationThemeView(theme: candidate, size: .full)
+                        .padding(LuminousSpacing.large)
+                }
+                .background(LuminousTheme.paper)
+                .navigationTitle("确认今日灵光")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("继续看看") { candidateToConfirm = nil }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("确认选定") {
+                            Task { await viewModel?.confirm(candidateID: candidate.id) }
+                            candidateToConfirm = nil
+                        }
+                    }
+                }
             }
-            Button("继续看看", role: .cancel) { candidateToConfirm = nil }
         }
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -225,6 +233,13 @@ private struct InspirationScreen: View {
     @MainActor private var dayNumber: String {
         guard let date = viewModel?.todayDate else { return "--" }
         return String(format: "%02d", Calendar.current.component(.day, from: date))
+    }
+
+    @MainActor private var showsPhotoStage: Bool {
+        guard viewModel?.shutterState == nil else { return true }
+        if viewModel?.mode == .choice, viewModel?.prompt == nil { return false }
+        guard let theme = viewModel?.prompt else { return true }
+        return theme.themeType == .poetry || theme.themeType == .narrative
     }
 
     @MainActor private var englishMonth: String {
@@ -238,16 +253,17 @@ private struct InspirationScreen: View {
 
 private struct CameraScreen: View {
     var viewModel: CameraViewModel?
-    var promptTitle: String?
+    var theme: PhotoPrompt?
     @AppStorage("shutterWarning") private var shutterWarning = true
     @State private var showingConfirmation = false
     @State private var showingZoomSlider = false
     var body: some View {
         VStack(spacing: 20) {
             HStack {
-                if let promptTitle {
-                    Text("今日命题：\(promptTitle)")
+                if let theme {
+                    Text("\(theme.themeType.chineseName) · \(theme.title)")
                         .font(.subheadline.weight(.medium))
+                        .accessibilityLabel("今日\(theme.themeType.chineseName)主题，\(theme.title)")
                 }
                 Spacer(minLength: 8)
                 if let viewModel, viewModel.isReady {
@@ -755,11 +771,15 @@ private struct PhotoDetailScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 280)
                 }
                 VStack(spacing: 4) {
-                    Text(viewModel?.selectedPrompt ?? "")
-                        .font(LuminousTypography.detailPrompt)
                     Text(viewModel?.selectedMode.title ?? "随机灵感")
                         .font(LuminousTypography.eyebrow)
                         .foregroundStyle(LuminousTheme.muted)
+                    if let theme = viewModel?.selectedTheme {
+                        InspirationThemeView(theme: theme, size: .detail)
+                    } else {
+                        Text(viewModel?.selectedPrompt ?? "无题")
+                            .font(LuminousTypography.detailPrompt)
+                    }
                     if let capturedAt = viewModel?.selectedArtwork?.capturedAt {
                         Text(capturedAt, format: .dateTime.year().month().day().hour().minute())
                             .font(LuminousTypography.supporting).foregroundStyle(.secondary)
@@ -1139,7 +1159,7 @@ private struct InspirationModeSettingsScreen: View {
 
 #Preview { ContentView(viewModel: nil, cameraViewModel: nil, libraryViewModel: nil, settingsViewModel: nil) }
 
-#Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil, promptTitle: nil) } }
+#Preview("相机状态") { NavigationStack { CameraScreen(viewModel: nil, theme: nil) } }
 #Preview("日历空状态") {
     NavigationStack { CalendarScreen(viewModel: nil, navigation: .constant(CalendarMonthNavigation())) }
 }
