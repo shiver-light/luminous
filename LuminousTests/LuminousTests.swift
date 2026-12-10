@@ -88,18 +88,22 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(themes.filter { $0.isSpecial == true }.count, 6)
         XCTAssertTrue(themes.filter { $0.themeType == .color }.allSatisfy { $0.visual?.colors?.count == 1 })
         XCTAssertTrue(themes.filter { $0.themeType == .colorPair }.allSatisfy { $0.visual?.colors?.count == 2 })
+        XCTAssertTrue(themes.filter { $0.themeType == .color || $0.themeType == .colorPair }
+            .allSatisfy { $0.visual?.colorNames?.count == $0.visual?.colors?.count })
         XCTAssertTrue(themes.filter { $0.themeType == .geometry }.allSatisfy { $0.visual?.geometry != nil })
     }
 
-    @MainActor func testEveryThemeTypeRendersCompactPreview() throws {
+    @MainActor func testEveryThemeTypeRendersFullCompactAndDetail() throws {
         let themes = ThemeCatalog.load()
         XCTAssertEqual(themes.count, 880)
         for type in ThemeType.allCases {
             let theme = try XCTUnwrap(themes.first { $0.themeType == type })
-            let renderer = ImageRenderer(content: InspirationThemeView(theme: theme, size: .compact)
-                .frame(width: 340, height: 100))
-            renderer.scale = 1
-            XCTAssertNotNil(renderer.uiImage, "\(type.rawValue) 渲染失败")
+            for size in [ThemeDisplaySize.full, .compact, .detail] {
+                let renderer = ImageRenderer(content: InspirationThemeView(theme: theme, size: size)
+                    .frame(width: 340, height: size == .full ? 560 : 100))
+                renderer.scale = 1
+                XCTAssertNotNil(renderer.uiImage, "\(type.rawValue) \(size) 渲染失败")
+            }
         }
     }
 

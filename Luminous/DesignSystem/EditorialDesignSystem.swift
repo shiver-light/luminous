@@ -59,31 +59,36 @@ enum LuminousTypography {
     static let eyebrow = Font.system(.caption, weight: .medium)
 }
 
-enum ThemeDisplaySize { case full, compact, detail }
+enum ThemeDisplaySize: Equatable { case full, compact, detail }
 
 struct ThemeScreenshotScreen: View {
     let themeType: ThemeType?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LuminousSpacing.large) {
-                Text("Luminous.")
-                    .font(LuminousTypography.brand)
-                    .foregroundStyle(LuminousTheme.ink)
-                if let themeType {
-                    InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.themeType == themeType }) ?? ThemeCatalog.fallback[0], size: .full)
-                } else {
-                    Text("选择今日灵光")
-                        .font(LuminousTypography.section)
-                    ForEach([ThemeType.color, .geometry, .character], id: \.self) { type in
-                        if let theme = ThemeCatalog.load().first(where: { $0.themeType == type }) {
-                            InspirationThemeView(theme: theme, size: .compact)
-                            LuminousTheme.divider.frame(height: 1)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: LuminousSpacing.large) {
+                    Text("Luminous.")
+                        .font(LuminousTypography.brand)
+                        .foregroundStyle(LuminousTheme.ink)
+                        .id("top")
+                    if let themeType {
+                        InspirationThemeView(theme: ThemeCatalog.load().first(where: { $0.themeType == themeType }) ?? ThemeCatalog.fallback[0], size: .full)
+                    } else {
+                        Text("选择今日灵光")
+                            .font(LuminousTypography.section)
+                        ForEach([ThemeType.color, .geometry, .character], id: \.self) { type in
+                            if let theme = ThemeCatalog.load().first(where: { $0.themeType == type }) {
+                                InspirationThemeView(theme: theme, size: .compact)
+                                LuminousTheme.divider.frame(height: 1)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(LuminousSpacing.large)
             }
-            .padding(LuminousSpacing.large)
+            .onAppear { proxy.scrollTo("top", anchor: .top) }
         }
         .background(LuminousTheme.paper)
     }
@@ -211,7 +216,7 @@ private struct ThemeArtwork: View {
             ZStack {
                 switch type {
                 case .color:
-                    colorArtwork
+                    colorArtwork(width: geometry.size.width)
                 case .colorPair:
                     HStack(spacing: 0) {
                         (colors.first ?? LuminousTheme.moss)
@@ -271,9 +276,9 @@ private struct ThemeArtwork: View {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var colorArtwork: some View {
+    @ViewBuilder private func colorArtwork(width: CGFloat) -> some View {
         colors.first ?? LuminousTheme.moss
-        if let hex = theme.visual?.colors?.first {
+        if width >= 160, let hex = theme.visual?.colors?.first {
             Text(hex)
                 .font(.system(.caption, design: .monospaced))
                 .foregroundStyle((colors.first ?? .white).isLightThemeColor ? LuminousTheme.ink : .white)
