@@ -43,6 +43,13 @@ enum ThemeType: String, CaseIterable, Codable {
         }
     }
 
+    var englishName: String {
+        switch self {
+        case .colorPair: "COLOR PAIR"
+        default: rawValue.uppercased()
+        }
+    }
+
     var group: String {
         switch self {
         case .poetry: "poetry"
@@ -411,6 +418,8 @@ final class InspirationViewModel {
     var errorMessage: String?
     var shutterState: ShutterState?
     var todayDate: Date
+    var todayKey: String
+    var todayCapturedAt: Date?
     var todayImage: Data?
     var revealAt: Date?
     var isStatusKnown = false
@@ -441,6 +450,7 @@ final class InspirationViewModel {
         self.storage = storage
         self.clock = clock
         todayDate = clock.now
+        todayKey = DayKeyProvider().key(for: clock.now)
     }
 
     func refresh() async {
@@ -484,6 +494,8 @@ final class InspirationViewModel {
             }
             guard !Task.isCancelled, version == refreshVersion else { return }
             todayDate = now
+            todayKey = key
+            todayCapturedAt = artwork?.capturedAt
             prompt = daily.selectedPrompt
             mode = daily.mode
             candidates = daily.candidates

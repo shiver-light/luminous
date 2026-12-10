@@ -1237,6 +1237,155 @@ final class LuminousTests: XCTestCase {
         XCTAssertFalse(MomentArchiveSettings.saveExactLocation(defaults))
     }
 
+    func testAdaptiveRevealedPhotoSizingAcrossFormats() {
+        let availableWidth: CGFloat = 345
+        let maxHeight: CGFloat = 440
+
+        // Portrait 3:4
+        let portrait = AdaptiveRevealedPhotoView.fittedSize(
+            for: CGSize(width: 3000, height: 4000),
+            availableWidth: availableWidth,
+            maxHeight: maxHeight
+        )
+        XCTAssertEqual(portrait.width / portrait.height, 0.75, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(portrait.width, availableWidth + 0.01)
+        XCTAssertLessThanOrEqual(portrait.height, maxHeight + 0.01)
+
+        // Landscape 4:3
+        let landscape = AdaptiveRevealedPhotoView.fittedSize(
+            for: CGSize(width: 4000, height: 3000),
+            availableWidth: availableWidth,
+            maxHeight: maxHeight
+        )
+        XCTAssertEqual(landscape.width, availableWidth, accuracy: 0.01)
+        XCTAssertEqual(landscape.height, availableWidth * 0.75, accuracy: 0.01)
+
+        // Square 1:1
+        let square = AdaptiveRevealedPhotoView.fittedSize(
+            for: CGSize(width: 2000, height: 2000),
+            availableWidth: availableWidth,
+            maxHeight: maxHeight
+        )
+        XCTAssertEqual(square.width, availableWidth, accuracy: 0.01)
+        XCTAssertEqual(square.height, availableWidth, accuracy: 0.01)
+
+        // Classic 600 Polaroid (1760 x 2140)
+        let polaroid = AdaptiveRevealedPhotoView.fittedSize(
+            for: CGSize(width: 1760, height: 2140),
+            availableWidth: availableWidth,
+            maxHeight: maxHeight
+        )
+        XCTAssertEqual(polaroid.width / polaroid.height, 1760.0 / 2140.0, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(polaroid.height, maxHeight + 0.01)
+
+        // Instax Mini (1080 x 1728)
+        let instax = AdaptiveRevealedPhotoView.fittedSize(
+            for: CGSize(width: 1080, height: 1728),
+            availableWidth: availableWidth,
+            maxHeight: maxHeight
+        )
+        XCTAssertEqual(instax.width / instax.height, 1080.0 / 1728.0, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(instax.height, maxHeight + 0.01)
+    }
+
+    @MainActor func testHomeStatesOffscreenRendering() throws {
+        let outDir = URL(fileURLWithPath: "/tmp/luminous-home-previews")
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+        func makeSampleImage(size: CGSize, paperBorder: Bool = false) -> UIImage {
+            UIGraphicsImageRenderer(size: size).image { ctx in
+                if paperBorder {
+                    UIColor(red: 0.965, green: 0.953, blue: 0.922, alpha: 1).setFill()
+                    ctx.fill(CGRect(origin: .zero, size: size))
+                    let insetX = size.width * 0.0625
+                    let insetTop = size.width * 0.0625
+                    let insetBottom = size.height * 0.21
+                    let photoRect = CGRect(x: insetX, y: insetTop,
+                                           width: size.width - insetX * 2,
+                                           height: size.height - insetTop - insetBottom)
+                    UIColor(red: 0.34, green: 0.44, blue: 0.38, alpha: 1).setFill()
+                    ctx.fill(photoRect)
+                } else {
+                    UIColor(red: 0.38, green: 0.48, blue: 0.42, alpha: 1).setFill()
+                    ctx.fill(CGRect(origin: .zero, size: size))
+                }
+            }
+        }
+
+        let cases: [(String, UIImage, String, String)] = [
+            ("home-revealed-portrait.png", makeSampleImage(size: CGSize(width: 900, height: 1200)), "寂静", "18:00 · 情绪 / EMOTION"),
+            ("home-revealed-landscape.png", makeSampleImage(size: CGSize(width: 1200, height: 900)), "光影之间", "17:20 · 光影 / LIGHT"),
+            ("home-revealed-polaroid.png", makeSampleImage(size: CGSize(width: 880, height: 1070), paperBorder: true), "无题", "16:45 · UNTITLED"),
+            ("home-revealed-instax.png", makeSampleImage(size: CGSize(width: 540, height: 864), paperBorder: true), "归途", "19:10 · 故事 / NARRATIVE")
+        ]
+
+        for (filename, img, title, annotation) in cases {
+            let preview = VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Luminous.").font(LuminousTypography.brand).foregroundStyle(LuminousTheme.ink)
+                    Spacer()
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 19)).foregroundStyle(LuminousTheme.ink)
+                }
+                .padding(.bottom, 12)
+                HStack(alignment: .lastTextBaseline, spacing: 12) {
+                    Text("10").font(.system(size: 50, weight: .light, design: .serif)).foregroundStyle(LuminousTheme.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("December")
+                        Text("Thursday")
+                    }
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+                }
+                Rectangle().fill(LuminousTheme.divider).frame(height: 1).padding(.vertical, 12)
+                Text("TODAY'S FRAME / 今日作品")
+                    .font(.system(size: 11, weight: .medium)).tracking(1.2)
+                    .foregroundStyle(LuminousTheme.muted).padding(.bottom, 14)
+                AdaptiveRevealedPhotoView(image: img, availableWidth: 345, maxHeight: 420)
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(title).font(.system(size: 26, weight: .regular, design: .serif)).foregroundStyle(LuminousTheme.ink)
+                        Text(annotation).font(.footnote.monospacedDigit()).foregroundStyle(LuminousTheme.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.system(size: 16)).foregroundStyle(LuminousTheme.ink)
+                }
+                .padding(.top, 14)
+                Rectangle().fill(LuminousTheme.divider).frame(height: 0.8).padding(.vertical, 14)
+                Text("今天的世界，已被收藏。").font(LuminousTypography.supporting).foregroundStyle(LuminousTheme.muted)
+            }
+            .padding(24)
+            .frame(width: 393, alignment: .leading)
+            .background(LuminousTheme.paper)
+
+            let renderer = ImageRenderer(content: preview)
+            renderer.scale = 2.0
+            let rendered = try XCTUnwrap(renderer.uiImage)
+            let data = try XCTUnwrap(rendered.pngData())
+            try data.write(to: outDir.appendingPathComponent(filename))
+        }
+
+        let pendingPreview = VStack(alignment: .leading, spacing: 0) {
+            Text("PENDING REVEAL / 等待显影")
+                .font(.system(size: 11, weight: .medium)).tracking(1.2)
+                .foregroundStyle(LuminousTheme.muted).padding(.bottom, 14)
+            TodayPhotoStage(
+                state: .pendingReveal,
+                statusKnown: true,
+                imageData: nil,
+                revealAt: Date(timeIntervalSince1970: 1_700_000_000)
+            )
+            .frame(width: 345, height: 230)
+        }
+        .padding(24)
+        .frame(width: 393, alignment: .leading)
+        .background(LuminousTheme.paper)
+
+        let pendingRenderer = ImageRenderer(content: pendingPreview)
+        pendingRenderer.scale = 2.0
+        let pendingImage = try XCTUnwrap(pendingRenderer.uiImage)
+        try XCTUnwrap(pendingImage.pngData()).write(to: outDir.appendingPathComponent("home-pending-reveal.png"))
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {

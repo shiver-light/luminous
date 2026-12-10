@@ -414,7 +414,17 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [ ] **阻塞项（WeatherKit）**：当前工程与开发者账号未配置 `com.apple.developer.weatherkit` Entitlement/Capability，无法直接获取真实 WeatherKit 天气，已降级为 `.unavailable` 并自动隐藏天气章节（不伪造数据，不阻塞拍摄）。
 - [ ] **待真机验证**：真机传感器罗盘/姿态方向精度、实际拍摄后 EXIF 读出、WeatherKit Capability 启用后的天气补全，以及有实拍照片时的 `PhotoDetailView` / `MomentArchiveView` / 分享模板真机视觉验收。
 
-## 19. 当前未决事项
+## 19. P16 首页拍摄完成状态视觉重构
+
+状态：已实现待真机实拍验证（2026-12-10）。
+
+- [x] 更新 `docs/UI.md` 与 `docs/ROADMAP.md` 中首页三态信息层级与自适应照片容器规范。
+- [x] 重构 `TodayPhotoStage`：移除 `pendingReveal` 与 `revealed` 的墨绿色（`filmSurface`）填充背景，待显影改为暖白纸张细线占位，已显影通过 `AdaptiveRevealedPhotoView.fittedSize(for:availableWidth:maxHeight:)` 按最终渲染尺寸等比自适应，支持竖幅、横幅、正方形及 Polaroid / Instax 相纸且不裁剪、不拉伸、不添加双重相框。
+- [x] 重构 `InspirationScreen` 三态布局：未拍摄保持完整灵感体验；待显影聚焦纸张占位与预计时间；已显影呈现杂志式 `TODAY'S FRAME / 今日作品`，以当日命题作为衬线作品标题（自由模式显示「无题」），搭配 `HH:mm · 类型 / TYPE` 注释与轻量 `↗` 入口直接跳转 `PhotoDetailView`，底部保留「今天的世界，已被收藏。」。
+- [x] 新增单元测试（`testAdaptiveRevealedPhotoSizingAcrossFormats`、`testHomeStatesOffscreenRendering`），46 项 `LuminousTests` 全部通过；目视检查 `docs/screenshots/home/` 下 5 张离屏渲染截图（竖幅、横幅、Polaroid、Instax、待显影）。
+- [ ] **待真机验证**：在真实 iPhone 完成实际拍摄、延迟显影倒计时到达及重启恢复后的首页实拍三态体验与小屏/大字号动态布局验收。
+
+## 20. 当前未决事项
 
 - [ ] 确定正式 Bundle ID。
 - [ ] 确定用于正式发布的开发者账号类型和 Team ID；当前仅验证了用户选择的真机开发团队。
