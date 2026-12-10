@@ -24,6 +24,7 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     private var delegate: PhotoDelegate?
     private var currentCapabilities = CameraCapabilities.fallback()
     private var activeFilmPreset: CameraFilmPreset = .original
+    private var videoIsFront = false
     private var previewFrameHandler: (@MainActor @Sendable (CGImage?) -> Void)?
 
     private let parameterLock = NSLock()
@@ -154,7 +155,10 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
                 self.session.addInput(newInput)
                 if let videoConnection = self.videoOutput.connection(with: .video),
                    videoConnection.isVideoMirroringSupported {
-                    videoConnection.isVideoMirrored = (position == .front)
+                    videoConnection.isVideoMirrored = false
+                }
+                self.videoQueue.async {
+                    self.videoIsFront = (position == .front)
                 }
                 self.device = newDevice
                 self.currentInput = newInput
@@ -444,6 +448,9 @@ extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         var image = CIImage(cvPixelBuffer: pixelBuffer).oriented(.right)
+        if videoIsFront {
+            image = image.oriented(.upMirrored)
+        }
         if let profile = activeFilmPreset.filmProfile {
             if let cgImage = FilmEngine.shared.renderCGImage(
                 image,
