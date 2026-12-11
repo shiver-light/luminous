@@ -44,6 +44,9 @@ interface DailyPromptDao {
 
     @Update
     suspend fun update(entity: DailyPromptEntity)
+
+    @Query("DELETE FROM daily_prompts WHERE dayKey = :dayKey")
+    suspend fun deleteByDayKey(dayKey: String)
 }
 
 @Dao

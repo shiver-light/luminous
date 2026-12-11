@@ -63,6 +63,7 @@ private val WEEKDAY_HEADERS = listOf("日", "一", "二", "三", "四", "五", "
 fun JournalScreen(
     viewModel: JournalViewModel,
     onOpenSettings: () -> Unit,
+    onNavigateHome: () -> Unit,
     onOpenPhotoDetail: (String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -235,8 +236,7 @@ fun JournalScreen(
         SecretLetterDialog(
             onReexpose = { confirmReexpose = true },
             onReselectTheme = {
-                viewModel.dismissEasterEgg()
-                onOpenSettings()
+                viewModel.resetTodayTheme(onResetComplete = onNavigateHome)
             },
             onDismiss = { viewModel.dismissEasterEgg() },
         )

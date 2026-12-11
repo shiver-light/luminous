@@ -96,6 +96,12 @@ fun LuminousNavHost(
                     JournalScreen(
                         viewModel = journalViewModel,
                         onOpenSettings = { navController.navigate(LuminousRoute.Settings.route) },
+                        onNavigateHome = {
+                            navController.navigate(LuminousRoute.Home.route) {
+                                popUpTo(LuminousRoute.Home.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
                         onOpenPhotoDetail = { dayKey ->
                             navController.navigate(LuminousRoute.PhotoDetail.routeFor(dayKey))
                         },

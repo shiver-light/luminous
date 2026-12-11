@@ -102,6 +102,7 @@ interface PromptStore {
     suspend fun getRecent(limit: Int): List<DailyPromptRecord>
     suspend fun insert(record: DailyPromptRecord)
     suspend fun update(record: DailyPromptRecord)
+    suspend fun deleteByDayKey(dayKey: String)
 }
 
 class RoomPromptStore(private val dao: DailyPromptDao) : PromptStore {
@@ -119,6 +120,10 @@ class RoomPromptStore(private val dao: DailyPromptDao) : PromptStore {
 
     override suspend fun update(record: DailyPromptRecord) {
         dao.update(record.toEntity())
+    }
+
+    override suspend fun deleteByDayKey(dayKey: String) {
+        dao.deleteByDayKey(dayKey)
     }
 
     private fun DailyPromptEntity.toRecord(): DailyPromptRecord {
@@ -213,6 +218,12 @@ class PromptService(
         )
         store.update(updated)
         return updated
+    }
+
+    suspend fun regenerateToday(): DailyPromptRecord {
+        val key = dayKeys.key(clock.now())
+        store.deleteByDayKey(key)
+        return today()
     }
 
     override suspend fun validateBeforeClaim(dayKey: String): Boolean {

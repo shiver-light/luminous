@@ -40,6 +40,10 @@ private class InMemoryPromptStore : PromptStore {
     override suspend fun update(record: DailyPromptRecord) {
         records[record.dayKey] = record
     }
+
+    override suspend fun deleteByDayKey(dayKey: String) {
+        records.remove(dayKey)
+    }
 }
 
 class PromptAndCalendarTest {

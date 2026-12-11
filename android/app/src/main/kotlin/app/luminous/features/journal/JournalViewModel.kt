@@ -124,6 +124,14 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         }
     }
 
+    fun resetTodayTheme(onResetComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { container.promptService.regenerateToday() }
+            _uiState.value = _uiState.value.copy(showEasterEgg = false)
+            onResetComplete()
+        }
+    }
+
     private suspend fun loadMonth() {
         val selected = navigation.selected
         val current = navigation.currentMonth()
