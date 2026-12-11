@@ -138,7 +138,7 @@ struct TimeExceptionPalette {
     }
 }
 
-struct TimeExceptionLetter: View {
+@MainActor struct TimeExceptionLetter: View {
     let reduceMotion: Bool
     let selection: TimeExceptionSelection
     let appearance: LuminousAppearance

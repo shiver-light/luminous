@@ -421,6 +421,9 @@ final class LuminousUITests: XCTestCase {
         app.launch()
         for id in 1...6 {
             let card = app.buttons["galleryDismissal\(String(format: "%02d", id))"]
+            for _ in 0..<8 where !card.exists {
+                app.scrollViews.firstMatch.swipeUp()
+            }
             XCTAssertTrue(card.waitForExistence(timeout: 5))
             card.tap()
             let dismiss = app.buttons["timeExceptionDismiss"]
