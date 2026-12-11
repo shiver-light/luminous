@@ -9,11 +9,12 @@ struct ContentView: View {
     var libraryViewModel: LibraryViewModel?
     var settingsViewModel: SettingsViewModel?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppearanceStore.self) private var appearanceStore
     @State private var selection = 0
     @State private var calendarNavigation = CalendarMonthNavigation()
     @State private var showingDebugMenu = false
     #if DEBUG
-    @State private var timeExceptionQuote = ""
+    @State private var timeExceptionSelection: TimeExceptionSelection?
     @State private var showingDebugConfirmation = false
     @State private var debugAction: DebugEasterEggAction = .shutter
     #endif
@@ -39,7 +40,7 @@ struct ContentView: View {
                                              showingDebugMenu: $showingDebugMenu,
                                              onTimeExceptionUnlocked: {
                                                  #if DEBUG
-                                                 timeExceptionQuote = TimeExceptionQuoteStore.nextForPresentation()
+                                                 timeExceptionSelection = TimeExceptionContentStore.nextForPresentation()
                                                  withAnimation(.easeOut(duration: 0.25)) { showingDebugMenu = true }
                                                  #endif
                                              })
@@ -53,9 +54,10 @@ struct ContentView: View {
         .toolbar(.hidden, for: .tabBar)
         #if DEBUG
         .overlay {
-            if showingDebugMenu {
+            if showingDebugMenu, let timeExceptionSelection {
                 TimeExceptionLetter(reduceMotion: UIAccessibility.isReduceMotionEnabled,
-                                    quote: timeExceptionQuote) {
+                                    selection: timeExceptionSelection,
+                                    appearance: appearanceStore.current) {
                     chooseDebugAction(.shutter)
                 } onReselect: {
                     chooseDebugAction(.inspiration)

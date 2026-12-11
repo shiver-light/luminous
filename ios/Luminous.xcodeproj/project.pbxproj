@@ -60,6 +60,8 @@
 		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
 		B20000000000000000000007 /* DesignSystem/EditorialSettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000008 /* DesignSystem/EditorialSettingsComponents.swift */; };
 		E00000000000000000000001 /* TimeExceptionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000002 /* TimeExceptionPresentation.swift */; };
+		E0000000000000000000000D /* TimeExceptionContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000000E /* TimeExceptionContent.swift */; };
+		E0000000000000000000000F /* TimeExceptionGalleryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000010 /* TimeExceptionGalleryScreen.swift */; };
 		E00000000000000000000003 /* easter_egg_tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000004 /* easter_egg_tick.wav */; };
 		E00000000000000000000005 /* easter_egg_deep_tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000006 /* easter_egg_deep_tick.wav */; };
 		E00000000000000000000007 /* easter_egg_clockwork.wav in Resources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000008 /* easter_egg_clockwork.wav */; };
@@ -89,6 +91,8 @@
 		4D5B235830C7F5AD00AC1325 /* App/LuminousApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/LuminousApp.swift; sourceTree = "<group>"; };
 		4D5B235A30C7F5AD00AC1325 /* App/ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ContentView.swift; sourceTree = "<group>"; };
 		E00000000000000000000002 /* TimeExceptionPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionPresentation.swift; sourceTree = "<group>"; };
+		E0000000000000000000000E /* TimeExceptionContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionContent.swift; sourceTree = "<group>"; };
+		E00000000000000000000010 /* TimeExceptionGalleryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionGalleryScreen.swift; sourceTree = "<group>"; };
 		E00000000000000000000004 /* easter_egg_tick.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Resources/Sounds/easter_egg_tick.wav; sourceTree = "<group>"; };
 		E00000000000000000000006 /* easter_egg_deep_tick.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Resources/Sounds/easter_egg_deep_tick.wav; sourceTree = "<group>"; };
 		E00000000000000000000008 /* easter_egg_clockwork.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Resources/Sounds/easter_egg_clockwork.wav; sourceTree = "<group>"; };
@@ -199,6 +203,8 @@
 				4D5B235830C7F5AD00AC1325 /* App/LuminousApp.swift */,
 				4D5B235A30C7F5AD00AC1325 /* App/ContentView.swift */,
 				E00000000000000000000002 /* TimeExceptionPresentation.swift */,
+				E0000000000000000000000E /* TimeExceptionContent.swift */,
+				E00000000000000000000010 /* TimeExceptionGalleryScreen.swift */,
 				E00000000000000000000004 /* easter_egg_tick.wav */,
 				E00000000000000000000006 /* easter_egg_deep_tick.wav */,
 				E00000000000000000000008 /* easter_egg_clockwork.wav */,
@@ -422,6 +428,8 @@
 			files = (
 				4D5B235B30C7F5AD00AC1325 /* App/ContentView.swift in Sources */,
 				E00000000000000000000001 /* TimeExceptionPresentation.swift in Sources */,
+				E0000000000000000000000D /* TimeExceptionContent.swift in Sources */,
+				E0000000000000000000000F /* TimeExceptionGalleryScreen.swift in Sources */,
 				4D5B235D30C7F5AD00AC1325 /* Models/Item.swift in Sources */,
 				4D5B235930C7F5AD00AC1325 /* App/LuminousApp.swift in Sources */,
 				A10000000000000000000001 /* Services/PromptService.swift in Sources */,

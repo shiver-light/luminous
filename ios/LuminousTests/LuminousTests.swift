@@ -331,29 +331,84 @@ final class LuminousTests: XCTestCase {
         }
     }
 
-    func testTimeExceptionQuotesStartWithSpecifiedLineThenCycleWithoutAdjacentRepeat() {
-        let suite = "TimeExceptionQuotes-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = TimeExceptionQuoteStore(defaults: defaults, randomIndex: { _ in 0 })
-        XCTAssertEqual(store.next(), "你偶尔也能改变时间。")
-        var previous = TimeExceptionQuoteStore.quotes[3]
-        for _ in 0..<30 {
-            let quote = store.next()
-            XCTAssertTrue(TimeExceptionQuoteStore.quotes.contains(quote))
-            XCTAssertNotEqual(quote, previous)
-            previous = quote
-        }
-        XCTAssertNotEqual(TimeExceptionQuoteStore(defaults: defaults, randomIndex: { _ in 0 }).next(), previous)
+    func testTimeExceptionContentPreservesAllTwelveLinesAndSixDismissals() {
+        XCTAssertEqual(TimeExceptionMonologue.all.map(\.text), [
+            "不如我哋由頭嚟過。", "Meet me in Montauk.", "今度は今度。今は今。",
+            "Pas de souvenirs. Pas de projets.", "没有人知道今天发生过两次。", "今天，可以再发生一次。",
+            "世界刚刚走了一会儿神。", "我们在时间之外见面。",
+            "为了寻找你，我搬进鸟的眼睛，经常盯着路过的风。",
+            "如果有多一張船飛，你會唔會同我一齊走？",
+            "Baby, you are gonna miss that plane.",
+            "如果记忆也是一个罐头的话，我希望这一罐罐头不会过期。"
+        ])
+        XCTAssertEqual(TimeExceptionMonologue.all.map(\.attribution), [
+            "春光乍泄", "Eternal Sunshine of the Spotless Mind", "PERFECT DAYS", "La Jetée",
+            "L", "L", "L", "L", "路边野餐", "花樣年華", "Before Sunset", "重庆森林"
+        ])
+        XCTAssertEqual(TimeExceptionDismissal.all.map(\.text), [
+            "Forgot it.", "Nevermind.", "Let it be.", "As it was.", "Not this time.", "Let it go."
+        ])
     }
 
-    func testTimeExceptionQuotePoolContainsFourExactLines() {
-        XCTAssertEqual(TimeExceptionQuoteStore.quotes, [
-            "你有一次重新来过的机会。",
-            "让我们从头来过。",
-            "如果多一张船票的话，你会不会和我一起走？",
-            "你偶尔也能改变时间。"
-        ])
+    func testTimeExceptionShuffleBagsCompleteRoundsPersistAndAvoidBoundaryRepeats() throws {
+        let suite = "TimeExceptionBags-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let quoteIDs = TimeExceptionMonologue.all.map(\.id)
+        let dismissalIDs = TimeExceptionDismissal.all.map(\.id)
+        let quotes = TimeExceptionShuffleBag(storageKey: "quotes", ids: quoteIDs, defaults: defaults, randomIndex: { _ in 0 })
+        let dismissals = TimeExceptionShuffleBag(storageKey: "dismissals", ids: dismissalIDs, defaults: defaults, randomIndex: { _ in 0 })
+        let firstRound = (0..<12).compactMap { _ in quotes.nextID() }
+        XCTAssertEqual(Set(firstRound), Set(quoteIDs))
+        XCTAssertNil(defaults.data(forKey: "dismissals"), "独白池不应推进取消语池")
+        let recreated = TimeExceptionShuffleBag(storageKey: "quotes", ids: quoteIDs, defaults: defaults, randomIndex: { _ in 0 })
+        let secondRound = (0..<12).compactMap { _ in recreated.nextID() }
+        XCTAssertEqual(Set(secondRound), Set(quoteIDs))
+        XCTAssertNotEqual(firstRound.last, secondRound.first)
+        let dismissFirst = (0..<6).compactMap { _ in dismissals.nextID() }
+        let dismissSecond = (0..<6).compactMap { _ in dismissals.nextID() }
+        XCTAssertEqual(Set(dismissFirst), Set(dismissalIDs))
+        XCTAssertEqual(Set(dismissSecond), Set(dismissalIDs))
+        XCTAssertNotEqual(dismissFirst.last, dismissSecond.first)
+    }
+
+    func testTimeExceptionShuffleBagMigratesPoolChangesAndCorruptState() throws {
+        let suite = "TimeExceptionMigration-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let old = TimeExceptionShuffleBag(storageKey: "test", ids: ["A", "B", "C"], defaults: defaults, randomIndex: { _ in 0 })
+        _ = old.nextID()
+        let updated = TimeExceptionShuffleBag(storageKey: "test", version: 2, ids: ["A", "C", "D"],
+                                              defaults: defaults, randomIndex: { _ in 0 })
+        let results = (0..<4).compactMap { _ in updated.nextID() }
+        XCTAssertFalse(results.contains("B"))
+        XCTAssertTrue(results.contains("D"))
+        let state = try JSONDecoder().decode(TimeExceptionShuffleBagState.self,
+                                             from: XCTUnwrap(defaults.data(forKey: "test")))
+        XCTAssertEqual(state.poolVersion, 2)
+        defaults.set(Data("invalid".utf8), forKey: "test")
+        XCTAssertNotNil(updated.nextID())
+    }
+
+    @MainActor func testTimeExceptionAllVisualCombinationsRenderWithoutChangingRealPools() throws {
+        let beforeQuotes = UserDefaults.standard.data(forKey: "timeException.monologueBag")
+        let beforeDismissals = UserDefaults.standard.data(forKey: "timeException.dismissalBag")
+        for appearance in LuminousAppearance.allCases {
+            for quote in TimeExceptionMonologue.all {
+                for dismissal in TimeExceptionDismissal.all {
+                    let view = TimeExceptionLetter(reduceMotion: true,
+                                                   selection: .init(monologue: quote, dismissal: dismissal),
+                                                   appearance: appearance,
+                                                   onReexpose: {}, onReselect: {}, onDismiss: {})
+                    let renderer = ImageRenderer(content: view)
+                    renderer.proposedSize = ProposedViewSize(width: 390, height: 844)
+                    renderer.scale = 0.5
+                    XCTAssertNotNil(renderer.uiImage, "\(appearance.rawValue) \(quote.id) \(dismissal.id)")
+                }
+            }
+        }
+        XCTAssertEqual(UserDefaults.standard.data(forKey: "timeException.monologueBag"), beforeQuotes)
+        XCTAssertEqual(UserDefaults.standard.data(forKey: "timeException.dismissalBag"), beforeDismissals)
     }
 
     @MainActor func testDebugThemeRerollKeepsModeAndReplacesRandomTheme() throws {

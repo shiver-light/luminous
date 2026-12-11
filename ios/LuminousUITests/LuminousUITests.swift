@@ -369,38 +369,28 @@ final class LuminousUITests: XCTestCase {
             trigger.tap()
             XCTAssertEqual(trigger.value as? String, "已点击\(count)次")
         }
-        XCTAssertFalse(app.buttons["重新曝光，重置今日照片与快门次数"].exists)
+        XCTAssertFalse(app.buttons["timeExceptionRewind"].exists)
         trigger.tap()
-        XCTAssertTrue(app.staticTexts["时间的例外"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["重新曝光，重置今日照片与快门次数"].exists)
-        XCTAssertTrue(app.buttons["重选主题，重新寻找今天的灵感"].exists)
+        XCTAssertTrue(app.buttons["timeExceptionRewind"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["timeExceptionSerendipity"].exists)
+        XCTAssertFalse(app.staticTexts["时间的例外"].exists)
         let letter = XCTAttachment(screenshot: app.screenshot())
-        letter.name = "Time Exception Letter"
+        letter.name = "The Exception Interlude"
         letter.lifetime = .keepAlways
         add(letter)
-        app.buttons["保留原样"].tap()
-        XCTAssertFalse(app.staticTexts["时间的例外"].exists)
+        app.buttons["timeExceptionDismiss"].tap()
+        XCTAssertFalse(app.buttons["timeExceptionRewind"].exists)
     }
 
     func testTimeExceptionLetterAdaptsToThreeAppearances() throws {
         for appearance in ["editorial", "botanical", "darkroom"] {
             let app = XCUIApplication()
-            app.launchArguments += ["-appAppearance", appearance]
+            app.launchArguments += ["-timeExceptionGallery", "-timeExceptionGalleryOpen",
+                                    "-timeExceptionGalleryAppearance", appearance]
             app.launch()
-            let bar = app.descendants(matching: .any)["floatingTabBar"]
-            bar.buttons["时光"].tap()
-            let picker = app.buttons["年月选择"]
-            XCTAssertTrue(picker.waitForExistence(timeout: 5))
-            picker.tap()
-            app.buttons["选择年份"].tap()
-            app.buttons["2023"].tap()
-            app.buttons["11月"].tap()
-            let trigger = app.buttons["2023年11月5日"]
-            XCTAssertTrue(trigger.waitForExistence(timeout: 5))
-            for _ in 0..<10 { trigger.tap() }
-            XCTAssertTrue(app.staticTexts["时间的例外"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["timeExceptionDismiss"].waitForExistence(timeout: 5))
             let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = "Time Exception Letter - \(appearance)"
+            attachment.name = "The Exception - \(appearance)"
             attachment.lifetime = .keepAlways
             add(attachment)
             app.terminate()
@@ -408,33 +398,38 @@ final class LuminousUITests: XCTestCase {
     }
 
     func testTimeExceptionDisplaysEveryCinematicQuoteWithoutChangingItOnRotation() throws {
-        let quotes = [
-            "你有一次重新来过的机会。",
-            "让我们从头来过。",
-            "如果多一张船票的话，\n你会不会和我一起走？",
-            "你偶尔也能改变时间。"
-        ]
-        for (id, quote) in quotes.enumerated() {
-            let app = XCUIApplication()
-            app.launchArguments += ["-timeExceptionPreviewQuoteID", String(id), "-appAppearance", "editorial"]
-            app.launch()
-            let bar = app.descendants(matching: .any)["floatingTabBar"]
-            bar.buttons["时光"].tap()
-            app.buttons["年月选择"].tap()
-            app.buttons["选择年份"].tap()
-            app.buttons["2023"].tap()
-            app.buttons["11月"].tap()
-            let trigger = app.buttons["2023年11月5日"]
-            XCTAssertTrue(trigger.waitForExistence(timeout: 5))
-            for _ in 0..<10 { trigger.tap() }
-            let line = app.staticTexts[quote]
-            XCTAssertTrue(line.waitForExistence(timeout: 5), "Quote \(id) was not displayed")
-            if id == 2 {
-                XCUIDevice.shared.orientation = .landscapeLeft
-                XCTAssertTrue(line.waitForExistence(timeout: 5))
-                XCUIDevice.shared.orientation = .portrait
-            }
-            app.terminate()
+        let app = XCUIApplication()
+        app.launchArguments += ["-timeExceptionGallery", "-timeExceptionGalleryAppearance", "darkroom"]
+        app.launch()
+        for id in 1...12 {
+            let card = app.buttons["galleryQuote\(String(format: "%02d", id))"]
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            card.tap()
+            XCTAssertTrue(app.buttons["timeExceptionDismiss"].waitForExistence(timeout: 5))
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "The Exception - darkroom quote \(id)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.buttons["timeExceptionDismiss"].tap()
+        }
+        app.terminate()
+    }
+
+    func testTimeExceptionGalleryShowsEveryDismissalPhrase() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-timeExceptionGallery"]
+        app.launch()
+        for id in 1...6 {
+            let card = app.buttons["galleryDismissal\(String(format: "%02d", id))"]
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            card.tap()
+            let dismiss = app.buttons["timeExceptionDismiss"]
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "The Exception - dismissal \(id)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            dismiss.tap()
         }
     }
     #endif

@@ -57,7 +57,14 @@ struct LuminousApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if ThemeScreenshotOptions.showsSpecial {
+            if ThemeScreenshotOptions.showsTimeExceptionGallery {
+                #if DEBUG
+                TimeExceptionGalleryScreen()
+                    .environment(appearanceStore)
+                #else
+                EmptyView()
+                #endif
+            } else if ThemeScreenshotOptions.showsSpecial {
                 ThemeScreenshotScreen(themeType: nil, special: true)
             } else if let themeType = ThemeScreenshotOptions.selectedType {
                 ThemeScreenshotScreen(themeType: themeType)
@@ -78,6 +85,14 @@ struct LuminousApp: App {
 }
 
 private enum ThemeScreenshotOptions {
+    static var showsTimeExceptionGallery: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-timeExceptionGallery")
+        #else
+        false
+        #endif
+    }
+
     static var selectedType: ThemeType? {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
