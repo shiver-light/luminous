@@ -54,6 +54,7 @@ class CameraXController(private val context: Context) : CameraCapturing {
     private var previewView: FilmPreviewView? = null
     private var lifecycleOwner: LifecycleOwner? = null
     private var isFrontCamera: Boolean = false
+    private var targetSurfaceRotation: Int = Surface.ROTATION_0
 
     private val _cameraState = MutableStateFlow(CameraState())
     val cameraState: StateFlow<CameraState> = _cameraState.asStateFlow()
@@ -117,6 +118,7 @@ class CameraXController(private val context: Context) : CameraCapturing {
 
         val capture = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setTargetRotation(targetSurfaceRotation)
             .build()
 
         val useCaseGroupBuilder = UseCaseGroup.Builder()
@@ -172,6 +174,11 @@ class CameraXController(private val context: Context) : CameraCapturing {
                 )
             }
         }
+    }
+
+    fun setTargetRotation(surfaceRotation: Int) {
+        targetSurfaceRotation = surfaceRotation
+        imageCapture?.targetRotation = surfaceRotation
     }
 
     fun switchCamera() {

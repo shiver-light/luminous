@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import app.luminous.core.camera.FilmPreviewView
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,6 +74,7 @@ import app.luminous.core.camera.CameraXController
 import app.luminous.core.camera.FlashMode
 import app.luminous.core.camera.FocusState
 import app.luminous.core.sensors.CameraOrientationMonitor
+import app.luminous.core.sensors.DeviceOrientationObserver
 import app.luminous.core.sensors.MomentLocationProvider
 import app.luminous.core.sensors.MotionLevelMonitor
 import app.luminous.designsystem.LuminousCameraColors
@@ -100,6 +103,17 @@ fun CameraScreen(
     val levelReading by levelMonitor.reading.collectAsStateWithLifecycle()
     val orientationMonitor = remember { CameraOrientationMonitor(context) }
     val sensorDiagnostics by orientationMonitor.diagnostics.collectAsStateWithLifecycle()
+    val deviceOrientationObserver = remember { DeviceOrientationObserver(context) }
+    val deviceOrientation by deviceOrientationObserver.state.collectAsStateWithLifecycle()
+    val animatedIconRotation by animateFloatAsState(
+        targetValue = deviceOrientation.iconRotationDegrees,
+        animationSpec = tween(durationMillis = 220),
+        label = "camera_icon_rotation",
+    )
+
+    LaunchedEffect(deviceOrientation.surfaceRotation) {
+        controller.setTargetRotation(deviceOrientation.surfaceRotation)
+    }
 
     var hasPermission by remember { mutableStateOf(controller.hasCameraPermission()) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -115,15 +129,10 @@ fun CameraScreen(
 
     fun performCapture() {
         val isFront = cameraState.capabilities.lensFacing == CameraLensFacing.FRONT
-        val displayRotation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            context.display?.rotation ?: android.view.Surface.ROTATION_0
-        } else {
-            android.view.Surface.ROTATION_0
-        }
         val location = MomentLocationProvider.lastKnownFreshLocation(context)
         val orientation = orientationMonitor.snapshotOrientation(
             isFrontCamera = isFront,
-            displayRotation = displayRotation,
+            displayRotation = deviceOrientation.surfaceRotation,
             location = location,
         )
         val ambientLight = orientationMonitor.snapshotAmbientLight()
@@ -151,9 +160,11 @@ fun CameraScreen(
     DisposableEffect(lifecycleOwner) {
         levelMonitor.start()
         orientationMonitor.start()
+        deviceOrientationObserver.start()
         onDispose {
             levelMonitor.stop()
             orientationMonitor.stop()
+            deviceOrientationObserver.stop()
             controller.unbind()
         }
     }
@@ -177,6 +188,7 @@ fun CameraScreen(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "返回",
                     tint = LuminousCameraColors.primaryText,
+                    modifier = Modifier.graphicsLayer { rotationZ = animatedIconRotation },
                 )
             }
 
@@ -198,6 +210,7 @@ fun CameraScreen(
                             imageVector = Icons.Outlined.BugReport,
                             contentDescription = "相机诊断",
                             tint = LuminousCameraColors.secondaryText,
+                            modifier = Modifier.graphicsLayer { rotationZ = animatedIconRotation },
                         )
                     }
                 }
@@ -216,6 +229,7 @@ fun CameraScreen(
                             } else {
                                 LuminousCameraColors.accent
                             },
+                            modifier = Modifier.graphicsLayer { rotationZ = animatedIconRotation },
                         )
                     }
                 }
@@ -224,6 +238,7 @@ fun CameraScreen(
                         imageVector = Icons.Rounded.Cameraswitch,
                         contentDescription = "切换镜头",
                         tint = LuminousCameraColors.primaryText,
+                        modifier = Modifier.graphicsLayer { rotationZ = animatedIconRotation },
                     )
                 }
             }
@@ -540,18 +555,13 @@ fun CameraScreen(
 
     if (showDiagnostics && BuildConfig.DEBUG) {
         val isFront = cameraState.capabilities.lensFacing == CameraLensFacing.FRONT
-        val displayRotation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            context.display?.rotation ?: android.view.Surface.ROTATION_0
-        } else {
-            android.view.Surface.ROTATION_0
-        }
         val location = MomentLocationProvider.lastKnownFreshLocation(context)
         CameraDiagnosticDialog(
             cameraState = cameraState,
             sensorDiagnostics = sensorDiagnostics,
             orientationSnapshot = orientationMonitor.snapshotOrientation(
                 isFrontCamera = isFront,
-                displayRotation = displayRotation,
+                displayRotation = deviceOrientation.surfaceRotation,
                 location = location,
             ),
             locationPermissionGranted = MomentLocationProvider.hasLocationPermission(context),
