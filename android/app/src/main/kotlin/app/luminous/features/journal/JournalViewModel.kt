@@ -28,6 +28,8 @@ data class JournalDayCell(
     val dayNumber: Int?,
     val dayKey: String?,
     val status: JournalDayStatus = JournalDayStatus.EMPTY,
+    val isToday: Boolean = false,
+    val isFuture: Boolean = false,
     val artwork: ArtworkEntity? = null,
     val thumbnailBitmap: Bitmap? = null,
 )
@@ -35,6 +37,8 @@ data class JournalDayCell(
 data class JournalUiState(
     val year: Int = 2026,
     val month: Int = 1,
+    val currentYear: Int = 2026,
+    val currentMonth: Int = 1,
     val isCurrentMonth: Boolean = true,
     val canAdvance: Boolean = false,
     val cells: List<JournalDayCell> = emptyList(),
@@ -122,6 +126,8 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
 
     private suspend fun loadMonth() {
         val selected = navigation.selected
+        val current = navigation.currentMonth()
+        val todayKey = container.dayKeys.key(container.clock.now())
         val daysInMonth = selected.daysInMonth()
         val startKey = selected.dayKey(1)
         val endKey = selected.dayKey(daysInMonth)
@@ -160,7 +166,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                             profile = profile,
                             seed = artwork.renderSeed,
                             adjustments = adj,
-                            quality = FilmRenderQuality.Preview(maxDimension = 240, includePaper = false),
+                            quality = FilmRenderQuality.Preview(maxDimension = 220, includePaper = true),
                         )
                     } else {
                         null
@@ -173,6 +179,8 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                         dayNumber = day,
                         dayKey = key,
                         status = status,
+                        isToday = key == todayKey,
+                        isFuture = key > todayKey,
                         artwork = artwork,
                         thumbnailBitmap = thumbBitmap,
                     ),
@@ -180,9 +188,11 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
             }
         }
 
-        _uiState.value = JournalUiState(
+        _uiState.value = _uiState.value.copy(
             year = selected.year,
             month = selected.month,
+            currentYear = current.year,
+            currentMonth = current.month,
             isCurrentMonth = navigation.isCurrentMonth,
             canAdvance = navigation.canAdvance,
             cells = cells,

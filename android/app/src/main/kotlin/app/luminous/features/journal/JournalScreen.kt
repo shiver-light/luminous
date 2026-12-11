@@ -2,7 +2,7 @@ package app.luminous.features.journal
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,26 +16,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -54,9 +47,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.luminous.designsystem.LuminousArchiveColors
+import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
-import app.luminous.designsystem.LuminousRadius
+import app.luminous.designsystem.LuminousIcons
+import app.luminous.designsystem.LuminousShapes
 import app.luminous.designsystem.LuminousSpacing
+import app.luminous.designsystem.LuminousTextButton
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTypography
 
@@ -103,14 +100,15 @@ fun JournalScreen(
             ) {
                 Text(
                     text = "时光",
-                    style = LuminousTypography.section,
+                    style = LuminousTypography.pageTitle,
                     color = colors.ink,
                 )
                 IconButton(onClick = onOpenSettings) {
                     Icon(
-                        imageVector = Icons.Outlined.Settings,
+                        imageVector = LuminousIcons.Settings,
                         contentDescription = "设置",
                         tint = colors.ink,
+                        modifier = Modifier.size(LuminousIcons.iconSize),
                     )
                 }
             }
@@ -123,17 +121,18 @@ fun JournalScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { viewModel.shiftMonth(-1) }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            imageVector = LuminousIcons.Prev,
                             contentDescription = "上个月",
                             tint = colors.ink,
+                            modifier = Modifier.size(LuminousIcons.iconSize),
                         )
                     }
                     Text(
                         text = "${state.year} 年 ${state.month} 月",
-                        style = LuminousTypography.control,
+                        style = LuminousTypography.section,
                         color = colors.ink,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(LuminousRadius.small))
+                            .clip(LuminousShapes.control)
                             .clickable { showMonthPicker = true }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
@@ -142,20 +141,22 @@ fun JournalScreen(
                         enabled = state.canAdvance,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            imageVector = LuminousIcons.Next,
                             contentDescription = "下个月",
                             tint = if (state.canAdvance) colors.ink else colors.divider,
+                            modifier = Modifier.size(LuminousIcons.iconSize),
                         )
                     }
                 }
                 if (!state.isCurrentMonth) {
-                    TextButton(onClick = { viewModel.returnToCurrentMonth() }) {
-                        Text(text = "回到本月", style = LuminousTypography.eyebrow, color = colors.forest)
-                    }
+                    LuminousTextButton(
+                        text = "回到本月",
+                        onClick = { viewModel.returnToCurrentMonth() },
+                    )
                 }
             }
 
-            LuminousDivider()
+            LuminousDivider(subtle = true)
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 WEEKDAY_HEADERS.forEach { label ->
@@ -171,13 +172,13 @@ fun JournalScreen(
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(7),
-                horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.unit),
                 verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
                 modifier = Modifier.weight(1f),
             ) {
                 items(state.cells) { cell ->
                     if (cell.dayNumber == null || cell.dayKey == null) {
-                        Box(modifier = Modifier.aspectRatio(0.82f))
+                        Box(modifier = Modifier.aspectRatio(0.76f))
                     } else {
                         JournalDayTile(
                             cell = cell,
@@ -198,7 +199,7 @@ fun JournalScreen(
                 } else {
                     "本月已收藏 ${state.revealedCountInMonth} 张作品。"
                 },
-                style = LuminousTypography.supporting,
+                style = LuminousTypography.caption,
                 color = colors.muted,
             )
         }
@@ -213,134 +214,105 @@ fun JournalScreen(
     }
 
     if (showMonthPicker) {
-        YearMonthPickerDialog(
-            initialYear = state.year,
-            initialMonth = state.month,
+        LuminousMonthPickerDialog(
+            browsedYear = state.year,
+            browsedMonth = state.month,
+            currentYear = state.currentYear,
+            currentMonth = state.currentMonth,
             onDismiss = { showMonthPicker = false },
             onSelect = { year, month ->
                 viewModel.selectYearMonth(year, month)
+                showMonthPicker = false
+            },
+            onJumpToday = {
+                viewModel.returnToCurrentMonth()
                 showMonthPicker = false
             },
         )
     }
 
     if (state.showEasterEgg) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissEasterEgg() },
-            containerColor = colors.paper,
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "时间的例外",
-                        style = LuminousTypography.section,
-                        color = colors.ink,
-                    )
-                    Text(
-                        text = "An exception to time.",
-                        style = LuminousTypography.eyebrow,
-                        color = colors.muted,
-                    )
-                }
+        SecretLetterDialog(
+            onReexpose = { confirmReexpose = true },
+            onReselectTheme = {
+                viewModel.dismissEasterEgg()
+                onOpenSettings()
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium)) {
-                    Text(
-                        text = "时间偶尔也会心软。\n你可以重新开始，也可以换一种方式记录世界。",
-                        style = LuminousTypography.supporting,
-                        color = colors.ink,
-                    )
-                    Button(
-                        onClick = { confirmReexpose = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.forest,
-                            contentColor = colors.paper,
-                        ),
-                        shape = RoundedCornerShape(LuminousRadius.small),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("重新曝光", style = LuminousTypography.control)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.dismissEasterEgg()
-                            onOpenSettings()
-                        },
-                        border = BorderStroke(1.dp, colors.divider),
-                        shape = RoundedCornerShape(LuminousRadius.small),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("重选主题", style = LuminousTypography.control, color = colors.ink)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.dismissEasterEgg() }) {
-                    Text("保留原样", style = LuminousTypography.control, color = colors.muted)
-                }
-            },
+            onDismiss = { viewModel.dismissEasterEgg() },
         )
     }
 
     if (confirmReexpose) {
-        AlertDialog(
-            onDismissRequest = { confirmReexpose = false },
-            containerColor = colors.paper,
-            title = {
-                Text(
-                    text = "确认重新曝光？",
-                    style = LuminousTypography.section,
-                    color = colors.ink,
-                )
+        LuminousConfirmationDialog(
+            title = "确认重新曝光？",
+            message = "将删除今天（${state.todayDayKey}）的照片及对应档案，并重置今日快门次数，历史日期不变。此操作无法撤销。",
+            confirmText = "确认重置",
+            isDestructive = true,
+            onConfirm = {
+                confirmReexpose = false
+                viewModel.reexposeToday()
             },
-            text = {
-                Text(
-                    text = "将删除今天（${state.todayDayKey}）的照片及对应档案，并重置今日快门次数，历史日期不变。此操作无法撤销。",
-                    style = LuminousTypography.supporting,
-                    color = colors.muted,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReexpose = false
-                    viewModel.reexposeToday()
-                }) {
-                    Text("确认重置", style = LuminousTypography.control, color = colors.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmReexpose = false }) {
-                    Text("取消", style = LuminousTypography.control, color = colors.muted)
-                }
-            },
+            onDismiss = { confirmReexpose = false },
         )
     }
 }
 
 @Composable
-private fun YearMonthPickerDialog(
-    initialYear: Int,
-    initialMonth: Int,
+private fun LuminousMonthPickerDialog(
+    browsedYear: Int,
+    browsedMonth: Int,
+    currentYear: Int,
+    currentMonth: Int,
     onDismiss: () -> Unit,
     onSelect: (Int, Int) -> Unit,
+    onJumpToday: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
-    var pickerYear by remember { mutableIntStateOf(initialYear) }
+    var pickerYear by remember(browsedYear, browsedMonth) { mutableIntStateOf(browsedYear) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = LuminousShapes.dialog,
         containerColor = colors.paper,
         title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { if (pickerYear > 1900) pickerYear -= 1 }) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "上一年", tint = colors.ink)
-                }
-                Text(text = "$pickerYear 年", style = LuminousTypography.section, color = colors.ink)
-                IconButton(onClick = { pickerYear += 1 }) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "下一年", tint = colors.ink)
+            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+                Text(
+                    text = "TIME / 时光",
+                    style = LuminousTypography.eyebrow,
+                    color = colors.muted,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { if (pickerYear > 1900) pickerYear -= 1 },
+                        enabled = pickerYear > 1900,
+                    ) {
+                        Icon(
+                            imageVector = LuminousIcons.Prev,
+                            contentDescription = "上一年",
+                            tint = if (pickerYear > 1900) colors.ink else colors.divider,
+                            modifier = Modifier.size(LuminousIcons.iconSize),
+                        )
+                    }
+                    Text(
+                        text = "$pickerYear 年",
+                        style = LuminousTypography.section,
+                        color = colors.ink,
+                    )
+                    IconButton(
+                        onClick = { if (pickerYear < currentYear) pickerYear += 1 },
+                        enabled = pickerYear < currentYear,
+                    ) {
+                        Icon(
+                            imageVector = LuminousIcons.Next,
+                            contentDescription = "下一年",
+                            tint = if (pickerYear < currentYear) colors.ink else colors.divider,
+                            modifier = Modifier.size(LuminousIcons.iconSize),
+                        )
+                    }
                 }
             }
         },
@@ -349,38 +321,152 @@ private fun YearMonthPickerDialog(
                 for (row in 0 until 3) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.unit),
                     ) {
                         for (col in 1..4) {
                             val month = row * 4 + col
-                            val selected = pickerYear == initialYear && month == initialMonth
-                            Surface(
-                                shape = RoundedCornerShape(LuminousRadius.small),
-                                color = if (selected) colors.forest else colors.moss,
+                            val isFuture = pickerYear > currentYear || (pickerYear == currentYear && month > currentMonth)
+                            val isSelected = pickerYear == browsedYear && month == browsedMonth
+                            val isThisMonth = pickerYear == currentYear && month == currentMonth
+
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { onSelect(pickerYear, month) },
+                                    .heightIn(min = 44.dp)
+                                    .clip(LuminousShapes.pill)
+                                    .background(if (isSelected) colors.forest else Color.Transparent)
+                                    .clickable(enabled = !isFuture) { onSelect(pickerYear, month) },
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = "${month}月",
-                                    style = LuminousTypography.eyebrow,
-                                    color = if (selected) colors.paper else colors.ink,
+                                    style = LuminousTypography.control,
+                                    color = when {
+                                        isSelected -> colors.paper
+                                        isFuture -> colors.divider
+                                        isThisMonth -> colors.forest
+                                        else -> colors.ink
+                                    },
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 10.dp),
                                 )
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(LuminousSpacing.unit))
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("关闭", style = LuminousTypography.control, color = colors.muted)
-            }
+            LuminousTextButton(text = "关闭", color = colors.muted, onClick = onDismiss)
+        },
+        dismissButton = {
+            LuminousTextButton(text = "今月", color = colors.forest, onClick = onJumpToday)
         },
     )
+}
+
+@Composable
+private fun SecretLetterDialog(
+    onReexpose: () -> Unit,
+    onReselectTheme: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LuminousTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = LuminousShapes.dialog,
+        containerColor = colors.paper,
+        title = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+            ) {
+                Canvas(modifier = Modifier.size(20.dp)) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val rLong = size.minDimension * 0.48f
+                    val rShort = size.minDimension * 0.28f
+                    val starColor = LuminousArchiveColors.champagneGold
+                    drawLine(starColor, Offset(cx, cy - rLong), Offset(cx, cy + rLong), strokeWidth = 2f, cap = StrokeCap.Round)
+                    drawLine(starColor, Offset(cx - rLong, cy), Offset(cx + rLong, cy), strokeWidth = 2f, cap = StrokeCap.Round)
+                    drawLine(starColor, Offset(cx - rShort, cy - rShort), Offset(cx + rShort, cy + rShort), strokeWidth = 1.5f, cap = StrokeCap.Round)
+                    drawLine(starColor, Offset(cx + rShort, cy - rShort), Offset(cx - rShort, cy + rShort), strokeWidth = 1.5f, cap = StrokeCap.Round)
+                }
+                Text(
+                    text = "时间的例外",
+                    style = LuminousTypography.section,
+                    color = colors.ink,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "An exception to time.",
+                    style = LuminousTypography.eyebrow,
+                    color = colors.muted,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+                Text(
+                    text = "时间偶尔也会心软。\n你可以重新开始，也可以换一种方式记录世界。",
+                    style = LuminousTypography.supporting,
+                    color = colors.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = LuminousSpacing.small),
+                )
+                LuminousDivider(subtle = true)
+                SecretActionRow(
+                    title = "重新曝光",
+                    subtitle = "重置今日照片与快门次数",
+                    onClick = onReexpose,
+                )
+                LuminousDivider(subtle = true)
+                SecretActionRow(
+                    title = "重选主题",
+                    subtitle = "重新寻找今天的灵感",
+                    onClick = onReselectTheme,
+                )
+            }
+        },
+        confirmButton = {
+            LuminousTextButton(text = "保留原样", color = colors.muted, onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun SecretActionRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val colors = LuminousTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = LuminousSpacing.small),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(text = title, style = LuminousTypography.control, color = colors.ink)
+            Text(text = subtitle, style = LuminousTypography.caption, color = colors.muted)
+        }
+        Icon(
+            imageVector = LuminousIcons.ArrowUpRight,
+            contentDescription = null,
+            tint = colors.muted,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 @Composable
@@ -389,42 +475,43 @@ private fun JournalDayTile(
     onClick: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
-    val border = when (cell.status) {
-        JournalDayStatus.REVEALED -> BorderStroke(1.dp, colors.forest)
-        JournalDayStatus.PENDING_REVEAL -> BorderStroke(1.dp, colors.divider)
-        else -> null
-    }
-    val bg = when (cell.status) {
-        JournalDayStatus.REVEALED -> colors.moss
-        JournalDayStatus.PENDING_REVEAL -> colors.paper
-        else -> colors.paper
-    }
-
-    Surface(
-        shape = RoundedCornerShape(LuminousRadius.small),
-        color = bg,
-        border = border,
+    Column(
         modifier = Modifier
-            .aspectRatio(0.82f)
+            .aspectRatio(0.76f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
-            ),
+            )
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(LuminousSpacing.unit),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (cell.isToday) colors.forest else Color.Transparent),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = cell.dayNumber.toString(),
                 style = LuminousTypography.eyebrow,
-                color = if (cell.status == JournalDayStatus.EMPTY) colors.muted else colors.ink,
+                color = when {
+                    cell.isToday -> colors.paper
+                    cell.isFuture -> colors.divider
+                    cell.status == JournalDayStatus.EMPTY -> colors.muted
+                    else -> colors.ink
+                },
             )
+        }
 
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center,
+        ) {
             when (cell.status) {
                 JournalDayStatus.REVEALED -> {
                     val thumb = cell.thumbnailBitmap
@@ -432,16 +519,13 @@ private fun JournalDayTile(
                         Image(
                             bitmap = thumb.asImageBitmap(),
                             contentDescription = cell.dayKey,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .clip(RoundedCornerShape(4.dp)),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(colors.forest),
                         )
@@ -450,7 +534,7 @@ private fun JournalDayTile(
                 JournalDayStatus.PENDING_REVEAL -> {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
                             .background(colors.filmBrown),
                     )
@@ -458,7 +542,7 @@ private fun JournalDayTile(
                 JournalDayStatus.CONSUMED_NO_PHOTO -> {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(4.dp)
                             .clip(CircleShape)
                             .background(colors.divider),
                     )
