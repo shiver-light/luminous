@@ -469,3 +469,13 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 建立 Compose 设计系统（`LuminousTheme`、`LuminousTypography`、`LuminousSpacing`、`FloatingTabBar`）与 6 个基础路由占位页（`Home`、`Camera`、`Journal`、`PhotoDetail`、`MomentArchive`、`Settings`）。
 - [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，生成 20M Debug APK），`python3 scripts/sync_shared.py --check` 双端一致。
 - [ ] **尚未验证项**：当前环境无已创建的 Android AVD（`~/.android/avd` 为空），未执行模拟器启动、Compose UI 测试与实机截图；等待用户确认后进入 Phase 2。
+
+## 23. Android 迁移 Phase 2（核心状态机、灵感日历与设置）
+
+状态：已完成核心逻辑与 UI 构建验证（2026-12-11）。
+
+- [x] Room 数据库与 DataStore 偏好：`LuminousDatabase`、`ShutterRecordEntity`、`DailyPromptEntity`、`ArtworkEntity`、`UserPreferencesRepository`。
+- [x] 核心状态机与命题系统：`ShutterGate`（`Mutex` 串行化、捕获前原子核销、失败/删除不恢复资格、跨天 `pendingReveal` 不占今日资格、中断恢复）与 `PromptService`（`InspirationEngine` 分类权重/90 天去重/3% 特殊灵光、自选模式次日生效与确认锁定）。
+- [x] 页面接入：`HomeScreen`（未拍摄/待显影/已显影/已消耗四态与自选确认弹窗）、`JournalScreen`（7 列月历网格、月份切换与回到本月）、`SettingsScreen`（灵感模式、显影方式与时间、默认胶片、瞬间档案隐私开关）。
+- [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL；10 项单元测试全部通过：3 项 `PromptAndCalendarTest`、2 项 `SharedContractUnitTest`、5 项 `ShutterGateTest`）。
+- [ ] **尚未验证项**：当前环境仍无可用 Android AVD，未执行模拟器启动与界面交互测试；等待用户确认后进入 Phase 3（CameraX 相机与原子照片存储）。

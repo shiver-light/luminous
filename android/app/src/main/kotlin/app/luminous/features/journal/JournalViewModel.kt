@@ -1,0 +1,121 @@
+package app.luminous.features.journal
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import app.luminous.app.LuminousAppContainer
+import app.luminous.core.shutter.ShutterState
+import app.luminous.core.storage.db.ArtworkEntity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class JournalDayStatus {
+    EMPTY,
+    REVEALED,
+    PENDING_REVEAL,
+    CONSUMED_NO_PHOTO,
+}
+
+data class JournalDayCell(
+    val dayNumber: Int?,
+    val dayKey: String?,
+    val status: JournalDayStatus = JournalDayStatus.EMPTY,
+    val artwork: ArtworkEntity? = null,
+)
+
+data class JournalUiState(
+    val year: Int = 2026,
+    val month: Int = 1,
+    val isCurrentMonth: Boolean = true,
+    val canAdvance: Boolean = false,
+    val cells: List<JournalDayCell> = emptyList(),
+    val revealedCountInMonth: Int = 0,
+)
+
+class JournalViewModel(private val container: LuminousAppContainer) : ViewModel() {
+    private val navigation = CalendarMonthNavigation(clock = container.clock)
+    private val _uiState = MutableStateFlow(JournalUiState())
+    val uiState: StateFlow<JournalUiState> = _uiState.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            navigation.syncWithClock()
+            loadMonth()
+        }
+    }
+
+    fun shiftMonth(delta: Long) {
+        viewModelScope.launch {
+            if (navigation.shift(delta)) {
+                loadMonth()
+            }
+        }
+    }
+
+    fun returnToCurrentMonth() {
+        viewModelScope.launch {
+            navigation.returnToCurrentMonth()
+            loadMonth()
+        }
+    }
+
+    private suspend fun loadMonth() {
+        val selected = navigation.selected
+        val daysInMonth = selected.daysInMonth()
+        val startKey = selected.dayKey(1)
+        val endKey = selected.dayKey(daysInMonth)
+
+        val artworks = container.database.artworkDao()
+            .getActiveInRange(startKey, endKey)
+            .associateBy { it.dayKey }
+        val shutters = container.shutterGate.allRecords()
+            .filter { it.dayKey in startKey..endKey }
+            .associateBy { it.dayKey }
+
+        val leadingEmpty = selected.firstDayLeadingEmptyCells()
+        val cells = buildList {
+            repeat(leadingEmpty) {
+                add(JournalDayCell(dayNumber = null, dayKey = null))
+            }
+            for (day in 1..daysInMonth) {
+                val key = selected.dayKey(day)
+                val artwork = artworks[key]
+                val shutter = shutters[key]
+                val status = when {
+                    shutter?.state == ShutterState.PENDING_REVEAL -> JournalDayStatus.PENDING_REVEAL
+                    artwork != null && shutter?.state != ShutterState.DELETED -> JournalDayStatus.REVEALED
+                    shutter != null -> JournalDayStatus.CONSUMED_NO_PHOTO
+                    else -> JournalDayStatus.EMPTY
+                }
+                add(
+                    JournalDayCell(
+                        dayNumber = day,
+                        dayKey = key,
+                        status = status,
+                        artwork = artwork,
+                    ),
+                )
+            }
+        }
+
+        _uiState.value = JournalUiState(
+            year = selected.year,
+            month = selected.month,
+            isCurrentMonth = navigation.isCurrentMonth,
+            canAdvance = navigation.canAdvance,
+            cells = cells,
+            revealedCountInMonth = cells.count { it.status == JournalDayStatus.REVEALED },
+        )
+    }
+
+    class Factory(private val container: LuminousAppContainer) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = JournalViewModel(container) as T
+    }
+}

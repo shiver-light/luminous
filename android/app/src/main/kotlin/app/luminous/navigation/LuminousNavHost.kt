@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -16,20 +17,23 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import app.luminous.core.storage.SharedCatalogSnapshot
+import app.luminous.app.LuminousAppContainer
 import app.luminous.designsystem.FloatingTabBar
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.features.camera.CameraPlaceholderScreen
-import app.luminous.features.home.HomePlaceholderScreen
-import app.luminous.features.journal.JournalPlaceholderScreen
+import app.luminous.features.home.HomeScreen
+import app.luminous.features.home.HomeViewModel
+import app.luminous.features.journal.JournalScreen
+import app.luminous.features.journal.JournalViewModel
 import app.luminous.features.momentarchive.MomentArchivePlaceholderScreen
 import app.luminous.features.photodetail.PhotoDetailPlaceholderScreen
-import app.luminous.features.settings.SettingsPlaceholderScreen
+import app.luminous.features.settings.SettingsScreen
+import app.luminous.features.settings.SettingsViewModel
 
 @Composable
 fun LuminousNavHost(
-    catalogSnapshot: SharedCatalogSnapshot?,
+    container: LuminousAppContainer,
     navController: NavHostController = rememberNavController(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -55,22 +59,28 @@ fun LuminousNavHost(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 composable(LuminousRoute.Home.route) {
-                    HomePlaceholderScreen(
-                        catalogSnapshot = catalogSnapshot,
+                    val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory(container))
+                    HomeScreen(
+                        viewModel = homeViewModel,
                         onOpenCamera = { navController.navigate(LuminousRoute.Camera.route) },
+                        onOpenPhotoDetail = { dayKey ->
+                            navController.navigate(LuminousRoute.PhotoDetail.routeFor(dayKey))
+                        },
                         onOpenSettings = { navController.navigate(LuminousRoute.Settings.route) },
                     )
                 }
                 composable(LuminousRoute.Camera.route) {
                     CameraPlaceholderScreen(
-                        catalogSnapshot = catalogSnapshot,
+                        catalogSnapshot = container.catalogSnapshot,
                         onReturn = { navController.popBackStack() },
                     )
                 }
                 composable(LuminousRoute.Journal.route) {
-                    JournalPlaceholderScreen(
+                    val journalViewModel: JournalViewModel = viewModel(factory = JournalViewModel.Factory(container))
+                    JournalScreen(
+                        viewModel = journalViewModel,
                         onOpenSettings = { navController.navigate(LuminousRoute.Settings.route) },
-                        onOpenSampleDetail = { dayKey ->
+                        onOpenPhotoDetail = { dayKey ->
                             navController.navigate(LuminousRoute.PhotoDetail.routeFor(dayKey))
                         },
                     )
@@ -99,7 +109,9 @@ fun LuminousNavHost(
                     )
                 }
                 composable(LuminousRoute.Settings.route) {
-                    SettingsPlaceholderScreen(
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
                         onBack = { navController.popBackStack() },
                     )
                 }
