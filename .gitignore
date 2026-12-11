@@ -1,6 +1,29 @@
+# OS & Editor
 .DS_Store
 *.swp
+*.swo
+*~
+
+# Xcode / iOS
 DerivedData/
 *.xcuserstate
 xcuserdata/
 .build/
+
+# Android / Gradle
+.gradle/
+.idea/
+*.iml
+local.properties
+**/build/
+*.apk
+*.aab
+
+# Signing & Secrets
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Generated shared resource copies
+android/app/src/main/assets/shared/

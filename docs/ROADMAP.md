@@ -443,7 +443,18 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 
 ## 18. 下一步验证与发布准备
 
-1. 在真实 iPhone 上逐项执行 `docs/DEVICE_VALIDATION.md`，修复发现的相机、方向、后台和照片存储问题。
+1. 在真实 iPhone 上逐项执行 `docs/ios/DEVICE_VALIDATION.md`，修复发现的相机、方向、后台和照片存储问题。
 2. 完成 VoiceOver、大字号、减少动态效果及大图内存验收。
 3. 确定正式 Bundle ID 和签名 Team；制作 App 图标与商店素材后执行签名 Archive 和 TestFlight。
 4. 在以上验收完成前，P3–P8 保持“已实现待验证”，不得标记为发布就绪。
+
+## 21. 双平台 Monorepo 目录重构（iOS / Android）
+
+状态：已完成工程目录、公共资源与文档重构（2026-12-11）。
+
+- [x] 将现有完整 iOS 工程迁移至 `ios/`（`ios/Luminous.xcodeproj`、`ios/Luminous/`、`ios/LuminousTests/`、`ios/LuminousUITests/`），保留原有 Bundle ID、版本号、签名团队与未提交的用户工作区修改。
+- [x] 预留 `android/` 目录与架构文档（`android/README.md`、`docs/android/ARCHITECTURE.md`），记录本机环境检查结果（未配置 Gradle/ADB PATH 与 `ANDROID_HOME`），未擅自确定正式 `applicationId`、`minSdk`、`targetSdk` 或初始化空壳工程。
+- [x] 建立 `shared/` 公共资源目录（`inspiration/`、`film/`、`paper/`、`design/`、`schemas/`、`testdata/`、`manifest.json`）及 `scripts/sync_shared.py`（SHA-256 校验与 `--check` 防漂移）。
+- [x] 将 iOS 专属文档迁移至 `docs/ios/`（`DEVICE_VALIDATION.md`、`RELEASE.md`），新增 `docs/ARCHITECTURE.md`，更新根目录 `README.md` 与 `.gitignore`。
+- [x] 建立分级 `AGENTS.md`（根目录、`ios/`、`android/`、`shared/`）。
+- [ ] **Android 后续待办**：确认 Android SDK 环境与正式发布配置后，初始化 Gradle Kotlin DSL 工程并接入 `scripts/sync_shared.py --platform android`。
