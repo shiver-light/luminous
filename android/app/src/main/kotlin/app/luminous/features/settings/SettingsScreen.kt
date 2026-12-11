@@ -32,6 +32,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenAppearance: () -> Unit = {},
+    onOpenInspirationMode: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,23 +82,12 @@ fun SettingsScreen(
 
         // 01 / CREATION
         LuminousSectionHeader(number = "01", englishTitle = "CREATION")
-        Text(
-            text = "今日实际生效：${state.todayMode.title}（新选择将于下一个自然日生效）",
-            style = LuminousTypography.caption,
-            color = colors.muted,
-            modifier = Modifier.padding(bottom = LuminousSpacing.small),
+        LuminousSettingsRow(
+            title = "灵感模式",
+            subtitle = "今日实际生效：${state.todayMode.title} · 次日生效",
+            trailingValue = state.settings.inspirationMode.title,
+            onClick = onOpenInspirationMode,
         )
-        InspirationMode.entries.forEachIndexed { index, mode ->
-            LuminousSelectionRow(
-                title = mode.title,
-                subtitle = mode.summary,
-                selected = state.settings.inspirationMode == mode,
-                onClick = { viewModel.selectInspirationMode(mode) },
-            )
-            if (index < InspirationMode.entries.lastIndex) {
-                LuminousDivider(subtle = true)
-            }
-        }
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 

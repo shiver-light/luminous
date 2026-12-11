@@ -36,6 +36,7 @@ import app.luminous.features.momentarchive.MomentArchiveViewModel
 import app.luminous.features.photodetail.PhotoDetailScreen
 import app.luminous.features.photodetail.PhotoDetailViewModel
 import app.luminous.features.settings.AppearanceScreen
+import app.luminous.features.settings.InspirationModeScreen
 import app.luminous.features.settings.SettingsScreen
 import app.luminous.features.settings.SettingsViewModel
 
@@ -142,11 +143,19 @@ fun LuminousNavHost(
                         viewModel = settingsViewModel,
                         onBack = { navController.popBackStack() },
                         onOpenAppearance = { navController.navigate(LuminousRoute.Appearance.route) },
+                        onOpenInspirationMode = { navController.navigate(LuminousRoute.InspirationMode.route) },
                     )
                 }
                 composable(LuminousRoute.Appearance.route) {
                     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
                     AppearanceScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.InspirationMode.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    InspirationModeScreen(
                         viewModel = settingsViewModel,
                         onBack = { navController.popBackStack() },
                     )
