@@ -33,7 +33,6 @@ import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTypography
 import app.luminous.models.CameraOrientationMetadata
-import app.luminous.models.DirectionReferenceFrame
 import app.luminous.models.LightPeriodSource
 import app.luminous.models.MomentMetadata
 import java.time.Instant
@@ -63,19 +62,20 @@ fun DirectionCompassBlock(
     ) {
         Canvas(modifier = Modifier.size(if (compact) 72.dp else 88.dp)) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = size.minDimension / 2f - 4f
+            val radius = size.minDimension / 2f - 4.dp.toPx()
 
             drawCircle(
                 color = colors.divider,
                 radius = radius,
                 center = center,
-                style = Stroke(width = 1.5f),
+                style = Stroke(width = 1.dp.toPx()),
             )
 
             for (i in 0 until 24) {
                 val angle = i * (2.0 * PI / 24.0) - PI / 2.0
                 val isMajor = i % 6 == 0
-                val innerR = radius - if (isMajor) 7f else 3.5f
+                val tickLen = if (isMajor) 5.dp.toPx() else 2.5.dp.toPx()
+                val innerR = radius - tickLen
                 drawLine(
                     color = colors.forest.copy(alpha = if (isMajor) 0.85f else 0.38f),
                     start = Offset(
@@ -86,7 +86,7 @@ fun DirectionCompassBlock(
                         center.x + (cos(angle) * radius).toFloat(),
                         center.y + (sin(angle) * radius).toFloat(),
                     ),
-                    strokeWidth = if (isMajor) 1.5f else 1f,
+                    strokeWidth = if (isMajor) 1.2.dp.toPx() else 0.8.dp.toPx(),
                 )
             }
 
@@ -97,7 +97,7 @@ fun DirectionCompassBlock(
                     "S" to PI / 2.0,
                     "W" to PI,
                 )
-                val labelRadius = radius - 14f
+                val labelRadius = radius - 12.dp.toPx()
                 cardinals.forEach { (letter, ang) ->
                     val measured = textMeasurer.measure(
                         text = letter,
@@ -115,22 +115,51 @@ fun DirectionCompassBlock(
             }
 
             val rad = (az - 90.0) * PI / 180.0
-            val tip = Offset(
-                center.x + (cos(rad) * (radius - 9f)).toFloat(),
-                center.y + (sin(rad) * (radius - 9f)).toFloat(),
+            val cosA = cos(rad).toFloat()
+            val sinA = sin(rad).toFloat()
+            val perpX = -sinA
+            val perpY = cosA
+
+            val tipRadius = if (compact) radius - 8.dp.toPx() else radius - 19.dp.toPx()
+            val headBaseRadius = tipRadius - 6.dp.toPx()
+            val tailRadius = 8.dp.toPx()
+            val halfWidth = 2.6.dp.toPx()
+
+            val tip = Offset(center.x + cosA * tipRadius, center.y + sinA * tipRadius)
+            val tail = Offset(center.x - cosA * tailRadius, center.y - sinA * tailRadius)
+            val headLeft = Offset(
+                center.x + cosA * headBaseRadius + perpX * halfWidth,
+                center.y + sinA * headBaseRadius + perpY * halfWidth,
             )
-            val tail = Offset(
-                center.x - (cos(rad) * 9f).toFloat(),
-                center.y - (sin(rad) * 9f).toFloat(),
+            val headRight = Offset(
+                center.x + cosA * headBaseRadius - perpX * halfWidth,
+                center.y + sinA * headBaseRadius - perpY * halfWidth,
             )
+
+            // Tail shaft (subtle)
             drawLine(
-                color = accentColor,
+                color = colors.muted.copy(alpha = 0.55f),
                 start = tail,
-                end = tip,
-                strokeWidth = 2.4f,
+                end = center,
+                strokeWidth = 1.4.dp.toPx(),
                 cap = StrokeCap.Round,
             )
-            drawCircle(color = accentColor, radius = 3.5f, center = center)
+            // Forward shaft + directional arrowhead
+            drawLine(
+                color = accentColor,
+                start = center,
+                end = Offset(center.x + cosA * headBaseRadius, center.y + sinA * headBaseRadius),
+                strokeWidth = 1.8.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            val arrowHead = Path().apply {
+                moveTo(tip.x, tip.y)
+                lineTo(headLeft.x, headLeft.y)
+                lineTo(headRight.x, headRight.y)
+                close()
+            }
+            drawPath(arrowHead, color = accentColor)
+            drawCircle(color = accentColor, radius = 2.5.dp.toPx(), center = center)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
