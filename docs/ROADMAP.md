@@ -502,3 +502,13 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 首页与日历联动：`HomeScreen` 已显影状态展示含相纸成片，`JournalScreen` 已显影日期展示裁切后的成像区域缩略图。
 - [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，15 项单元测试全部通过：新增 `FilmEngineAndPaperTest` 3 项）。
 - [ ] **待真机验证与下阶段**：在真实设备与标准样片上对比 iOS `FilmEngine` 与 Android `FilmGlRenderer` 的成像一致性；等待用户确认后进入 Phase 5（`MomentArchive` 瞬间档案：方向罗盘、离线太阳/月相、EXIF、可选位置/天气与长图分享）。
+
+## 26. Android 迁移 Phase 5（瞬间档案、离线天文/EXIF 与长图分享）
+
+状态：已完成核心功能构建与单元测试验证（2026-12-11）。
+
+- [x] 瞬间档案数据与离线算法：`MomentMetadata`、`LunarPhaseCalculator`（与 iOS 同源 29.53 天朔望月）、`LightPeriodClassifier`、`ExifExtractor`（`ExifInterface` 提取焦距/光圈/快门/ISO/机型）。
+- [x] 拍摄记录与存储清理：`CameraViewModel` 拍摄时自动生成连续 `archiveNumber` 与 `momentJson`；`SettingsViewModel` / `SettingsScreen` 支持查看占用空间并一键清理临时导出缓存。
+- [x] 瞬间档案页与长图导出：`MomentArchiveViewModel`、`MomentArchiveScreen`、`MomentShareCardRenderer`（渲染 1080×1640 杂志式瞬间档案长图，无 GPS 并通过 `FileProvider` 分享）。
+- [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，18 项单元测试全部通过：新增 `MomentArchiveTest` 3 项）与 `python3 scripts/sync_shared.py --check`（双端一致）。
+- [ ] **待真机验证与发布准备**：在真实 Android 手机上验证 CameraX 实拍成片、OpenGL ES 胶片成像与 iOS 样片一致性、瞬间档案长图分享、延迟显影通知及确定正式 `applicationId` / 签名 Keystore。

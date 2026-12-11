@@ -27,7 +27,8 @@ import app.luminous.features.home.HomeScreen
 import app.luminous.features.home.HomeViewModel
 import app.luminous.features.journal.JournalScreen
 import app.luminous.features.journal.JournalViewModel
-import app.luminous.features.momentarchive.MomentArchivePlaceholderScreen
+import app.luminous.features.momentarchive.MomentArchiveScreen
+import app.luminous.features.momentarchive.MomentArchiveViewModel
 import app.luminous.features.photodetail.PhotoDetailScreen
 import app.luminous.features.photodetail.PhotoDetailViewModel
 import app.luminous.features.settings.SettingsScreen
@@ -109,8 +110,11 @@ fun LuminousNavHost(
                     arguments = listOf(navArgument(LuminousRoute.MomentArchive.ARG_DAY_KEY) { type = NavType.StringType }),
                 ) { entry ->
                     val dayKey = entry.arguments?.getString(LuminousRoute.MomentArchive.ARG_DAY_KEY).orEmpty()
-                    MomentArchivePlaceholderScreen(
-                        dayKey = dayKey,
+                    val archiveViewModel: MomentArchiveViewModel = viewModel(
+                        factory = MomentArchiveViewModel.Factory(container, dayKey),
+                    )
+                    MomentArchiveScreen(
+                        viewModel = archiveViewModel,
                         onBack = { navController.popBackStack() },
                     )
                 }
