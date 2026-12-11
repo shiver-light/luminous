@@ -65,10 +65,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.BuildConfig
+import app.luminous.core.camera.CameraLensFacing
 import app.luminous.core.camera.CameraSessionStatus
 import app.luminous.core.camera.CameraXController
 import app.luminous.core.camera.FlashMode
 import app.luminous.core.camera.FocusState
+import app.luminous.core.sensors.CameraOrientationMonitor
+import app.luminous.core.sensors.MomentLocationProvider
 import app.luminous.core.sensors.MotionLevelMonitor
 import app.luminous.designsystem.LuminousCameraColors
 import app.luminous.designsystem.LuminousMotion
@@ -94,6 +97,8 @@ fun CameraScreen(
     val cameraState by controller.cameraState.collectAsStateWithLifecycle()
     val levelMonitor = remember { MotionLevelMonitor(context) }
     val levelReading by levelMonitor.reading.collectAsStateWithLifecycle()
+    val orientationMonitor = remember { CameraOrientationMonitor(context) }
+    val sensorDiagnostics by orientationMonitor.diagnostics.collectAsStateWithLifecycle()
 
     var hasPermission by remember { mutableStateOf(controller.hasCameraPermission()) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -121,8 +126,10 @@ fun CameraScreen(
 
     DisposableEffect(lifecycleOwner) {
         levelMonitor.start()
+        orientationMonitor.start()
         onDispose {
             levelMonitor.stop()
+            orientationMonitor.stop()
             controller.unbind()
         }
     }
@@ -456,7 +463,25 @@ fun CameraScreen(
                     .clip(CircleShape)
                     .background(LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f))
                     .clickable(enabled = shutterEnabled) {
-                        viewModel.takePhoto(controller)
+                        val isFront = cameraState.capabilities.lensFacing == CameraLensFacing.FRONT
+                        val displayRotation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                            context.display?.rotation ?: android.view.Surface.ROTATION_0
+                        } else {
+                            android.view.Surface.ROTATION_0
+                        }
+                        val location = MomentLocationProvider.lastKnownFreshLocation(context)
+                        val orientation = orientationMonitor.snapshotOrientation(
+                            isFrontCamera = isFront,
+                            displayRotation = displayRotation,
+                            location = location,
+                        )
+                        val ambientLight = orientationMonitor.snapshotAmbientLight()
+                        viewModel.takePhoto(
+                            cameraController = controller,
+                            orientationSnapshot = orientation,
+                            ambientLightSnapshot = ambientLight,
+                            locationSnapshot = location,
+                        )
                     },
             )
             Text(
@@ -468,8 +493,22 @@ fun CameraScreen(
     }
 
     if (showDiagnostics && BuildConfig.DEBUG) {
+        val isFront = cameraState.capabilities.lensFacing == CameraLensFacing.FRONT
+        val displayRotation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            context.display?.rotation ?: android.view.Surface.ROTATION_0
+        } else {
+            android.view.Surface.ROTATION_0
+        }
+        val location = MomentLocationProvider.lastKnownFreshLocation(context)
         CameraDiagnosticDialog(
             cameraState = cameraState,
+            sensorDiagnostics = sensorDiagnostics,
+            orientationSnapshot = orientationMonitor.snapshotOrientation(
+                isFrontCamera = isFront,
+                displayRotation = displayRotation,
+                location = location,
+            ),
+            locationPermissionGranted = MomentLocationProvider.hasLocationPermission(context),
             onDismiss = { showDiagnostics = false },
         )
     }

@@ -1,5 +1,6 @@
 package app.luminous.features.camera
 
+import android.location.Location
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -7,13 +8,18 @@ import app.luminous.app.LuminousAppContainer
 import app.luminous.core.archive.ExifExtractor
 import app.luminous.core.archive.LightPeriodClassifier
 import app.luminous.core.archive.LunarPhaseCalculator
+import app.luminous.core.archive.SolarPositionCalculator
 import app.luminous.core.camera.CameraXController
 import app.luminous.core.development.RevealScheduleCalculator
 import app.luminous.core.shutter.ShutterException
 import app.luminous.core.shutter.ShutterState
 import app.luminous.core.storage.db.ArtworkEntity
+import app.luminous.models.AmbientLightMetadata
+import app.luminous.models.CameraOrientationMetadata
 import app.luminous.models.DailyPromptRecord
 import app.luminous.models.FilmProfile
+import app.luminous.models.LightPeriodSource
+import app.luminous.models.LocationMetadata
 import app.luminous.models.MomentMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -97,7 +103,12 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
         _uiState.value = _uiState.value.copy(selectedFilmId = presetId)
     }
 
-    fun takePhoto(cameraController: CameraXController) {
+    fun takePhoto(
+        cameraController: CameraXController,
+        orientationSnapshot: CameraOrientationMetadata? = null,
+        ambientLightSnapshot: AmbientLightMetadata? = null,
+        locationSnapshot: Location? = null,
+    ) {
         val current = _uiState.value
         if (current.isCapturing || current.todayShutterState != null) return
 
@@ -119,11 +130,38 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
 
                 val selectedFilm = _uiState.value.selectedFilm
                 val nextArchiveNo = (container.database.artworkDao().maxArchiveNumber() ?: 0) + 1
+                val zoneId = ZoneId.systemDefault()
+                val solar = locationSnapshot?.let { loc ->
+                    SolarPositionCalculator.calculate(
+                        instant = snapshot.consumedAt,
+                        latitude = loc.latitude,
+                        longitude = loc.longitude,
+                        zoneId = zoneId,
+                    )
+                }
+                val locationMeta = locationSnapshot?.let { loc ->
+                    LocationMetadata(
+                        latitude = loc.latitude,
+                        longitude = loc.longitude,
+                        altitudeMeters = if (loc.hasAltitude()) loc.altitude else null,
+                        horizontalAccuracyMeters = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
+                        sampledAtEpochMillis = loc.time,
+                    )
+                }
                 val moment = MomentMetadata(
                     captureTimestampEpochMillis = snapshot.consumedAt.toEpochMilli(),
-                    timeZoneIdentifier = ZoneId.systemDefault().id,
+                    timeZoneIdentifier = zoneId.id,
+                    orientation = orientationSnapshot,
                     lunar = LunarPhaseCalculator.calculate(snapshot.consumedAt),
-                    lightPeriod = LightPeriodClassifier.fromLocalTime(snapshot.consumedAt),
+                    lightPeriod = solar?.lightPeriod ?: LightPeriodClassifier.fromLocalTime(snapshot.consumedAt, zoneId),
+                    lightPeriodSource = if (solar != null) {
+                        LightPeriodSource.SOLAR_ELEVATION
+                    } else {
+                        LightPeriodSource.LOCAL_TIME_ESTIMATE
+                    },
+                    solar = solar,
+                    ambientLight = ambientLightSnapshot,
+                    location = locationMeta,
                     exif = ExifExtractor.extract(bytes),
                 )
                 val artwork = ArtworkEntity(

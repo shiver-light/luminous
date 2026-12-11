@@ -2,6 +2,8 @@ package app.luminous.core.camera
 
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
+import app.luminous.core.sensors.SensorDiagnosticsSnapshot
+import app.luminous.models.CameraOrientationMetadata
 
 enum class CameraLensFacing(val label: String) {
     BACK("后置"),
@@ -130,6 +132,9 @@ data class CameraDiagnosticReport(
     val apiLevel: Int = Build.VERSION.SDK_INT,
     val cameraXVersion: String = "1.4.2",
     val state: CameraState,
+    val sensorDiagnostics: SensorDiagnosticsSnapshot? = null,
+    val orientationSnapshot: CameraOrientationMetadata? = null,
+    val locationPermissionGranted: Boolean = false,
 ) {
     fun formatReport(): String {
         val c = state.capabilities
@@ -153,6 +158,22 @@ data class CameraDiagnosticReport(
             appendLine("Last Focus Result: ${state.lastFocusResult}")
             appendLine("Last Exposure Result: ${state.lastExposureResult}")
             appendLine("Last Error: ${state.lastError ?: "none"}")
+            if (sensorDiagnostics != null) {
+                appendLine("--- Archive Sensors ---")
+                appendLine("RotationVector: ${sensorDiagnostics.hasRotationVector}, GeomagneticRV: ${sensorDiagnostics.hasGeomagneticRotationVector}")
+                appendLine("Magnetometer: ${sensorDiagnostics.hasMagnetometer}, Accelerometer: ${sensorDiagnostics.hasAccelerometer}, Light: ${sensorDiagnostics.hasLightSensor}")
+                appendLine("Active Source: ${sensorDiagnostics.activeSensorSource} (accuracy=${sensorDiagnostics.accuracyLabel})")
+                appendLine("Sample Age: ${sensorDiagnostics.lastSampleAgeMillis?.let { "${it}ms" } ?: "none"}")
+                appendLine("Ambient Light: ${sensorDiagnostics.latestLux?.let { String.format("%.1f lux", it) } ?: "unavailable"}")
+                appendLine("Location Permission: $locationPermissionGranted (${if (locationPermissionGranted) "solar+trueNorth" else "localTime+magneticNorth"})")
+                if (orientationSnapshot != null) {
+                    val azStr = orientationSnapshot.normalizedAzimuth?.let { String.format("%.1f°", it) } ?: "omitted"
+                    appendLine("Heading: $azStr (${orientationSnapshot.referenceFrame.name})")
+                    appendLine("Pitch/Elevation: ${String.format("%.1f°", orientationSnapshot.elevationDegrees)} (${orientationSnapshot.detailedPerspectiveTitle})")
+                    appendLine("Roll: ${if (orientationSnapshot.rollReliable) String.format("%.1f°", orientationSnapshot.rollDegrees) else "unreliable"}")
+                }
+                appendLine("Sensor Unavailable Reason: ${sensorDiagnostics.unavailableReason ?: "none"}")
+            }
         }
     }
 }

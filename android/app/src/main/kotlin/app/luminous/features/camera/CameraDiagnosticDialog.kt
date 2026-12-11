@@ -13,17 +13,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.luminous.core.camera.CameraDiagnosticReport
 import app.luminous.core.camera.CameraState
+import app.luminous.core.sensors.SensorDiagnosticsSnapshot
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTypography
+import app.luminous.models.CameraOrientationMetadata
 
 @Composable
 fun CameraDiagnosticDialog(
     cameraState: CameraState,
+    sensorDiagnostics: SensorDiagnosticsSnapshot? = null,
+    orientationSnapshot: CameraOrientationMetadata? = null,
+    locationPermissionGranted: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = LuminousTheme.colors
-    val reportText = CameraDiagnosticReport(state = cameraState).formatReport()
+    val reportText = CameraDiagnosticReport(
+        state = cameraState,
+        sensorDiagnostics = sensorDiagnostics,
+        orientationSnapshot = orientationSnapshot,
+        locationPermissionGranted = locationPermissionGranted,
+    ).formatReport()
 
     AlertDialog(
         onDismissRequest = onDismiss,
