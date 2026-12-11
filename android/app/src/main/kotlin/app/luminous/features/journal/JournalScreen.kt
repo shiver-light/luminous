@@ -1,8 +1,8 @@
 package app.luminous.features.journal
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,13 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,19 +69,25 @@ fun JournalScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    val reduceMotion = remember(context) { isSystemReduceMotionEnabled(context) }
+    val soundPlayer = remember { TimeExceptionSoundPlayer(context) }
     val exposureFlashAlpha = remember { Animatable(0f) }
 
     var showMonthPicker by remember { mutableStateOf(false) }
     var confirmReexpose by remember { mutableStateOf(false) }
 
+    DisposableEffect(Unit) {
+        onDispose { soundPlayer.release() }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.refresh()
     }
 
-    LaunchedEffect(state.showEasterEgg) {
-        if (state.showEasterEgg) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    LaunchedEffect(state.showEasterEgg, reduceMotion) {
+        if (state.showEasterEgg && !reduceMotion) {
             exposureFlashAlpha.snapTo(0.85f)
             exposureFlashAlpha.animateTo(0f, animationSpec = tween(durationMillis = 420))
         }
@@ -183,9 +190,16 @@ fun JournalScreen(
                     } else {
                         JournalDayTile(
                             cell = cell,
+                            shakeFeedback = if (state.shakeTapDayKey == cell.dayKey) state.shakeTapFeedback else null,
+                            shakeTrigger = if (state.shakeTapDayKey == cell.dayKey) state.shakeTriggerToken else 0,
+                            reduceMotion = reduceMotion,
                             onClick = {
-                                val triggered = viewModel.registerDayTap(cell.dayKey)
-                                if (!triggered && cell.status == JournalDayStatus.REVEALED) {
+                                val tapResult = viewModel.registerDayTap(cell.dayKey)
+                                TimeExceptionFeedback.forTap(tapResult.tapCount)?.let { fb ->
+                                    soundPlayer.play(fb.sound)
+                                    TimeExceptionHaptics.play(view, fb.haptic)
+                                }
+                                if (!tapResult.triggered && cell.status == JournalDayStatus.REVEALED) {
                                     onOpenPhotoDetail(cell.dayKey)
                                 }
                             },
@@ -232,8 +246,10 @@ fun JournalScreen(
         )
     }
 
-    if (state.showEasterEgg) {
-        SecretLetterDialog(
+    val presentation = state.exceptionPresentation
+    if (state.showEasterEgg && presentation != null) {
+        TimeExceptionInterludeDialog(
+            presentation = presentation,
             onReexpose = { confirmReexpose = true },
             onReselectTheme = {
                 viewModel.resetTodayTheme(onResetComplete = onNavigateHome)
@@ -366,129 +382,61 @@ private fun LuminousMonthPickerDialog(
 }
 
 @Composable
-private fun SecretLetterDialog(
-    onReexpose: () -> Unit,
-    onReselectTheme: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LuminousTheme.colors
-    val metrics = LuminousTheme.metrics
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(metrics.cornerDialog),
-        containerColor = colors.dialogBackground,
-        title = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
-            ) {
-                Canvas(modifier = Modifier.size(20.dp)) {
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val rLong = size.minDimension * 0.48f
-                    val rShort = size.minDimension * 0.28f
-                    val starColor = LuminousArchiveColors.champagneGold
-                    drawLine(starColor, Offset(cx, cy - rLong), Offset(cx, cy + rLong), strokeWidth = 2f, cap = StrokeCap.Round)
-                    drawLine(starColor, Offset(cx - rLong, cy), Offset(cx + rLong, cy), strokeWidth = 2f, cap = StrokeCap.Round)
-                    drawLine(starColor, Offset(cx - rShort, cy - rShort), Offset(cx + rShort, cy + rShort), strokeWidth = 1.5f, cap = StrokeCap.Round)
-                    drawLine(starColor, Offset(cx + rShort, cy - rShort), Offset(cx - rShort, cy + rShort), strokeWidth = 1.5f, cap = StrokeCap.Round)
-                }
-                Text(
-                    text = "时间的例外",
-                    style = LuminousTypography.section,
-                    color = colors.ink,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = "An exception to time.",
-                    style = LuminousTypography.eyebrow,
-                    color = colors.muted,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
-                Text(
-                    text = "时间偶尔也会心软。\n你可以重新开始，也可以换一种方式记录世界。",
-                    style = LuminousTypography.supporting,
-                    color = colors.ink,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = LuminousSpacing.small),
-                )
-                LuminousDivider(subtle = true)
-                SecretActionRow(
-                    title = "重新曝光",
-                    subtitle = "重置今日照片与快门次数",
-                    onClick = onReexpose,
-                )
-                LuminousDivider(subtle = true)
-                SecretActionRow(
-                    title = "重选主题",
-                    subtitle = "重新寻找今天的灵感",
-                    onClick = onReselectTheme,
-                )
-            }
-        },
-        confirmButton = {
-            LuminousTextButton(text = "保留原样", color = colors.muted, onClick = onDismiss)
-        },
-    )
-}
-
-@Composable
-private fun SecretActionRow(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    val colors = LuminousTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(onClick = onClick)
-            .padding(vertical = LuminousSpacing.small),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(text = title, style = LuminousTypography.control, color = colors.ink)
-            Text(text = subtitle, style = LuminousTypography.caption, color = colors.muted)
-        }
-        Icon(
-            imageVector = LuminousIcons.ArrowUpRight,
-            contentDescription = null,
-            tint = colors.muted,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
 private fun JournalDayTile(
     cell: JournalDayCell,
+    shakeFeedback: TimeExceptionFeedback?,
+    shakeTrigger: Int,
+    reduceMotion: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
-    Column(
+    val density = LocalDensity.current
+    val shakePhase = remember { Animatable(0f) }
+
+    LaunchedEffect(shakeTrigger, shakeFeedback, reduceMotion) {
+        if (reduceMotion || shakeFeedback == null || shakeFeedback.durationMs <= 0 || shakeTrigger == 0) {
+            shakePhase.snapTo(0f)
+        } else {
+            val d = shakeFeedback.durationMs
+            shakePhase.snapTo(0f)
+            shakePhase.animateTo(
+                targetValue = 0f,
+                animationSpec = keyframes {
+                    durationMillis = d
+                    0f at 0
+                    -1f at (d / 6)
+                    1f at (2 * d / 6)
+                    -0.6f at (3 * d / 6)
+                    0.3f at (4 * d / 6)
+                    -0.1f at (5 * d / 6)
+                    0f at d
+                },
+            )
+        }
+    }
+
+    Box(
         modifier = Modifier
             .aspectRatio(0.76f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
-            )
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            ),
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (!reduceMotion && shakeFeedback != null) {
+                        rotationZ = shakeFeedback.rotationDegrees * shakePhase.value
+                        translationX = with(density) { shakeFeedback.offsetDp.dp.toPx() } * shakePhase.value
+                    }
+                }
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
         Box(
             modifier = Modifier
                 .size(22.dp)
@@ -552,5 +500,6 @@ private fun JournalDayTile(
                 JournalDayStatus.EMPTY -> Unit
             }
         }
+    }
     }
 }

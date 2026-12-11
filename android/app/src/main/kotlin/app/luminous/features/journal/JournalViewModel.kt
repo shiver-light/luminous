@@ -44,6 +44,10 @@ data class JournalUiState(
     val cells: List<JournalDayCell> = emptyList(),
     val revealedCountInMonth: Int = 0,
     val showEasterEgg: Boolean = false,
+    val exceptionPresentation: ExceptionPresentation? = null,
+    val shakeTapDayKey: String? = null,
+    val shakeTapFeedback: TimeExceptionFeedback? = null,
+    val shakeTriggerToken: Int = 0,
     val todayDayKey: String = "",
 )
 
@@ -90,20 +94,34 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         }
     }
 
-    fun registerDayTap(dayKey: String): Boolean {
-        val triggered = tapTracker.register(dayKey)
-        if (triggered) {
+    fun registerDayTap(dayKey: String): TimeExceptionTapResult {
+        val result = tapTracker.registerTap(dayKey)
+        if (result.triggered) {
             val todayKey = container.dayKeys.key(container.clock.now())
+            val presentation = container.timeExceptionContentStore.drawNext()
             _uiState.value = _uiState.value.copy(
                 showEasterEgg = true,
+                exceptionPresentation = presentation,
+                shakeTapDayKey = null,
+                shakeTapFeedback = null,
                 todayDayKey = todayKey,
             )
+        } else {
+            val feedback = TimeExceptionFeedback.forTap(result.tapCount)
+            _uiState.value = _uiState.value.copy(
+                shakeTapDayKey = if (feedback != null) dayKey else null,
+                shakeTapFeedback = feedback,
+                shakeTriggerToken = _uiState.value.shakeTriggerToken + 1,
+            )
         }
-        return triggered
+        return result
     }
 
     fun dismissEasterEgg() {
-        _uiState.value = _uiState.value.copy(showEasterEgg = false)
+        _uiState.value = _uiState.value.copy(
+            showEasterEgg = false,
+            exceptionPresentation = null,
+        )
     }
 
     fun reexposeToday() {
@@ -119,7 +137,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
             }
             container.database.artworkDao().deleteByDayKey(todayKey)
             container.database.shutterDao().deleteByDayKey(todayKey)
-            _uiState.value = _uiState.value.copy(showEasterEgg = false)
+            _uiState.value = _uiState.value.copy(showEasterEgg = false, exceptionPresentation = null)
             loadMonth()
         }
     }
@@ -127,7 +145,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
     fun resetTodayTheme(onResetComplete: () -> Unit = {}) {
         viewModelScope.launch {
             runCatching { container.promptService.regenerateToday() }
-            _uiState.value = _uiState.value.copy(showEasterEgg = false)
+            _uiState.value = _uiState.value.copy(showEasterEgg = false, exceptionPresentation = null)
             onResetComplete()
         }
     }
