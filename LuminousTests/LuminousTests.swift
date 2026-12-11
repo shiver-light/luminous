@@ -371,12 +371,22 @@ final class LuminousTests: XCTestCase {
         let yesterday = DayKeyProvider().key(for: Calendar.current.date(byAdding: .day, value: -1, to: clock.now)!)
         container.mainContext.insert(Artwork(dayKey: today, originalName: photo.originalName,
                                              thumbnailName: photo.thumbnailName, capturedAt: clock.now, revealAt: clock.now))
-        container.mainContext.insert(ShutterRecord(dayKey: today, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC"))
+        let todayRecord = ShutterRecord(dayKey: today, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC")
+        todayRecord.stateRaw = ShutterState.revealed.rawValue
+        container.mainContext.insert(todayRecord)
         container.mainContext.insert(ShutterRecord(dayKey: yesterday, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC"))
         try container.mainContext.save()
         let library = LibraryViewModel(container: container, storage: storage, clock: clock)
+        let camera = CameraViewModel(container: container, camera: CameraService(), storage: storage, clock: clock)
+        camera.previewOnlyForTests = true
+        await camera.prepare()
+        XCTAssertNotNil(camera.todayState)
         let reset = await library.resetTodayForDebug()
         XCTAssertTrue(reset)
+        camera.invalidateAfterDebugReset()
+        XCTAssertNil(camera.todayState)
+        await camera.prepare()
+        XCTAssertTrue(camera.isReady, "重置后再次进入相机应恢复预览和快门")
         XCTAssertNil(try ShutterGate(container: container, clock: clock).record(for: today))
         XCTAssertNotNil(try ShutterGate(container: container, clock: clock).record(for: yesterday))
         XCTAssertTrue(try container.mainContext.fetch(FetchDescriptor<Artwork>()).isEmpty)
@@ -384,6 +394,60 @@ final class LuminousTests: XCTestCase {
         catch { }
         let newClaim = try ShutterGate(container: container, clock: clock).claim(token: UUID())
         XCTAssertTrue(newClaim.isNew)
+    }
+
+    @MainActor func testDebugResetDoesNotDeleteCaptureInProgress() async throws {
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_700_000_000))
+        let key = DayKeyProvider().key(for: clock.now)
+        let record = ShutterRecord(dayKey: key, captureToken: UUID(), consumedAt: clock.now, timeZoneID: "UTC")
+        record.stateRaw = ShutterState.processing.rawValue
+        container.mainContext.insert(record)
+        try container.mainContext.save()
+
+        let library = LibraryViewModel(container: container, storage: storage, clock: clock)
+        let didReset = await library.resetTodayForDebug()
+        XCTAssertFalse(didReset)
+        XCTAssertNotNil(try ShutterGate(container: container, clock: clock).record(for: key))
+    }
+
+    @MainActor func testPhysicalCameraCanCaptureAgainAfterDebugReset() async throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("需要真机相机")
+        #else
+        let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self, Artwork.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try PhotoStorageService(root: root)
+        let clock = SystemClock()
+        let service = CameraService()
+        let camera = CameraViewModel(container: container, camera: service, storage: storage, clock: clock)
+        let library = LibraryViewModel(container: container, storage: storage, clock: clock)
+
+        await camera.prepare()
+        XCTAssertTrue(camera.isReady, camera.status)
+        await camera.switchCamera()
+        XCTAssertEqual(camera.controls.cameraPosition, .front)
+        await camera.switchCamera()
+        XCTAssertEqual(camera.controls.cameraPosition, .back)
+        await camera.capture()
+        XCTAssertTrue(camera.todayState == .revealed || camera.todayState == .pendingReveal, camera.status)
+        XCTAssertEqual(try container.mainContext.fetch(FetchDescriptor<Artwork>()).count, 1)
+        let didReset = await library.resetTodayForDebug()
+        XCTAssertTrue(didReset)
+        camera.invalidateAfterDebugReset()
+        await camera.prepare()
+        XCTAssertTrue(camera.isReady, camera.status)
+        await camera.capture()
+        XCTAssertTrue(camera.todayState == .revealed || camera.todayState == .pendingReveal, camera.status)
+        XCTAssertEqual(try container.mainContext.fetch(FetchDescriptor<Artwork>()).count, 1)
+        XCTAssertEqual(try container.mainContext.fetch(FetchDescriptor<ShutterRecord>()).count, 1)
+        #endif
     }
     #endif
 
@@ -959,7 +1023,8 @@ final class LuminousTests: XCTestCase {
 
     func testClassic600ProfileAndDeterministicFilmEngineRendering() throws {
         let profile = FilmProfileCatalog.classic600
-        XCTAssertEqual(profile.id, "classic-600")
+        XCTAssertEqual(profile.id, "polaroid_600")
+        XCTAssertEqual(FilmProfileCatalog.profile(id: "classic-600")?.id, "polaroid_600")
         XCTAssertEqual(profile.saturation, 0.84, accuracy: 0.001)
         XCTAssertEqual(profile.contrast, 1.06, accuracy: 0.001)
         XCTAssertEqual(profile.warmthOffsetKelvin, 350, accuracy: 0.1)
@@ -970,13 +1035,13 @@ final class LuminousTests: XCTestCase {
         XCTAssertFalse(profile.lightLeakEnabled)
         XCTAssertFalse(profile.agingEnabled)
         XCTAssertEqual(profile.toneCurvePoints.count, 5)
-        XCTAssertEqual(profile.paperTemplate?.outputWidth, 1760)
-        XCTAssertEqual(profile.paperTemplate?.outputHeight, 2140)
-        XCTAssertEqual(profile.paperTemplate?.imageWidth, 1540)
-        XCTAssertEqual(profile.paperTemplate?.imageHeight, 1580)
-        XCTAssertEqual(profile.paperTemplate?.leftInset, 110)
-        XCTAssertEqual(profile.paperTemplate?.topInset, 110)
-        XCTAssertEqual(profile.paperTemplate?.bottomInset, 450)
+        XCTAssertEqual(profile.paperTemplate?.outputWidth, 1769)
+        XCTAssertEqual(profile.paperTemplate?.outputHeight, 2150)
+        XCTAssertEqual(profile.paperTemplate?.imageWidth, 1536)
+        XCTAssertEqual(profile.paperTemplate?.imageHeight, 1579)
+        XCTAssertEqual(profile.paperTemplate?.leftInset, 116)
+        XCTAssertEqual(profile.paperTemplate?.topInset, 116)
+        XCTAssertEqual(profile.paperTemplate?.bottomInset, 455)
 
         let source = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 180)).jpegData(withCompressionQuality: 0.9) { ctx in
             UIColor(red: 0.45, green: 0.62, blue: 0.50, alpha: 1).setFill()
@@ -988,12 +1053,41 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(first, second)
 
         let img = try XCTUnwrap(UIImage(data: first))
-        XCTAssertEqual(Int(img.size.width * img.scale), 1760)
-        XCTAssertEqual(Int(img.size.height * img.scale), 2140)
+        XCTAssertEqual(Int(img.size.width * img.scale), 1769)
+        XCTAssertEqual(Int(img.size.height * img.scale), 2150)
 
         let preview = try FilmEngine.shared.render(data: source, profile: profile, seed: 4242, quality: .preview(maxDimension: 400, includePaper: false))
         let previewImg = try XCTUnwrap(UIImage(data: preview))
         XCTAssertLessThanOrEqual(Int(previewImg.size.width * previewImg.scale), 400)
+    }
+
+    @MainActor func testPolaroidClassicsProfilesAndComparisonRenders() throws {
+        XCTAssertEqual(FilmProfileCatalog.allProfiles.map(\.id), [
+            "polaroid_sx70", "polaroid_600", "polaroid_spectra", "polaroid_type669"
+        ])
+        XCTAssertEqual(FilmProfileCatalog.sx70.paperTemplate?.outputSize, CGSize(width: 1769, height: 2150))
+        XCTAssertEqual(FilmProfileCatalog.polaroid600.paperTemplate?.outputSize, CGSize(width: 1769, height: 2150))
+        XCTAssertEqual(FilmProfileCatalog.spectra.paperTemplate?.outputSize, CGSize(width: 2060, height: 2040))
+        XCTAssertEqual(FilmProfileCatalog.type669.paperTemplate?.outputSize, CGSize(width: 2160, height: 1660))
+
+        let outDir = URL(fileURLWithPath: "/tmp/luminous-film-lab")
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+        let source = FilmLabView.makeSamplePhotoData()
+        try source.write(to: outDir.appendingPathComponent("original.jpg"))
+
+        for profile in FilmProfileCatalog.allProfiles {
+            let rendered = try FilmEngine.shared.render(
+                data: source,
+                profile: profile,
+                seed: 19810600,
+                quality: .fullResolution(includePaper: true)
+            )
+            let img = try XCTUnwrap(UIImage(data: rendered))
+            XCTAssertEqual(Int(img.size.width * img.scale), profile.paperTemplate?.outputWidth)
+            XCTAssertEqual(Int(img.size.height * img.scale), profile.paperTemplate?.outputHeight)
+            try rendered.write(to: outDir.appendingPathComponent("\(profile.id).jpg"))
+        }
     }
 
     func testCubeLUTLoaderParsesValid2x2x2Cube() throws {

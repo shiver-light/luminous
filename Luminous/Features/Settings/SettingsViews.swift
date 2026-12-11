@@ -149,6 +149,20 @@ struct SettingsScreen: View {
                     .buttonStyle(.plain)
                 }
 
+                #if DEBUG
+                EditorialSettingsSection(number: "DEBUG", englishTitle: "FILM LAB", accessibilityTitle: "胶片实验室") {
+                    NavigationLink {
+                        FilmLabView()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "Film Lab 胶片实验室",
+                            subtitle: "Polaroid Classics 参数调试与成像对比（仅 Debug 可见）"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                #endif
+
                 if let error = viewModel?.errorMessage {
                     Text(error)
                         .font(.footnote)

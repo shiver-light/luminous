@@ -42,7 +42,7 @@ final class FilmEngine: @unchecked Sendable {
             .outputColorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? workingSpace,
             .useSoftwareRenderer: false
         ]
-        if let device = MTLCreateSystemDefaultDevice() {
+        if let device = MetalFilmKernelCache.shared.device {
             context = CIContext(mtlDevice: device, options: options)
         } else {
             context = CIContext(options: options)
@@ -54,6 +54,7 @@ final class FilmEngine: @unchecked Sendable {
         profile: FilmProfile,
         seed: UInt64,
         extraAdjustments: ImageAdjustments = ImageAdjustments(),
+        options: FilmRenderOptions = FilmRenderOptions(),
         quality: FilmRenderQuality = .fullResolution(includePaper: true)
     ) throws -> Data {
         guard let oriented = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
@@ -64,6 +65,7 @@ final class FilmEngine: @unchecked Sendable {
             profile: profile,
             seed: seed,
             extraAdjustments: extraAdjustments,
+            options: options,
             quality: quality
         )
         guard let cgImage = context.createCGImage(output, from: output.extent, format: .RGBA8, colorSpace: srgbColorSpace),
@@ -78,6 +80,7 @@ final class FilmEngine: @unchecked Sendable {
         profile: FilmProfile,
         seed: UInt64,
         extraAdjustments: ImageAdjustments = ImageAdjustments(),
+        options: FilmRenderOptions = FilmRenderOptions(),
         quality: FilmRenderQuality
     ) -> CGImage? {
         guard let output = try? renderCIImage(
@@ -85,6 +88,7 @@ final class FilmEngine: @unchecked Sendable {
             profile: profile,
             seed: seed,
             extraAdjustments: extraAdjustments,
+            options: options,
             quality: quality
         ) else {
             return nil
@@ -97,9 +101,10 @@ final class FilmEngine: @unchecked Sendable {
         profile: FilmProfile,
         seed: UInt64,
         extraAdjustments: ImageAdjustments = ImageAdjustments(),
+        options: FilmRenderOptions = FilmRenderOptions(),
         quality: FilmRenderQuality
     ) throws -> CIImage {
-        // Stage 1: Normalize origin & clamp HDR highlights safely into [0, 1]
+        // Stage 1: Orientation & Color Space Normalization (clamp HDR safely to [0, 1])
         var image = input.transformed(by: CGAffineTransform(translationX: -input.extent.origin.x, y: -input.extent.origin.y))
         image = image.applyingFilter("CIColorClamp", parameters: [
             "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
@@ -108,10 +113,12 @@ final class FilmEngine: @unchecked Sendable {
 
         let includePaper: Bool
         let targetImageSize: CGSize
+        let isFullResolution: Bool
 
         switch quality {
         case .preview(let maxDimension, let paper):
             includePaper = paper
+            isFullResolution = false
             if let template = profile.paperTemplate {
                 let aspect = template.imageAspectRatio
                 if aspect >= 1 {
@@ -125,6 +132,7 @@ final class FilmEngine: @unchecked Sendable {
             }
         case .fullResolution(let paper):
             includePaper = paper
+            isFullResolution = true
             if let template = profile.paperTemplate {
                 targetImageSize = CGSize(width: template.imageWidth, height: template.imageHeight)
             } else {
@@ -132,39 +140,60 @@ final class FilmEngine: @unchecked Sendable {
             }
         }
 
-        // Stage 2: Aspect-fill crop to imaging area
+        // Stage 2: Exposure normalization (user fine-tuning) & Film Aspect Ratio Crop
+        if abs(extraAdjustments.exposure) > 0.001 {
+            image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: extraAdjustments.exposure])
+        }
         image = aspectFillCrop(image, to: targetImageSize)
+        let resolutionScale = max(targetImageSize.width / max(profile.referenceWidth, 1), 0.2)
 
-        // Stage 3: Lens soft focus & subtle vignette
-        let softness = profile.softnessRadius * (targetImageSize.width / max(profile.referenceWidth, 1))
-        if softness > 0.05 {
-            let blurred = image.clampedToExtent()
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: softness])
-                .cropped(to: image.extent)
-            image = blurred.applyingFilter("CIBlendWithAlphaMask", parameters: [
-                kCIInputBackgroundImageKey: image,
-                kCIInputMaskImageKey: CIImage(color: CIColor(red: 0.45, green: 0.45, blue: 0.45, alpha: 0.45)).cropped(to: image.extent)
+        // Stage 3: Lens Softness (scaled relative to 1536-1900px reference width)
+        if options.enableLensSoftness {
+            let softness = profile.softnessRadius * resolutionScale
+            if softness > 0.05 {
+                let blurred = image.clampedToExtent()
+                    .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: softness])
+                    .cropped(to: image.extent)
+                image = blurred.applyingFilter("CIBlendWithAlphaMask", parameters: [
+                    kCIInputBackgroundImageKey: image,
+                    kCIInputMaskImageKey: CIImage(color: CIColor(red: 0.42, green: 0.42, blue: 0.42, alpha: 0.42)).cropped(to: image.extent)
+                ])
+            }
+        }
+
+        // Stage 4: Highlight-only Bloom (no full-frame fog)
+        if options.enableBloom, profile.bloomAmount > 0.001 {
+            image = applyHighlightBloom(to: image, amount: profile.bloomAmount, resolutionScale: resolutionScale)
+        }
+
+        // Stage 5: Film Color Response / 3D LUT
+        if options.enableColorResponse {
+            if let lutName = profile.lutFileName, let lutFilter = CubeLUTLoader.makeFilter(named: lutName) {
+                lutFilter.setValue(image, forKey: kCIInputImageKey)
+                if let lutOut = lutFilter.outputImage {
+                    image = lutOut
+                }
+            }
+
+            let combinedContrast = profile.contrast * extraAdjustments.contrast
+            let combinedSaturation = profile.saturation * extraAdjustments.saturation
+            image = image.applyingFilter("CIColorControls", parameters: [
+                kCIInputContrastKey: combinedContrast,
+                kCIInputSaturationKey: combinedSaturation
             ])
-        }
 
-        if profile.vignetteAmount > 0 {
-            image = image.applyingFilter("CIVignette", parameters: [
-                kCIInputIntensityKey: profile.vignetteAmount,
-                kCIInputRadiusKey: 1.6
+            // Positive warmthOffsetKelvin warms the image (compensating from a cooler 6500+offset source toward 6500K).
+            let sourceKelvin = max(2500.0, 6500.0 + profile.warmthOffsetKelvin + extraAdjustments.warmth * 1000.0)
+            image = image.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: sourceKelvin, y: 0),
+                "inputTargetNeutral": CIVector(x: 6500, y: 0)
             ])
+
+            image = applyShadowHighlightTint(to: image, profile: profile)
         }
 
-        // Stage 4: Subtle highlight diffusion (bloom)
-        if profile.bloomAmount > 0 {
-            let bloomRadius = max(2.0, 10.0 * (targetImageSize.width / max(profile.referenceWidth, 1)))
-            image = image.applyingFilter("CIBloom", parameters: [
-                kCIInputRadiusKey: bloomRadius,
-                kCIInputIntensityKey: profile.bloomAmount
-            ]).cropped(to: image.extent)
-        }
-
-        // Stage 5: RGB tone curve + optional .cube 3D LUT
-        if profile.toneCurvePoints.count == 5 {
+        // Stage 6: Tone Curve (already encodes blackPoint & whitePoint; no duplicate black/white remap)
+        if options.enableToneCurve, profile.toneCurvePoints.count == 5 {
             let p = profile.toneCurvePoints
             image = image.applyingFilter("CIToneCurve", parameters: [
                 "inputPoint0": CIVector(x: p[0].x, y: p[0].y),
@@ -175,30 +204,6 @@ final class FilmEngine: @unchecked Sendable {
             ])
         }
 
-        if let lutName = profile.lutFileName, let lutFilter = CubeLUTLoader.makeFilter(named: lutName) {
-            lutFilter.setValue(image, forKey: kCIInputImageKey)
-            if let lutOut = lutFilter.outputImage {
-                image = lutOut
-            }
-        }
-
-        // Stage 6: Saturation, Contrast & Warmth Offset (+350K) + optional user fine-tuning
-        let combinedContrast = profile.contrast * extraAdjustments.contrast
-        let combinedSaturation = profile.saturation * extraAdjustments.saturation
-        image = image.applyingFilter("CIColorControls", parameters: [
-            kCIInputContrastKey: combinedContrast,
-            kCIInputSaturationKey: combinedSaturation
-        ])
-
-        let targetKelvin = 6500.0 + profile.warmthOffsetKelvin + extraAdjustments.warmth * 1000.0
-        image = image.applyingFilter("CITemperatureAndTint", parameters: [
-            "inputNeutral": CIVector(x: 6500, y: 0),
-            "inputTargetNeutral": CIVector(x: targetKelvin, y: 0)
-        ])
-
-        if abs(extraAdjustments.exposure) > 0.001 {
-            image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: extraAdjustments.exposure])
-        }
         if extraAdjustments.sharpness > 0.001 {
             image = image.applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: extraAdjustments.sharpness])
         }
@@ -209,24 +214,99 @@ final class FilmEngine: @unchecked Sendable {
             ])
         }
 
-        // Stage 7: Deterministic luminance-dependent fine random grain
-        if profile.grainAmount > 0, case .fullResolution = quality {
-            image = applyDeterministicGrain(to: image, amount: profile.grainAmount, seed: seed)
+        // Stage 7: Luminance-dependent Multi-scale Film Grain (Metal GPU)
+        if options.enableGrain, profile.grainAmount > 0.001, isFullResolution {
+            image = applyMetalGrain(to: image, amount: profile.grainAmount, scale: max(1.0, resolutionScale * 1.15), seed: seed)
         }
 
-        // Stage 8: Deterministic low-frequency uneven development simulation
-        if case .fullResolution = quality {
-            image = applyLowFrequencyDevelopment(to: image, seed: seed)
+        // Stage 8: Low-frequency Development Variation & Peel-Apart Edge Irregularity (Metal GPU)
+        if options.enableDevelopmentVariation, (profile.developmentVariation > 0.001 || profile.edgeIrregularity > 0.001), isFullResolution {
+            image = applyMetalDevelopment(
+                to: image,
+                variation: profile.developmentVariation,
+                edgeIrregularity: profile.edgeIrregularity,
+                seed: seed
+            )
+        }
+
+        // Stage 9: Vignette
+        if options.enableVignette, profile.vignetteAmount > 0.001 {
+            image = image.applyingFilter("CIVignette", parameters: [
+                kCIInputIntensityKey: profile.vignetteAmount,
+                kCIInputRadiusKey: 1.65
+            ])
         }
 
         image = image.cropped(to: CGRect(origin: .zero, size: targetImageSize))
 
-        // Stage 9 & 10: Paper texture & border compositing
+        // Stage 10: Decoupled Paper Composition
         if includePaper, let template = profile.paperTemplate {
-            image = compositePaper(image: image, template: template, seed: seed)
+            image = PaperRenderer.composite(image: image, template: template, seed: seed)
         }
 
         return image
+    }
+
+    private func applyHighlightBloom(to image: CIImage, amount: Double, resolutionScale: Double) -> CIImage {
+        // Isolate only highlights above ~0.72 luminance before blurring
+        let highlights = image
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 1.0, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 1.0, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 1.0, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: -0.72, y: -0.72, z: -0.72, w: 0)
+            ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+            ])
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(3.0, 12.0 * resolutionScale)])
+            .cropped(to: image.extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: CGFloat(amount * 1.4), y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: CGFloat(amount * 1.4), z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: CGFloat(amount * 1.4), w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+
+        return highlights.applyingFilter("CIScreenBlendMode", parameters: [
+            kCIInputBackgroundImageKey: image
+        ]).cropped(to: image.extent)
+    }
+
+    private func applyShadowHighlightTint(to image: CIImage, profile: FilmProfile) -> CIImage {
+        let s = profile.shadowTintRGB
+        let h = profile.highlightTintRGB
+        let hasShadow = s.count == 3 && (abs(s[0]) > 0.0005 || abs(s[1]) > 0.0005 || abs(s[2]) > 0.0005)
+        let hasHighlight = h.count == 3 && (abs(h[0]) > 0.0005 || abs(h[1]) > 0.0005 || abs(h[2]) > 0.0005)
+        guard hasShadow || hasHighlight else { return image }
+
+        var result = image
+        if hasShadow {
+            let shadowLayer = CIImage(color: CIColor(
+                red: max(0, 0.5 + s[0] * 3.0),
+                green: max(0, 0.5 + s[1] * 3.0),
+                blue: max(0, 0.5 + s[2] * 3.0),
+                alpha: 0.16
+            )).cropped(to: image.extent)
+            result = shadowLayer.applyingFilter("CISoftLightBlendMode", parameters: [
+                kCIInputBackgroundImageKey: result
+            ]).cropped(to: image.extent)
+        }
+        if hasHighlight {
+            let highlightLayer = CIImage(color: CIColor(
+                red: min(1, 0.5 + h[0] * 2.5),
+                green: min(1, 0.5 + h[1] * 2.5),
+                blue: min(1, 0.5 + h[2] * 2.5),
+                alpha: 0.14
+            )).cropped(to: image.extent)
+            result = highlightLayer.applyingFilter("CISoftLightBlendMode", parameters: [
+                kCIInputBackgroundImageKey: result
+            ]).cropped(to: image.extent)
+        }
+        return result
     }
 
     private func aspectFillCrop(_ image: CIImage, to targetSize: CGSize) -> CIImage {
@@ -242,11 +322,43 @@ final class FilmEngine: @unchecked Sendable {
             .transformed(by: CGAffineTransform(translationX: -cropRect.origin.x, y: -cropRect.origin.y))
     }
 
-    private func applyDeterministicGrain(to image: CIImage, amount: Double, seed: UInt64) -> CIImage {
+    private func applyMetalGrain(to image: CIImage, amount: Double, scale: Double, seed: UInt64) -> CIImage {
+        if MetalFilmKernelCache.shared.grainPipeline != nil,
+           let out = try? FilmGrainProcessor.apply(
+               withExtent: image.extent,
+               inputs: [image],
+               arguments: ["amount": amount, "scale": scale, "seed": seed]
+           ) {
+            return out
+        }
+        return applyFallbackGrain(to: image, amount: amount, seed: seed)
+    }
+
+    private func applyMetalDevelopment(
+        to image: CIImage,
+        variation: Double,
+        edgeIrregularity: Double,
+        seed: UInt64
+    ) -> CIImage {
+        if MetalFilmKernelCache.shared.developmentPipeline != nil,
+           let out = try? FilmDevelopmentProcessor.apply(
+               withExtent: image.extent,
+               inputs: [image],
+               arguments: [
+                   "variation": variation,
+                   "edgeIrregularity": edgeIrregularity,
+                   "seed": seed
+               ]
+           ) {
+            return out
+        }
+        return applyFallbackDevelopment(to: image, variation: variation, seed: seed)
+    }
+
+    private func applyFallbackGrain(to image: CIImage, amount: Double, seed: UInt64) -> CIImage {
         var rng = SplitMix64(seed: seed ^ 0xA5A5A5A5A5A5A5A5)
         let offsetX = CGFloat(rng.next() % 1024)
         let offsetY = CGFloat(rng.next() % 1024)
-
         guard let noise = CIFilter(name: "CIRandomGenerator")?.outputImage else { return image }
         let monochromeNoise = noise
             .transformed(by: CGAffineTransform(translationX: offsetX, y: offsetY))
@@ -258,17 +370,15 @@ final class FilmEngine: @unchecked Sendable {
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: CGFloat(amount)),
                 "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 0)
             ])
-
         return monochromeNoise.applyingFilter("CISoftLightBlendMode", parameters: [
             kCIInputBackgroundImageKey: image
         ]).cropped(to: image.extent)
     }
 
-    private func applyLowFrequencyDevelopment(to image: CIImage, seed: UInt64) -> CIImage {
+    private func applyFallbackDevelopment(to image: CIImage, variation: Double, seed: UInt64) -> CIImage {
         var rng = SplitMix64(seed: seed ^ 0x5A5A5A5A5A5A5A5A)
         let offsetX = CGFloat(rng.next() % 512)
         let offsetY = CGFloat(rng.next() % 512)
-
         guard let noise = CIFilter(name: "CIRandomGenerator")?.outputImage else { return image }
         let lowFreq = noise
             .transformed(by: CGAffineTransform(translationX: offsetX, y: offsetY))
@@ -276,53 +386,14 @@ final class FilmEngine: @unchecked Sendable {
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(image.extent.width * 0.08, 24)])
             .cropped(to: image.extent)
             .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 0.04, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 0.04, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 0.04, w: 0),
-                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.04),
+                "inputRVector": CIVector(x: CGFloat(variation * 0.6), y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: CGFloat(variation * 0.6), z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: CGFloat(variation * 0.6), w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: CGFloat(variation * 0.6)),
                 "inputBiasVector": CIVector(x: 0.48, y: 0.48, z: 0.48, w: 0)
             ])
-
         return lowFreq.applyingFilter("CISoftLightBlendMode", parameters: [
             kCIInputBackgroundImageKey: image
         ]).cropped(to: image.extent)
-    }
-
-    private func compositePaper(image: CIImage, template: PaperTemplate, seed: UInt64) -> CIImage {
-        let outputSize = template.outputSize
-        let rendererFormat = UIGraphicsImageRendererFormat()
-        rendererFormat.scale = 1.0
-        rendererFormat.opaque = true
-
-        let paperUIImage = UIGraphicsImageRenderer(size: outputSize, format: rendererFormat).image { ctx in
-            let cg = ctx.cgContext
-            let rect = CGRect(origin: .zero, size: outputSize)
-
-            // Paper base color #F6F3EB
-            let paperColor = UIColor(red: 246 / 255, green: 243 / 255, blue: 235 / 255, alpha: 1)
-            paperColor.setFill()
-            cg.fill(rect)
-
-            // Subtle deterministic emulsion paper texture
-            var rng = SplitMix64(seed: seed ^ 0x13572468)
-            for _ in 0..<2400 {
-                let x = CGFloat(rng.next() % UInt64(template.outputWidth))
-                let y = CGFloat(rng.next() % UInt64(template.outputHeight))
-                let shade = (rng.next() % 2 == 0) ? UIColor.black.withAlphaComponent(template.emulsionTextureOpacity) : UIColor.white.withAlphaComponent(template.emulsionTextureOpacity)
-                shade.setFill()
-                cg.fill(CGRect(x: x, y: y, width: 2, height: 2))
-            }
-
-            // Subtle inner window emboss (no heavy shadow, no text/logo)
-            let windowRect = template.imageRectTopDown
-            UIColor.black.withAlphaComponent(template.embossOpacity).setStroke()
-            cg.setLineWidth(2.0)
-            cg.stroke(windowRect.insetBy(dx: -1, dy: -1))
-        }
-
-        guard let paperCI = CIImage(image: paperUIImage) else { return image }
-        let windowCG = template.imageRectCoreGraphics
-        let positionedImage = image.transformed(by: CGAffineTransform(translationX: windowCG.origin.x, y: windowCG.origin.y))
-        return positionedImage.composited(over: paperCI).cropped(to: CGRect(origin: .zero, size: outputSize))
     }
 }

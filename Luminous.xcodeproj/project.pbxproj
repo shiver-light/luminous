@@ -46,6 +46,14 @@
 		B2000000000000000000002F /* Features/PhotoDetail/MomentArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000030 /* Features/PhotoDetail/MomentArchiveView.swift */; };
 		B20000000000000000000031 /* Features/PhotoDetail/MomentShareRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000032 /* Features/PhotoDetail/MomentShareRenderer.swift */; };
 		B20000000000000000000033 /* Features/PhotoDetail/PhotoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000034 /* Features/PhotoDetail/PhotoDetailView.swift */; };
+		B20000000000000000000035 /* Services/FilmEngine/Shaders/FilmClassics.metal in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000036 /* Services/FilmEngine/Shaders/FilmClassics.metal */; };
+		B20000000000000000000037 /* Services/FilmEngine/Effects/MetalFilmProcessors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000038 /* Services/FilmEngine/Effects/MetalFilmProcessors.swift */; };
+		B20000000000000000000039 /* Services/FilmEngine/Effects/PaperRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000003A /* Services/FilmEngine/Effects/PaperRenderer.swift */; };
+		B2000000000000000000003B /* Features/Settings/FilmLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000003C /* Features/Settings/FilmLabView.swift */; };
+		B2000000000000000000003D /* Resources/Profiles/sx70.json in Resources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000003E /* Resources/Profiles/sx70.json */; };
+		B2000000000000000000003F /* Resources/Profiles/polaroid600.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000040 /* Resources/Profiles/polaroid600.json */; };
+		B20000000000000000000041 /* Resources/Profiles/spectra.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000042 /* Resources/Profiles/spectra.json */; };
+		B20000000000000000000043 /* Resources/Profiles/type669.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000044 /* Resources/Profiles/type669.json */; };
 		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
 		B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* Components/FloatingTabBar.swift */; };
 		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
@@ -112,6 +120,14 @@
 		B20000000000000000000030 /* Features/PhotoDetail/MomentArchiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/MomentArchiveView.swift; sourceTree = "<group>"; };
 		B20000000000000000000032 /* Features/PhotoDetail/MomentShareRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/MomentShareRenderer.swift; sourceTree = "<group>"; };
 		B20000000000000000000034 /* Features/PhotoDetail/PhotoDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/PhotoDetail/PhotoDetailView.swift; sourceTree = "<group>"; };
+		B20000000000000000000036 /* Services/FilmEngine/Shaders/FilmClassics.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Services/FilmEngine/Shaders/FilmClassics.metal; sourceTree = "<group>"; };
+		B20000000000000000000038 /* Services/FilmEngine/Effects/MetalFilmProcessors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/Effects/MetalFilmProcessors.swift; sourceTree = "<group>"; };
+		B2000000000000000000003A /* Services/FilmEngine/Effects/PaperRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FilmEngine/Effects/PaperRenderer.swift; sourceTree = "<group>"; };
+		B2000000000000000000003C /* Features/Settings/FilmLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/FilmLabView.swift; sourceTree = "<group>"; };
+		B2000000000000000000003E /* Resources/Profiles/sx70.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/sx70.json; sourceTree = "<group>"; };
+		B20000000000000000000040 /* Resources/Profiles/polaroid600.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/polaroid600.json; sourceTree = "<group>"; };
+		B20000000000000000000042 /* Resources/Profiles/spectra.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/spectra.json; sourceTree = "<group>"; };
+		B20000000000000000000044 /* Resources/Profiles/type669.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/type669.json; sourceTree = "<group>"; };
 		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
 		B20000000000000000000004 /* Components/FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
 		B20000000000000000000006 /* Components/TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
@@ -200,6 +216,14 @@
 				B20000000000000000000030 /* Features/PhotoDetail/MomentArchiveView.swift */,
 				B20000000000000000000032 /* Features/PhotoDetail/MomentShareRenderer.swift */,
 				B20000000000000000000034 /* Features/PhotoDetail/PhotoDetailView.swift */,
+				B20000000000000000000036 /* Services/FilmEngine/Shaders/FilmClassics.metal */,
+				B20000000000000000000038 /* Services/FilmEngine/Effects/MetalFilmProcessors.swift */,
+				B2000000000000000000003A /* Services/FilmEngine/Effects/PaperRenderer.swift */,
+				B2000000000000000000003C /* Features/Settings/FilmLabView.swift */,
+				B2000000000000000000003E /* Resources/Profiles/sx70.json */,
+				B20000000000000000000040 /* Resources/Profiles/polaroid600.json */,
+				B20000000000000000000042 /* Resources/Profiles/spectra.json */,
+				B20000000000000000000044 /* Resources/Profiles/type669.json */,
 				B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */,
 				B20000000000000000000004 /* Components/FloatingTabBar.swift */,
 				B20000000000000000000006 /* Components/TodayPhotoStage.swift */,
@@ -342,6 +366,10 @@
 				4D5B236230C7F5AE00AC1325 /* Preview Assets.xcassets in Resources */,
 				4D5B235F30C7F5AE00AC1325 /* Assets.xcassets in Resources */,
 				A10000000000000000000003 /* Resources/prompts.json in Resources */,
+				B2000000000000000000003D /* Resources/Profiles/sx70.json in Resources */,
+				B2000000000000000000003F /* Resources/Profiles/polaroid600.json in Resources */,
+				B20000000000000000000041 /* Resources/Profiles/spectra.json in Resources */,
+				B20000000000000000000043 /* Resources/Profiles/type669.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -399,6 +427,10 @@
 				B2000000000000000000002F /* Features/PhotoDetail/MomentArchiveView.swift in Sources */,
 				B20000000000000000000031 /* Features/PhotoDetail/MomentShareRenderer.swift in Sources */,
 				B20000000000000000000033 /* Features/PhotoDetail/PhotoDetailView.swift in Sources */,
+				B20000000000000000000035 /* Services/FilmEngine/Shaders/FilmClassics.metal in Sources */,
+				B20000000000000000000037 /* Services/FilmEngine/Effects/MetalFilmProcessors.swift in Sources */,
+				B20000000000000000000039 /* Services/FilmEngine/Effects/PaperRenderer.swift in Sources */,
+				B2000000000000000000003B /* Features/Settings/FilmLabView.swift in Sources */,
 				B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */,
 				B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */,
 				B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */,
