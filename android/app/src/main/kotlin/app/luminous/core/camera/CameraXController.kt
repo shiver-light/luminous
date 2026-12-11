@@ -10,7 +10,6 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.DisplayOrientedMeteringPointFactory
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.UseCaseGroup
@@ -30,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
@@ -384,19 +384,23 @@ class CameraXController(private val context: Context) : CameraCapturing {
             return@suspendCancellableCoroutine
         }
 
+        val outputStream = ByteArrayOutputStream()
+        val metadata = ImageCapture.Metadata().apply {
+            isReversedHorizontal = isFrontCamera
+        }
+        val outputOptions = ImageCapture.OutputFileOptions.Builder(outputStream)
+            .setMetadata(metadata)
+            .build()
+
         capture.takePicture(
+            outputOptions,
             captureExecutor,
-            object : ImageCapture.OnImageCapturedCallback() {
-                override fun onCaptureSuccess(image: ImageProxy) {
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                     try {
-                        val buffer = image.planes[0].buffer
-                        val bytes = ByteArray(buffer.remaining())
-                        buffer.get(bytes)
-                        cont.resume(bytes)
+                        cont.resume(outputStream.toByteArray())
                     } catch (t: Throwable) {
                         cont.resumeWithException(t)
-                    } finally {
-                        image.close()
                     }
                 }
 
