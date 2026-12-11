@@ -12,6 +12,7 @@ import app.luminous.core.storage.SavedPhotoFiles
 import app.luminous.core.storage.db.ArtworkEntity
 import app.luminous.models.DailyPromptRecord
 import app.luminous.models.FilmProfile
+import app.luminous.models.MomentMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,7 @@ data class PhotoDetailUiState(
     val artwork: ArtworkEntity? = null,
     val prompt: DailyPromptRecord? = null,
     val filmProfile: FilmProfile? = null,
+    val moment: MomentMetadata? = null,
     val renderedBitmap: Bitmap? = null,
     val adjustments: ImageAdjustments = ImageAdjustments(),
     val canUndo: Boolean = false,
@@ -97,12 +99,16 @@ class PhotoDetailViewModel(
                     null
                 }
 
+                val moment = artwork?.momentJson?.let {
+                    runCatching { json.decodeFromString<MomentMetadata>(it) }.getOrNull()
+                }
                 PhotoDetailUiState(
                     isLoading = false,
                     dayKey = dayKey,
                     artwork = artwork,
                     prompt = prompt,
                     filmProfile = profile,
+                    moment = moment,
                     renderedBitmap = bitmap,
                     adjustments = initialAdjustments,
                 )

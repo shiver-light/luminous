@@ -192,11 +192,29 @@ fun PhotoDetailScreen(
                 Text(text = title, style = LuminousTypography.pageTitle, color = colors.ink)
 
                 val summaryItems = buildList {
-                    state.filmProfile?.let { add("FILM" to it.name) }
-                    state.filmProfile?.let { add("ISO" to it.virtualISO.toString()) }
-                    state.artwork?.archiveNumber?.let { add("ARCHIVE" to String.format("NO.%03d", it)) }
-                }
-                if (summaryItems.isNotEmpty()) {
+                    val moment = state.moment
+                    val orientation = moment?.orientation?.takeIf { it.isValid }
+                    orientation?.normalizedAzimuth?.let { az ->
+                        val dir = orientation.chineseDirection ?: ""
+                        add("DIRECTION" to "$dir ${kotlin.math.round(az).toInt()}°".trim())
+                    }
+                    orientation?.let {
+                        add("ORIENTATION" to "${it.detailedPerspectiveTitle} ${kotlin.math.round(kotlin.math.abs(it.elevationDegrees)).toInt()}°")
+                    }
+                    moment?.lightPeriod?.let { period ->
+                        add("LIGHT" to period.chineseName)
+                    }
+                    if (size < 3) {
+                        moment?.lunar?.let { add("LUNAR" to it.phase.chineseName) }
+                    }
+                    if (size < 3) {
+                        state.filmProfile?.let { add("FILM" to it.name) }
+                    }
+                    if (size < 3) {
+                        state.artwork?.archiveNumber?.let { add("ARCHIVE" to String.format("NO.%03d", it)) }
+                    }
+                }.take(3)
+                if (summaryItems.size >= 2) {
                     LuminousDivider(subtle = true)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -221,12 +239,24 @@ fun PhotoDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(text = "瞬间档案", style = LuminousTypography.control, color = colors.ink)
-                    Icon(
-                        imageVector = LuminousIcons.ArrowUpRight,
-                        contentDescription = null,
-                        tint = colors.muted,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                    ) {
+                        if (summaryItems.size == 1) {
+                            Text(
+                                text = summaryItems.first().second,
+                                style = LuminousTypography.caption,
+                                color = colors.muted,
+                            )
+                        }
+                        Icon(
+                            imageVector = LuminousIcons.ArrowUpRight,
+                            contentDescription = null,
+                            tint = colors.muted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }

@@ -160,11 +160,20 @@ fun MomentArchiveScreen(
                     .atZone(ZoneId.of(moment.timeZoneIdentifier))
                     .toLocalTime()
                     .format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+                var sectionIndex = 1
+                fun nextSectionNumber(): String = String.format("%02d", sectionIndex++)
+
+                val orientation = moment.orientation?.takeIf { it.isValid }
+                val hasDirection = orientation?.normalizedAzimuth != null
+                val hasPerspective = orientation != null
+                val hasLightHorizon = moment.lightPeriod != null || moment.ambientLight != null
+                val lunar = moment.lunar
 
                 Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                val timeNo = nextSectionNumber()
                 val timeBlock: @Composable () -> Unit = {
                     Column {
-                        LuminousSectionHeader(number = "01", englishTitle = "TIME & LIGHT")
+                        LuminousSectionHeader(number = timeNo, englishTitle = "TIME")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.large),
@@ -176,12 +185,6 @@ fun MomentArchiveScreen(
                                     color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.ink,
                                 )
                                 Text(text = moment.timeZoneIdentifier, style = LuminousTypography.caption, color = colors.muted)
-                            }
-                            moment.lightPeriod?.let { period ->
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(text = period.chineseName, style = valueStyle, color = colors.ink)
-                                    Text(text = "${period.englishName} · 按时间估算", style = LuminousTypography.caption, color = colors.muted)
-                                }
                             }
                         }
                     }
@@ -198,114 +201,134 @@ fun MomentArchiveScreen(
                     timeBlock()
                 }
 
-                val lunar = moment.lunar
-                val orientation = moment.orientation
-                if (variant == LuminousLayoutVariant.BENTO && (lunar != null || orientation != null)) {
-                    Spacer(modifier = Modifier.height(LuminousSpacing.compact))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.compact),
-                    ) {
-                        if (lunar != null) {
-                            Surface(
-                                color = colors.surface,
-                                shape = RoundedCornerShape(metrics.cornerMedium),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Column(modifier = Modifier.padding(LuminousSpacing.medium)) {
-                                    LuminousSectionHeader(number = "02", englishTitle = "LUNAR")
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
-                                    ) {
-                                        LunarVectorGlyph(phase = lunar.phase)
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(text = lunar.phase.chineseName, style = LuminousTypography.detailPrompt, color = colors.ink)
-                                            Text(
-                                                text = "${lunar.illuminationPercent.toInt()}% · ${String.format("%.1f", lunar.lunarAgeDays)}天",
-                                                style = LuminousTypography.caption,
-                                                color = colors.muted,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (orientation != null) {
-                            val dirTitle = listOfNotNull(
-                                orientation.chineseDirection,
-                                orientation.clockLabel,
-                            ).joinToString(" · ").ifEmpty { orientation.perspectiveCategory.chineseTitle }
-                            Surface(
-                                color = colors.surface,
-                                shape = RoundedCornerShape(metrics.cornerMedium),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Column(modifier = Modifier.padding(LuminousSpacing.medium)) {
-                                    LuminousSectionHeader(number = "03", englishTitle = "DIRECTION")
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
-                                    ) {
-                                        CompassVectorGlyph(azimuthDegrees = orientation.normalizedAzimuth)
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(text = dirTitle, style = LuminousTypography.detailPrompt, color = colors.ink)
-                                            Text(
-                                                text = orientation.perspectiveCategory.chineseTitle,
-                                                style = LuminousTypography.caption,
-                                                color = colors.muted,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    lunar?.let { l ->
-                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
-                        LuminousDivider(subtle = true)
-                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
-                        LuminousSectionHeader(number = "02", englishTitle = "LUNAR")
+                // Direction & Orientation
+                if (hasDirection || hasPerspective) {
+                    val dirNo = if (hasDirection) nextSectionNumber() else null
+                    val perspNo = if (hasPerspective) nextSectionNumber() else null
+                    Spacer(
+                        modifier = Modifier.height(
+                            if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.compact else LuminousSpacing.large,
+                        ),
+                    )
+                    if (variant == LuminousLayoutVariant.BENTO) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.compact),
                         ) {
-                            LunarVectorGlyph(phase = l.phase)
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(text = l.phase.chineseName, style = valueStyle, color = colors.ink)
-                                Text(
-                                    text = "月面照明度 ${l.illuminationPercent.toInt()}% · 月龄 ${String.format("%.1f", l.lunarAgeDays)} 天",
-                                    style = LuminousTypography.caption,
-                                    color = colors.muted,
-                                )
+                            if (hasDirection && orientation != null && dirNo != null) {
+                                Surface(
+                                    color = colors.surface,
+                                    shape = RoundedCornerShape(metrics.cornerMedium),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Column(modifier = Modifier.padding(LuminousSpacing.medium)) {
+                                        LuminousSectionHeader(number = dirNo, englishTitle = "DIRECTION")
+                                        DirectionCompassBlock(
+                                            orientation = orientation,
+                                            compact = hasPerspective,
+                                        )
+                                    }
+                                }
+                            }
+                            if (hasPerspective && orientation != null && perspNo != null) {
+                                Surface(
+                                    color = colors.surface,
+                                    shape = RoundedCornerShape(metrics.cornerMedium),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Column(modifier = Modifier.padding(LuminousSpacing.medium)) {
+                                        LuminousSectionHeader(number = perspNo, englishTitle = "ORIENTATION")
+                                        CameraPerspectiveBlock(
+                                            orientation = orientation,
+                                            compact = hasDirection,
+                                        )
+                                    }
+                                }
                             }
                         }
+                    } else {
+                        if (hasDirection && orientation != null && dirNo != null) {
+                            LuminousDivider(subtle = true)
+                            Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                            LuminousSectionHeader(number = dirNo, englishTitle = "DIRECTION")
+                            DirectionCompassBlock(orientation = orientation)
+                            Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                        }
+                        if (hasPerspective && orientation != null && perspNo != null) {
+                            LuminousDivider(subtle = true)
+                            Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                            LuminousSectionHeader(number = perspNo, englishTitle = "ORIENTATION")
+                            CameraPerspectiveBlock(orientation = orientation)
+                        }
                     }
+                }
 
-                    orientation?.let { o ->
-                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
-                        LuminousDivider(subtle = true)
-                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
-                        LuminousSectionHeader(number = "03", englishTitle = "DIRECTION")
-                        val dirTitle = listOfNotNull(
-                            o.chineseDirection,
-                            o.clockLabel,
-                        ).joinToString(" · ").ifEmpty { o.perspectiveCategory.chineseTitle }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                // Light & Horizon
+                if (hasLightHorizon) {
+                    val lightNo = nextSectionNumber()
+                    Spacer(
+                        modifier = Modifier.height(
+                            if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.compact else LuminousSpacing.large,
+                        ),
+                    )
+                    if (variant == LuminousLayoutVariant.BENTO) {
+                        Surface(
+                            color = colors.surface,
+                            shape = RoundedCornerShape(metrics.cornerMedium),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            CompassVectorGlyph(azimuthDegrees = o.normalizedAzimuth)
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(text = dirTitle, style = valueStyle, color = colors.ink)
-                                Text(
-                                    text = "${o.perspectiveCategory.chineseTitle} — ${o.perspectiveCategory.descriptionText}",
-                                    style = LuminousTypography.caption,
-                                    color = colors.muted,
-                                )
+                            Column(modifier = Modifier.padding(LuminousSpacing.medium)) {
+                                LuminousSectionHeader(number = lightNo, englishTitle = "LIGHT & HORIZON")
+                                LightAndHorizonBlock(moment = moment)
                             }
                         }
+                    } else {
+                        LuminousDivider(subtle = true)
+                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                        LuminousSectionHeader(number = lightNo, englishTitle = "LIGHT & HORIZON")
+                        LightAndHorizonBlock(moment = moment)
+                    }
+                }
+
+                // Lunar
+                lunar?.let { l ->
+                    val lunarNo = nextSectionNumber()
+                    Spacer(
+                        modifier = Modifier.height(
+                            if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.compact else LuminousSpacing.large,
+                        ),
+                    )
+                    val lunarBlock: @Composable () -> Unit = {
+                        Column {
+                            LuminousSectionHeader(number = lunarNo, englishTitle = "LUNAR")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                            ) {
+                                LunarVectorGlyph(phase = l.phase)
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(text = l.phase.chineseName, style = valueStyle, color = colors.ink)
+                                    Text(
+                                        text = "月面照明度 ${l.illuminationPercent.toInt()}% · 月龄 ${String.format("%.1f", l.lunarAgeDays)} 天",
+                                        style = LuminousTypography.caption,
+                                        color = colors.muted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (variant == LuminousLayoutVariant.BENTO) {
+                        Surface(
+                            color = colors.surface,
+                            shape = RoundedCornerShape(metrics.cornerMedium),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.padding(LuminousSpacing.medium)) { lunarBlock() }
+                        }
+                    } else {
+                        LuminousDivider(subtle = true)
+                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                        lunarBlock()
                     }
                 }
 
@@ -317,6 +340,7 @@ fun MomentArchiveScreen(
                         exif.iso?.let { "ISO" to it.toString() },
                     )
                     if (items.isNotEmpty() || exif.deviceModel != null) {
+                        val opticsNo = nextSectionNumber()
                         Spacer(
                             modifier = Modifier.height(
                                 if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.compact else LuminousSpacing.large,
@@ -328,7 +352,7 @@ fun MomentArchiveScreen(
                         }
                         val opticsBlock: @Composable () -> Unit = {
                             Column {
-                                LuminousSectionHeader(number = "04", englishTitle = "OPTICS")
+                                LuminousSectionHeader(number = opticsNo, englishTitle = "OPTICS")
                                 if (items.isNotEmpty()) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
