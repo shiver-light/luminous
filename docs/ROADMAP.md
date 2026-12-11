@@ -458,3 +458,14 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 将 iOS 专属文档迁移至 `docs/ios/`（`DEVICE_VALIDATION.md`、`RELEASE.md`），新增 `docs/ARCHITECTURE.md`，更新根目录 `README.md` 与 `.gitignore`。
 - [x] 建立分级 `AGENTS.md`（根目录、`ios/`、`android/`、`shared/`）。
 - [ ] **Android 后续待办**：确认 Android SDK 环境与正式发布配置后，初始化 Gradle Kotlin DSL 工程并接入 `scripts/sync_shared.py --platform android`。
+
+## 22. Android 迁移 Phase 1（工程初始化与基础架构）
+
+状态：已完成（2026-12-11）。
+
+- [x] 输出迁移分析与成像方案：`docs/android/MIGRATION_PLAN.md`、`docs/android/IMAGING_MIGRATION.md`。
+- [x] 初始化标准原生 Android 工程（`android/`）：Gradle 9.1.0 Wrapper、AGP 8.13.0、Kotlin 2.1.20、Compose BOM 2025.05.00、Version Catalog (`gradle/libs.versions.toml`)、开发占位 `applicationId = "app.luminous.dev"`、`minSdk = 26`、`compileSdk/targetSdk = 35`。
+- [x] 接入 `shared/` 公共资源：Gradle `syncSharedResources` 任务在 `preBuild` 自动调用 `scripts/sync_shared.py --platform android`，`SharedAssetLoader` 加载 880 条命题、4 款胶片与 3 种相纸模板。
+- [x] 建立 Compose 设计系统（`LuminousTheme`、`LuminousTypography`、`LuminousSpacing`、`FloatingTabBar`）与 6 个基础路由占位页（`Home`、`Camera`、`Journal`、`PhotoDetail`、`MomentArchive`、`Settings`）。
+- [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，生成 20M Debug APK），`python3 scripts/sync_shared.py --check` 双端一致。
+- [ ] **尚未验证项**：当前环境无已创建的 Android AVD（`~/.android/avd` 为空），未执行模拟器启动、Compose UI 测试与实机截图；等待用户确认后进入 Phase 2。
