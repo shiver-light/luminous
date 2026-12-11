@@ -55,6 +55,7 @@
 		B20000000000000000000041 /* Resources/Profiles/spectra.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000042 /* Resources/Profiles/spectra.json */; };
 		B20000000000000000000043 /* Resources/Profiles/type669.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000044 /* Resources/Profiles/type669.json */; };
 		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
+		B20000000000000000000051 /* DesignSystem/AppearanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000052 /* DesignSystem/AppearanceStore.swift */; };
 		B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* Components/FloatingTabBar.swift */; };
 		B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* Components/TodayPhotoStage.swift */; };
 		B20000000000000000000007 /* DesignSystem/EditorialSettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000008 /* DesignSystem/EditorialSettingsComponents.swift */; };
@@ -129,6 +130,7 @@
 		B20000000000000000000042 /* Resources/Profiles/spectra.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/spectra.json; sourceTree = "<group>"; };
 		B20000000000000000000044 /* Resources/Profiles/type669.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/type669.json; sourceTree = "<group>"; };
 		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
+		B20000000000000000000052 /* DesignSystem/AppearanceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/AppearanceStore.swift; sourceTree = "<group>"; };
 		B20000000000000000000004 /* Components/FloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FloatingTabBar.swift; sourceTree = "<group>"; };
 		B20000000000000000000006 /* Components/TodayPhotoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TodayPhotoStage.swift; sourceTree = "<group>"; };
 		B20000000000000000000008 /* DesignSystem/EditorialSettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialSettingsComponents.swift; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 				B20000000000000000000042 /* Resources/Profiles/spectra.json */,
 				B20000000000000000000044 /* Resources/Profiles/type669.json */,
 				B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */,
+				B20000000000000000000052 /* DesignSystem/AppearanceStore.swift */,
 				B20000000000000000000004 /* Components/FloatingTabBar.swift */,
 				B20000000000000000000006 /* Components/TodayPhotoStage.swift */,
 				B20000000000000000000008 /* DesignSystem/EditorialSettingsComponents.swift */,
@@ -432,6 +435,7 @@
 				B20000000000000000000039 /* Services/FilmEngine/Effects/PaperRenderer.swift in Sources */,
 				B2000000000000000000003B /* Features/Settings/FilmLabView.swift in Sources */,
 				B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */,
+				B20000000000000000000051 /* DesignSystem/AppearanceStore.swift in Sources */,
 				B20000000000000000000003 /* Components/FloatingTabBar.swift in Sources */,
 				B20000000000000000000005 /* Components/TodayPhotoStage.swift in Sources */,
 				B20000000000000000000007 /* DesignSystem/EditorialSettingsComponents.swift in Sources */,

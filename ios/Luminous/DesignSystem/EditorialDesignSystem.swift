@@ -2,58 +2,123 @@ import SwiftUI
 import UIKit
 
 enum LuminousTheme {
-    private static func semantic(light: UIColor, dark: UIColor) -> Color {
+    private static func currentAppearance() -> LuminousAppearance {
+        LuminousAppearance.from(rawValue: UserDefaults.standard.string(forKey: "appAppearance"))
+    }
+
+    private static func themed(
+        editorialLight: UIColor,
+        editorialDark: UIColor,
+        botanical: UIColor,
+        darkroom: UIColor
+    ) -> Color {
         Color(uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark ? dark : light
+            switch currentAppearance() {
+            case .editorial:
+                return traits.userInterfaceStyle == .dark ? editorialDark : editorialLight
+            case .botanical:
+                return botanical
+            case .darkroom:
+                return darkroom
+            }
         })
     }
 
-    static let paper = semantic(
-        light: UIColor(red: 248 / 255, green: 247 / 255, blue: 244 / 255, alpha: 1),
-        dark: UIColor(red: 21 / 255, green: 26 / 255, blue: 23 / 255, alpha: 1)
+    static let paper = themed(
+        editorialLight: UIColor(hex: 0xF8F7F4),
+        editorialDark: UIColor(hex: 0x151A17),
+        botanical: UIColor(hex: 0xE9EDE5),
+        darkroom: UIColor(hex: 0x151716)
     )
-    static let forest = semantic(
-        light: UIColor(red: 34 / 255, green: 44 / 255, blue: 37 / 255, alpha: 1),
-        dark: UIColor(red: 221 / 255, green: 229 / 255, blue: 217 / 255, alpha: 1)
+    static let surface = themed(
+        editorialLight: UIColor(hex: 0xF8F7F4),
+        editorialDark: UIColor(hex: 0x151A17),
+        botanical: UIColor(hex: 0xF5F6F0),
+        darkroom: UIColor(hex: 0x1E211F)
     )
-    static let ink = semantic(
-        light: UIColor(red: 34 / 255, green: 40 / 255, blue: 34 / 255, alpha: 1),
-        dark: UIColor(red: 238 / 255, green: 240 / 255, blue: 235 / 255, alpha: 1)
+    static let forest = themed(
+        editorialLight: UIColor(hex: 0x222C25),
+        editorialDark: UIColor(hex: 0xDDE5D9),
+        botanical: UIColor(hex: 0x344B41),
+        darkroom: UIColor(hex: 0xB49A73)
     )
-    static let muted = semantic(
-        light: UIColor(red: 133 / 255, green: 142 / 255, blue: 128 / 255, alpha: 1),
-        dark: UIColor(red: 169 / 255, green: 181 / 255, blue: 167 / 255, alpha: 1)
+    static let onPrimary = themed(
+        editorialLight: UIColor(hex: 0xF8F7F4),
+        editorialDark: UIColor(hex: 0x151A17),
+        botanical: UIColor(hex: 0xF5F6F0),
+        darkroom: UIColor(hex: 0x151716)
     )
-    static let divider = semantic(
-        light: UIColor(red: 218 / 255, green: 221 / 255, blue: 212 / 255, alpha: 1),
-        dark: UIColor(red: 58 / 255, green: 68 / 255, blue: 59 / 255, alpha: 1)
+    static let ink = themed(
+        editorialLight: UIColor(hex: 0x222822),
+        editorialDark: UIColor(hex: 0xEEF0EB),
+        botanical: UIColor(hex: 0x263B30),
+        darkroom: UIColor(hex: 0xEEEDE5)
     )
-    static let subtleDivider = semantic(
-        light: UIColor(red: 229 / 255, green: 228 / 255, blue: 222 / 255, alpha: 1),
-        dark: UIColor(red: 44 / 255, green: 52 / 255, blue: 45 / 255, alpha: 1)
+    static let muted = themed(
+        editorialLight: UIColor(hex: 0x858E80),
+        editorialDark: UIColor(hex: 0xA9B5A7),
+        botanical: UIColor(hex: 0x526653),
+        darkroom: UIColor(hex: 0x9DA39A)
     )
-    static let toggleOn = semantic(
-        light: UIColor(red: 52 / 255, green: 75 / 255, blue: 65 / 255, alpha: 1),
-        dark: UIColor(red: 74 / 255, green: 107 / 255, blue: 93 / 255, alpha: 1)
+    static let tertiary = themed(
+        editorialLight: UIColor(hex: 0x858E80),
+        editorialDark: UIColor(hex: 0xA9B5A7),
+        botanical: UIColor(hex: 0x647567),
+        darkroom: UIColor(hex: 0x777F76)
     )
-    static let danger = semantic(
-        light: UIColor(red: 163 / 255, green: 84 / 255, blue: 69 / 255, alpha: 1),
-        dark: UIColor(red: 214 / 255, green: 118 / 255, blue: 101 / 255, alpha: 1)
+    static let divider = themed(
+        editorialLight: UIColor(hex: 0xDADDD4),
+        editorialDark: UIColor(hex: 0x3A443B),
+        botanical: UIColor(hex: 0xCBD3C8),
+        darkroom: UIColor(hex: 0x343934)
     )
-    static let moss = semantic(
-        light: UIColor(red: 240 / 255, green: 241 / 255, blue: 236 / 255, alpha: 1),
-        dark: UIColor(red: 36 / 255, green: 45 / 255, blue: 38 / 255, alpha: 1)
+    static let subtleDivider = themed(
+        editorialLight: UIColor(hex: 0xE5E4DE),
+        editorialDark: UIColor(hex: 0x2C342D),
+        botanical: UIColor(hex: 0xD5DDD2),
+        darkroom: UIColor(hex: 0x272D28)
     )
-    static let filmBrown = Color(red: 180 / 255, green: 154 / 255, blue: 115 / 255)
+    static let toggleOn = themed(
+        editorialLight: UIColor(hex: 0x344B41),
+        editorialDark: UIColor(hex: 0x4A6B5D),
+        botanical: UIColor(hex: 0x344B41),
+        darkroom: UIColor(hex: 0xB49A73)
+    )
+    static let danger = themed(
+        editorialLight: UIColor(hex: 0xA35445),
+        editorialDark: UIColor(hex: 0xD67665),
+        botanical: UIColor(hex: 0xA35445),
+        darkroom: UIColor(hex: 0xD67665)
+    )
+    static let moss = themed(
+        editorialLight: UIColor(hex: 0xF0F1EC),
+        editorialDark: UIColor(hex: 0x242D26),
+        botanical: UIColor(hex: 0xCFD9CA),
+        darkroom: UIColor(hex: 0x272D28)
+    )
+    static let filmBrown = themed(
+        editorialLight: UIColor(hex: 0xB49A73),
+        editorialDark: UIColor(hex: 0xB49A73),
+        botanical: UIColor(hex: 0x718A70),
+        darkroom: UIColor(hex: 0xB49A73)
+    )
     static let filmSurface = Color(red: 34 / 255, green: 40 / 255, blue: 34 / 255)
-    static let pickerTile = semantic(
-        light: UIColor(red: 240 / 255, green: 241 / 255, blue: 236 / 255, alpha: 1),
-        dark: UIColor(red: 62 / 255, green: 69 / 255, blue: 63 / 255, alpha: 1)
+    static let pickerTile = themed(
+        editorialLight: UIColor(hex: 0xF0F1EC),
+        editorialDark: UIColor(hex: 0x3E453F),
+        botanical: UIColor(hex: 0xCFD9CA),
+        darkroom: UIColor(hex: 0x272D28)
     )
 }
 
 enum LuminousCameraTheme {
-    static let background = Color(red: 12 / 255, green: 13 / 255, blue: 12 / 255)
+    static let background = Color(uiColor: UIColor { _ in
+        switch LuminousAppearance.from(rawValue: UserDefaults.standard.string(forKey: "appAppearance")) {
+        case .editorial: UIColor(hex: 0x0C0D0C)
+        case .botanical: UIColor(hex: 0x18231D)
+        case .darkroom: UIColor(hex: 0x0E100F)
+        }
+    })
     static let primaryText = Color(red: 244 / 255, green: 243 / 255, blue: 237 / 255)
     static let shutter = Color(red: 244 / 255, green: 243 / 255, blue: 237 / 255)
     static let secondaryText = Color(red: 145 / 255, green: 154 / 255, blue: 146 / 255)

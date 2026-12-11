@@ -32,9 +32,12 @@ import androidx.compose.ui.unit.sp
 @Immutable
 data class LuminousColors(
     val paper: Color,
+    val surface: Color = paper,
     val forest: Color,
+    val onPrimary: Color = paper,
     val ink: Color,
     val muted: Color,
+    val tertiary: Color = muted,
     val divider: Color,
     val subtleDivider: Color,
     val toggleOn: Color,
@@ -43,6 +46,10 @@ data class LuminousColors(
     val pickerTile: Color,
     val filmBrown: Color = Color(0xFFB49A73),
     val filmSurface: Color = Color(0xFF222822),
+    val cameraBackground: Color = Color(0xFF0C0D0C),
+    val navigationBackground: Color = paper,
+    val dialogBackground: Color = paper,
+    val disabled: Color = Color(0xFFC5C9BE),
 )
 
 object LuminousCameraColors {
@@ -201,25 +208,41 @@ object LuminousTypography {
 }
 
 val LocalLuminousColors = staticCompositionLocalOf { LightLuminousColors }
+val LocalLuminousAppearance = staticCompositionLocalOf { LuminousAppearance.EDITORIAL }
+val LocalLuminousMetrics = staticCompositionLocalOf { metricsForAppearance(LuminousAppearance.EDITORIAL) }
 
 object LuminousTheme {
     val colors: LuminousColors
         @Composable get() = LocalLuminousColors.current
+
+    val appearance: LuminousAppearance
+        @Composable get() = LocalLuminousAppearance.current
+
+    val metrics: LuminousThemeMetrics
+        @Composable get() = LocalLuminousMetrics.current
 }
 
 @Composable
 fun LuminousTheme(
+    appearance: LuminousAppearance = LuminousAppearance.EDITORIAL,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) DarkLuminousColors else LightLuminousColors
-    val materialScheme = if (darkTheme) {
+    val colors = when (appearance) {
+        LuminousAppearance.EDITORIAL -> if (darkTheme) DarkLuminousColors else LightLuminousColors
+        LuminousAppearance.BOTANICAL -> BotanicalLuminousColors
+        LuminousAppearance.DARKROOM -> DarkroomLuminousColors
+    }
+    val useDarkScheme = appearance.isDark || (appearance == LuminousAppearance.EDITORIAL && darkTheme)
+    val metrics = metricsForAppearance(appearance)
+
+    val materialScheme = if (useDarkScheme) {
         darkColorScheme(
             primary = colors.forest,
-            onPrimary = colors.paper,
+            onPrimary = colors.onPrimary,
             background = colors.paper,
             onBackground = colors.ink,
-            surface = colors.paper,
+            surface = colors.surface,
             onSurface = colors.ink,
             surfaceVariant = colors.moss,
             onSurfaceVariant = colors.muted,
@@ -229,10 +252,10 @@ fun LuminousTheme(
     } else {
         lightColorScheme(
             primary = colors.forest,
-            onPrimary = colors.paper,
+            onPrimary = colors.onPrimary,
             background = colors.paper,
             onBackground = colors.ink,
-            surface = colors.paper,
+            surface = colors.surface,
             onSurface = colors.ink,
             surfaceVariant = colors.moss,
             onSurfaceVariant = colors.muted,
@@ -241,7 +264,11 @@ fun LuminousTheme(
         )
     }
 
-    CompositionLocalProvider(LocalLuminousColors provides colors) {
+    CompositionLocalProvider(
+        LocalLuminousColors provides colors,
+        LocalLuminousAppearance provides appearance,
+        LocalLuminousMetrics provides metrics,
+    ) {
         MaterialTheme(
             colorScheme = materialScheme,
             content = content,
