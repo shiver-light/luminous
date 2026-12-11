@@ -74,14 +74,14 @@ fun JournalScreen(
     val exposureFlashAlpha = remember { Animatable(0f) }
 
     var showMonthPicker by remember { mutableStateOf(false) }
-    var confirmReexposeDayKey by remember { mutableStateOf<String?>(null) }
+    var confirmReexpose by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
     }
 
-    LaunchedEffect(state.easterEggDayKey) {
-        if (state.easterEggDayKey != null) {
+    LaunchedEffect(state.showEasterEgg) {
+        if (state.showEasterEgg) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             exposureFlashAlpha.snapTo(0.85f)
             exposureFlashAlpha.animateTo(0f, animationSpec = tween(durationMillis = 420))
@@ -224,7 +224,7 @@ fun JournalScreen(
         )
     }
 
-    state.easterEggDayKey?.let { targetDayKey ->
+    if (state.showEasterEgg) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissEasterEgg() },
             containerColor = colors.paper,
@@ -250,7 +250,7 @@ fun JournalScreen(
                         color = colors.ink,
                     )
                     Button(
-                        onClick = { confirmReexposeDayKey = targetDayKey },
+                        onClick = { confirmReexpose = true },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.forest,
                             contentColor = colors.paper,
@@ -281,9 +281,9 @@ fun JournalScreen(
         )
     }
 
-    confirmReexposeDayKey?.let { dayKey ->
+    if (confirmReexpose) {
         AlertDialog(
-            onDismissRequest = { confirmReexposeDayKey = null },
+            onDismissRequest = { confirmReexpose = false },
             containerColor = colors.paper,
             title = {
                 Text(
@@ -294,21 +294,21 @@ fun JournalScreen(
             },
             text = {
                 Text(
-                    text = "将删除 $dayKey 的照片及对应档案，并重置该日期的快门次数。此操作无法撤销。",
+                    text = "将删除今天（${state.todayDayKey}）的照片及对应档案，并重置今日快门次数，历史日期不变。此操作无法撤销。",
                     style = LuminousTypography.supporting,
                     color = colors.muted,
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmReexposeDayKey = null
-                    viewModel.reexposeDay(dayKey)
+                    confirmReexpose = false
+                    viewModel.reexposeToday()
                 }) {
                     Text("确认重置", style = LuminousTypography.control, color = colors.danger)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmReexposeDayKey = null }) {
+                TextButton(onClick = { confirmReexpose = false }) {
                     Text("取消", style = LuminousTypography.control, color = colors.muted)
                 }
             },

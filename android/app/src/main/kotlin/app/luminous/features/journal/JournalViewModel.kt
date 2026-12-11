@@ -39,7 +39,8 @@ data class JournalUiState(
     val canAdvance: Boolean = false,
     val cells: List<JournalDayCell> = emptyList(),
     val revealedCountInMonth: Int = 0,
-    val easterEggDayKey: String? = null,
+    val showEasterEgg: Boolean = false,
+    val todayDayKey: String = "",
 )
 
 class JournalViewModel(private val container: LuminousAppContainer) : ViewModel() {
@@ -88,18 +89,23 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
     fun registerDayTap(dayKey: String): Boolean {
         val triggered = tapTracker.register(dayKey)
         if (triggered) {
-            _uiState.value = _uiState.value.copy(easterEggDayKey = dayKey)
+            val todayKey = container.dayKeys.key(container.clock.now())
+            _uiState.value = _uiState.value.copy(
+                showEasterEgg = true,
+                todayDayKey = todayKey,
+            )
         }
         return triggered
     }
 
     fun dismissEasterEgg() {
-        _uiState.value = _uiState.value.copy(easterEggDayKey = null)
+        _uiState.value = _uiState.value.copy(showEasterEgg = false)
     }
 
-    fun reexposeDay(dayKey: String) {
+    fun reexposeToday() {
         viewModelScope.launch {
-            val artwork = container.database.artworkDao().getByDayKey(dayKey)
+            val todayKey = container.dayKeys.key(container.clock.now())
+            val artwork = container.database.artworkDao().getByDayKey(todayKey)
             if (artwork != null) {
                 runCatching {
                     container.photoStorage.delete(
@@ -107,9 +113,9 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                     )
                 }
             }
-            container.database.artworkDao().deleteByDayKey(dayKey)
-            container.database.shutterDao().deleteByDayKey(dayKey)
-            _uiState.value = _uiState.value.copy(easterEggDayKey = null)
+            container.database.artworkDao().deleteByDayKey(todayKey)
+            container.database.shutterDao().deleteByDayKey(todayKey)
+            _uiState.value = _uiState.value.copy(showEasterEgg = false)
             loadMonth()
         }
     }
