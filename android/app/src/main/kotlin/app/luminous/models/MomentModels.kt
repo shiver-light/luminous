@@ -1,6 +1,19 @@
 package app.luminous.models
 
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.sin
+
+object PerspectiveThresholds {
+    const val LOOKING_DOWN_MAX_DEGREES = -10.0
+    const val LOOKING_UP_MIN_DEGREES = 10.0
+    const val GROUNDWARD_MAX_DEGREES = -60.0
+    const val SKYWARD_MIN_DEGREES = 60.0
+    const val VERTICAL_AZIMUTH_CUTOFF_DEGREES = 78.0
+    const val MIN_HORIZONTAL_PROJECTION = 0.2
+}
 
 @Serializable
 enum class PerspectiveCategory(val chineseTitle: String, val descriptionText: String) {
@@ -10,9 +23,17 @@ enum class PerspectiveCategory(val chineseTitle: String, val descriptionText: St
 
     companion object {
         fun classify(elevationDegrees: Double): PerspectiveCategory = when {
-            elevationDegrees < -10.0 -> LOOKING_DOWN
-            elevationDegrees > 10.0 -> LOOKING_UP
+            elevationDegrees < PerspectiveThresholds.LOOKING_DOWN_MAX_DEGREES -> LOOKING_DOWN
+            elevationDegrees > PerspectiveThresholds.LOOKING_UP_MIN_DEGREES -> LOOKING_UP
             else -> EYE_LEVEL
+        }
+
+        fun detailedTitle(elevationDegrees: Double): String = when {
+            elevationDegrees < PerspectiveThresholds.GROUNDWARD_MAX_DEGREES -> "朝向地面"
+            elevationDegrees < PerspectiveThresholds.LOOKING_DOWN_MAX_DEGREES -> "俯拍"
+            elevationDegrees > PerspectiveThresholds.SKYWARD_MIN_DEGREES -> "朝向天空"
+            elevationDegrees > PerspectiveThresholds.LOOKING_UP_MIN_DEGREES -> "仰拍"
+            else -> "平视"
         }
     }
 }
@@ -33,6 +54,10 @@ data class CameraOrientationMetadata(
     val referenceFrame: DirectionReferenceFrame = DirectionReferenceFrame.UNAVAILABLE,
     val sampledAtEpochMillis: Long,
     val isValid: Boolean,
+    val rollReliable: Boolean = true,
+    val cameraFacing: String? = null,
+    val sensorSource: String? = null,
+    val timeDeltaMillis: Long? = null,
 ) {
     val normalizedAzimuth: Double?
         get() {
@@ -71,7 +96,52 @@ data class CameraOrientationMetadata(
 
     val perspectiveCategory: PerspectiveCategory
         get() = PerspectiveCategory.classify(elevationDegrees)
+
+    val detailedPerspectiveTitle: String
+        get() = PerspectiveCategory.detailedTitle(elevationDegrees)
+
+    fun sunRelativeAngle(
+        solarAzimuthDegrees: Double,
+        solarElevationDegrees: Double,
+    ): SunRelativeDirection? {
+        if (solarElevationDegrees <= 0.0) return null
+        val camAz = normalizedAzimuth ?: return null
+        var diff = abs(camAz - solarAzimuthDegrees) % 360.0
+        if (diff > 180.0) diff = 360.0 - diff
+        val camElevRad = Math.toRadians(elevationDegrees)
+        val camAzRad = Math.toRadians(camAz)
+        val sunElevRad = Math.toRadians(solarElevationDegrees)
+        val sunAzRad = Math.toRadians(solarAzimuthDegrees)
+        val dot = (
+            cos(camElevRad) * sin(camAzRad) * cos(sunElevRad) * sin(sunAzRad) +
+                cos(camElevRad) * cos(camAzRad) * cos(sunElevRad) * cos(sunAzRad) +
+                sin(camElevRad) * sin(sunElevRad)
+            ).coerceIn(-1.0, 1.0)
+        val angle3D = Math.toDegrees(acos(dot))
+        val relation = when {
+            diff <= 45.0 -> SunRelativeCategory.TOWARD
+            diff <= 135.0 -> SunRelativeCategory.SIDE
+            else -> SunRelativeCategory.AWAY
+        }
+        return SunRelativeDirection(
+            category = relation,
+            horizontalAngleDegrees = diff,
+            angle3DDegrees = angle3D,
+        )
+    }
 }
+
+enum class SunRelativeCategory(val chineseLabel: String) {
+    TOWARD("朝向太阳"),
+    SIDE("侧向太阳"),
+    AWAY("背向太阳"),
+}
+
+data class SunRelativeDirection(
+    val category: SunRelativeCategory,
+    val horizontalAngleDegrees: Double,
+    val angle3DDegrees: Double,
+)
 
 @Serializable
 enum class LunarPhaseType(val chineseName: String) {
@@ -106,6 +176,41 @@ enum class LightPeriod(val chineseName: String, val englishName: String) {
 }
 
 @Serializable
+enum class LightPeriodSource {
+    SOLAR_ELEVATION,
+    LOCAL_TIME_ESTIMATE,
+}
+
+@Serializable
+data class SolarMetadata(
+    val azimuthDegrees: Double,
+    val elevationDegrees: Double,
+    val sunriseEpochMillis: Long? = null,
+    val sunsetEpochMillis: Long? = null,
+    val solarNoonEpochMillis: Long? = null,
+    val lightPeriod: LightPeriod,
+    val minutesToSunriseOrSunset: Int? = null,
+    val calculationVersion: Int = 1,
+    val isCalculatedOnly: Boolean = true,
+)
+
+@Serializable
+data class AmbientLightMetadata(
+    val lux: Float,
+    val sampledAtEpochMillis: Long,
+    val source: String = "TYPE_LIGHT",
+)
+
+@Serializable
+data class LocationMetadata(
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val altitudeMeters: Double? = null,
+    val horizontalAccuracyMeters: Double? = null,
+    val sampledAtEpochMillis: Long? = null,
+)
+
+@Serializable
 data class ExifMetadata(
     val focalLengthMm: String? = null,
     val aperture: String? = null,
@@ -122,5 +227,9 @@ data class MomentMetadata(
     val orientation: CameraOrientationMetadata? = null,
     val lunar: LunarMetadata? = null,
     val lightPeriod: LightPeriod? = null,
+    val lightPeriodSource: LightPeriodSource? = null,
+    val solar: SolarMetadata? = null,
+    val ambientLight: AmbientLightMetadata? = null,
+    val location: LocationMetadata? = null,
     val exif: ExifMetadata? = null,
 )
