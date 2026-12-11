@@ -56,11 +56,9 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
         }
     }
 
-    fun adjustRevealHour(delta: Int) {
+    fun setRevealTime(hour: Int, minute: Int) {
         viewModelScope.launch {
-            val current = _uiState.value.settings
-            val nextHour = (current.revealHour + delta).mod(24)
-            container.preferences.setRevealTime(nextHour, current.revealMinute)
+            container.preferences.setRevealTime(hour, minute)
         }
     }
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,20 +14,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +36,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.core.shutter.ShutterState
+import app.luminous.designsystem.LuminousButton
+import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
+import app.luminous.designsystem.LuminousEmptyState
+import app.luminous.designsystem.LuminousIcons
 import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
@@ -73,8 +71,8 @@ fun HomeScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium)
             .padding(bottom = LuminousSpacing.floatingBarClearance),
-        verticalArrangement = Arrangement.spacedBy(LuminousSpacing.large),
     ) {
+        // Editorial top header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -87,36 +85,58 @@ fun HomeScreen(
             )
             IconButton(onClick = onOpenSettings) {
                 Icon(
-                    imageVector = Icons.Outlined.Settings,
+                    imageVector = LuminousIcons.Settings,
                     contentDescription = "设置",
                     tint = colors.ink,
+                    modifier = Modifier.size(LuminousIcons.iconSize),
                 )
             }
         }
 
-        if (state.dayKey.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(LuminousSpacing.compact))
+
+        // Magazine date & shutter status row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.dayKey.isNotEmpty()) {
+                Text(
+                    text = state.dayKey.replace("-", "."),
+                    style = LuminousTypography.eyebrow,
+                    color = colors.muted,
+                )
+            }
+            val shutterStatusText = when (state.shutter?.state) {
+                null -> "TODAY'S SHUTTER · 可用"
+                ShutterState.PENDING_REVEAL -> "DEVELOPING · 待显影"
+                ShutterState.REVEALED -> "TODAY'S FRAME · 已收藏"
+                ShutterState.FAILED_CONSUMED, ShutterState.DELETED -> "SHUTTER · 已消耗"
+                else -> "PROCESSING"
+            }
             Text(
-                text = state.dayKey.replace("-", "."),
+                text = shutterStatusText,
                 style = LuminousTypography.eyebrow,
                 color = colors.muted,
             )
         }
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
         when {
             state.isLoading -> {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = LuminousSpacing.extraLarge),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(color = colors.forest)
                 }
             }
             state.shutter?.state == ShutterState.PENDING_REVEAL -> {
-                PendingRevealStage(
-                    revealTimeLabel = state.revealTimeLabel,
-                )
+                PendingRevealStage(revealTimeLabel = state.revealTimeLabel)
             }
             state.shutter?.state == ShutterState.REVEALED -> {
                 RevealedStage(
@@ -127,7 +147,11 @@ fun HomeScreen(
             }
             state.shutter?.state == ShutterState.FAILED_CONSUMED ||
                 state.shutter?.state == ShutterState.DELETED -> {
-                ConsumedNoPhotoStage(isDeleted = state.shutter?.state == ShutterState.DELETED)
+                LuminousEmptyState(
+                    eyebrow = "TODAY'S SHUTTER / 今日快门",
+                    title = if (state.shutter?.state == ShutterState.DELETED) "今日作品已删除" else "今日快门已使用",
+                    subtitle = "每个自然日仅提供一次快门机会，删除或失败不会恢复今日资格。明天再见。",
+                )
             }
             else -> {
                 UnshotInspirationStage(
@@ -139,37 +163,33 @@ fun HomeScreen(
         }
 
         state.errorMessage?.let { msg ->
-            Text(
-                text = msg,
-                style = LuminousTypography.supporting,
-                color = colors.danger,
-            )
+            Spacer(modifier = Modifier.height(LuminousSpacing.medium))
+            Text(text = msg, style = LuminousTypography.supporting, color = colors.danger)
         }
+
+        Spacer(modifier = Modifier.weight(1f, fill = true))
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousDivider(subtle = true)
+        Spacer(modifier = Modifier.height(LuminousSpacing.compact))
+        Text(
+            text = "ONE DAY. ONE FRAME.",
+            style = LuminousTypography.eyebrow,
+            color = colors.muted,
+        )
     }
 
     candidateToConfirm?.let { candidate ->
-        AlertDialog(
-            onDismissRequest = { candidateToConfirm = null },
-            title = { Text("确认今日灵光", style = LuminousTypography.section) },
-            text = {
-                Text(
-                    "选定「${candidate.title}」后，今日命题将固定且不可更换。",
-                    style = LuminousTypography.supporting,
-                )
+        LuminousConfirmationDialog(
+            title = "确认今日灵光",
+            message = "选定「${candidate.title}」后，今日命题将固定且不可更换。",
+            confirmText = "确定",
+            dismissText = "再看看",
+            onConfirm = {
+                viewModel.confirmChoice(candidate.id)
+                candidateToConfirm = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.confirmChoice(candidate.id)
-                    candidateToConfirm = null
-                }) {
-                    Text("确定")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { candidateToConfirm = null }) {
-                    Text("再看看")
-                }
-            },
+            onDismiss = { candidateToConfirm = null },
         )
     }
 }
@@ -201,9 +221,9 @@ private fun UnshotInspirationStage(
                     style = LuminousTypography.supporting,
                     color = colors.muted,
                 )
+                Spacer(modifier = Modifier.height(LuminousSpacing.medium))
+                LuminousButton(text = "前往拍摄", onClick = onOpenCamera)
             }
-            LuminousDivider()
-            PrimaryCameraButton(onOpenCamera = onOpenCamera)
         }
         dailyPrompt.mode == InspirationMode.CHOICE && !dailyPrompt.isConfirmed -> {
             Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium)) {
@@ -217,19 +237,25 @@ private fun UnshotInspirationStage(
                     style = LuminousTypography.section,
                     color = colors.ink,
                 )
-                dailyPrompt.candidates.forEach { candidate ->
+                Spacer(modifier = Modifier.height(LuminousSpacing.small))
+                dailyPrompt.candidates.forEachIndexed { index, candidate ->
                     val type = ThemeType.fromRaw(candidate.type)
-                    Surface(
-                        shape = RoundedCornerShape(LuminousRadius.medium),
-                        color = colors.moss,
-                        border = BorderStroke(1.dp, colors.divider),
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectCandidate(candidate) },
+                            .clickable { onSelectCandidate(candidate) }
+                            .padding(vertical = LuminousSpacing.compact),
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        ThemeArtworkBlock(
+                            theme = candidate,
+                            type = type,
+                            modifier = Modifier.size(64.dp),
+                        )
                         Column(
-                            modifier = Modifier.padding(LuminousSpacing.medium),
-                            verticalArrangement = Arrangement.spacedBy(LuminousSpacing.unit),
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
                                 text = "${type.englishName} / ${type.chineseName}",
@@ -243,41 +269,29 @@ private fun UnshotInspirationStage(
                             )
                             Text(
                                 text = candidate.hint,
-                                style = LuminousTypography.supporting,
+                                style = LuminousTypography.caption,
                                 color = colors.muted,
+                                maxLines = 1,
                             )
                         }
+                        Icon(
+                            imageVector = LuminousIcons.ArrowUpRight,
+                            contentDescription = null,
+                            tint = colors.muted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (index < dailyPrompt.candidates.lastIndex) {
+                        LuminousDivider(subtle = true)
                     }
                 }
             }
         }
         else -> {
-            val prompt = dailyPrompt.prompt
-            val type = ThemeType.fromRaw(prompt.type)
-            val eyebrow = if (prompt.isSpecial == true) {
-                "SPECIAL INSPIRATION / 特别灵光"
-            } else {
-                "${type.englishName} / ${type.chineseName}"
+            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.large)) {
+                InspirationThemeFullView(theme = dailyPrompt.prompt)
+                LuminousButton(text = "前往拍摄", onClick = onOpenCamera)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
-                Text(
-                    text = eyebrow,
-                    style = LuminousTypography.eyebrow,
-                    color = if (prompt.isSpecial == true) colors.filmBrown else colors.muted,
-                )
-                Text(
-                    text = prompt.title,
-                    style = LuminousTypography.prompt,
-                    color = colors.ink,
-                )
-                Text(
-                    text = prompt.hint,
-                    style = LuminousTypography.supporting,
-                    color = colors.muted,
-                )
-            }
-            LuminousDivider()
-            PrimaryCameraButton(onOpenCamera = onOpenCamera)
         }
     }
 }
@@ -294,7 +308,7 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
         Surface(
             shape = RoundedCornerShape(LuminousRadius.small),
             color = colors.paper,
-            border = BorderStroke(1.dp, colors.divider),
+            border = BorderStroke(0.8.dp, colors.divider),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1536f / 1579f),
@@ -321,7 +335,7 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
         }
         Text(
             text = "显影完成前暂不展示照片内容。",
-            style = LuminousTypography.supporting,
+            style = LuminousTypography.caption,
             color = colors.muted,
         )
     }
@@ -349,71 +363,36 @@ private fun RevealedStage(
             Image(
                 bitmap = revealedBitmap.asImageBitmap(),
                 contentDescription = title,
-                contentScale = ContentScale.FillWidth,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenDetail),
             )
         }
-        Text(
-            text = title,
-            style = LuminousTypography.prompt,
-            color = colors.ink,
-        )
-        LuminousDivider()
-        Button(
-            onClick = onOpenDetail,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.forest,
-                contentColor = colors.paper,
-            ),
-            shape = RoundedCornerShape(LuminousRadius.pill),
-            contentPadding = PaddingValues(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenDetail),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = "查看今日作品", style = LuminousTypography.control)
+            Text(
+                text = title,
+                style = LuminousTypography.prompt,
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = LuminousIcons.ArrowUpRight,
+                contentDescription = "查看详情",
+                tint = colors.muted,
+                modifier = Modifier.size(LuminousIcons.iconSize),
+            )
         }
         Text(
             text = "今天的世界，已被收藏。",
             style = LuminousTypography.supporting,
             color = colors.muted,
         )
-    }
-}
-
-@Composable
-private fun ConsumedNoPhotoStage(isDeleted: Boolean) {
-    val colors = LuminousTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
-        Text(
-            text = "TODAY'S SHUTTER / 今日快门",
-            style = LuminousTypography.eyebrow,
-            color = colors.muted,
-        )
-        Text(
-            text = if (isDeleted) "今日作品已删除" else "今日快门已使用",
-            style = LuminousTypography.section,
-            color = colors.ink,
-        )
-        Text(
-            text = "每个自然日仅提供一次快门机会，删除或失败不会恢复今日资格。明天再见。",
-            style = LuminousTypography.supporting,
-            color = colors.muted,
-        )
-    }
-}
-
-@Composable
-private fun PrimaryCameraButton(onOpenCamera: () -> Unit) {
-    val colors = LuminousTheme.colors
-    Button(
-        onClick = onOpenCamera,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = colors.forest,
-            contentColor = colors.paper,
-        ),
-        shape = RoundedCornerShape(LuminousRadius.pill),
-        contentPadding = PaddingValues(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
-    ) {
-        Text(text = "前往拍摄", style = LuminousTypography.control)
     }
 }
