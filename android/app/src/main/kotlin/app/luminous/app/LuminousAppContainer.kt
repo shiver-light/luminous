@@ -1,10 +1,12 @@
 package app.luminous.app
 
 import android.content.Context
+import app.luminous.core.development.RevealNotificationScheduler
 import app.luminous.core.inspiration.PromptService
 import app.luminous.core.inspiration.RoomPromptStore
 import app.luminous.core.shutter.RoomShutterStore
 import app.luminous.core.shutter.ShutterGate
+import app.luminous.core.storage.PhotoStorageService
 import app.luminous.core.storage.SharedAssetLoader
 import app.luminous.core.storage.SharedCatalogSnapshot
 import app.luminous.core.storage.UserPreferencesRepository
@@ -12,6 +14,7 @@ import app.luminous.core.storage.db.LuminousDatabase
 import app.luminous.core.time.DayKeyProvider
 import app.luminous.core.time.SystemClock
 import app.luminous.models.PhotoPrompt
+import java.io.File
 
 class LuminousAppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -19,6 +22,8 @@ class LuminousAppContainer(context: Context) {
     val database: LuminousDatabase = LuminousDatabase.getInstance(appContext)
     val assetLoader: SharedAssetLoader = SharedAssetLoader(appContext)
     val preferences: UserPreferencesRepository = UserPreferencesRepository(appContext)
+    val photoStorage: PhotoStorageService = PhotoStorageService(File(appContext.filesDir, "luminous_photos"))
+    val revealScheduler: RevealNotificationScheduler = RevealNotificationScheduler(appContext)
     val clock = SystemClock
     val dayKeys = DayKeyProvider()
 
