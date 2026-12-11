@@ -1,0 +1,62 @@
+package app.luminous.core.storage.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ShutterDao {
+    @Query("SELECT * FROM shutter_records WHERE dayKey = :dayKey LIMIT 1")
+    suspend fun getByDayKey(dayKey: String): ShutterRecordEntity?
+
+    @Query("SELECT * FROM shutter_records ORDER BY dayKey DESC")
+    suspend fun getAll(): List<ShutterRecordEntity>
+
+    @Query("SELECT * FROM shutter_records ORDER BY dayKey DESC")
+    fun observeAll(): Flow<List<ShutterRecordEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(record: ShutterRecordEntity)
+
+    @Update
+    suspend fun update(record: ShutterRecordEntity)
+
+    @Query("UPDATE shutter_records SET stateRaw = :stateRaw, lastError = :lastError WHERE dayKey = :dayKey")
+    suspend fun updateState(dayKey: String, stateRaw: String, lastError: String? = null)
+}
+
+@Dao
+interface DailyPromptDao {
+    @Query("SELECT * FROM daily_prompts WHERE dayKey = :dayKey LIMIT 1")
+    suspend fun getByDayKey(dayKey: String): DailyPromptEntity?
+
+    @Query("SELECT * FROM daily_prompts ORDER BY dayKey DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int): List<DailyPromptEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entity: DailyPromptEntity)
+
+    @Update
+    suspend fun update(entity: DailyPromptEntity)
+}
+
+@Dao
+interface ArtworkDao {
+    @Query("SELECT * FROM artworks WHERE dayKey = :dayKey LIMIT 1")
+    suspend fun getByDayKey(dayKey: String): ArtworkEntity?
+
+    @Query("SELECT * FROM artworks WHERE deletedAtEpochMillis IS NULL ORDER BY dayKey DESC")
+    fun observeActive(): Flow<List<ArtworkEntity>>
+
+    @Query("SELECT * FROM artworks WHERE deletedAtEpochMillis IS NULL AND dayKey BETWEEN :startDayKey AND :endDayKey ORDER BY dayKey ASC")
+    suspend fun getActiveInRange(startDayKey: String, endDayKey: String): List<ArtworkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entity: ArtworkEntity)
+
+    @Query("UPDATE artworks SET deletedAtEpochMillis = :deletedAtEpochMillis WHERE dayKey = :dayKey")
+    suspend fun markDeleted(dayKey: String, deletedAtEpochMillis: Long)
+}

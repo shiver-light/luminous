@@ -1,0 +1,57 @@
+package app.luminous.app
+
+import android.content.Context
+import app.luminous.core.inspiration.PromptService
+import app.luminous.core.inspiration.RoomPromptStore
+import app.luminous.core.shutter.RoomShutterStore
+import app.luminous.core.shutter.ShutterGate
+import app.luminous.core.storage.SharedAssetLoader
+import app.luminous.core.storage.SharedCatalogSnapshot
+import app.luminous.core.storage.UserPreferencesRepository
+import app.luminous.core.storage.db.LuminousDatabase
+import app.luminous.core.time.DayKeyProvider
+import app.luminous.core.time.SystemClock
+import app.luminous.models.PhotoPrompt
+
+class LuminousAppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val database: LuminousDatabase = LuminousDatabase.getInstance(appContext)
+    val assetLoader: SharedAssetLoader = SharedAssetLoader(appContext)
+    val preferences: UserPreferencesRepository = UserPreferencesRepository(appContext)
+    val clock = SystemClock
+    val dayKeys = DayKeyProvider()
+
+    val catalogSnapshot: SharedCatalogSnapshot? by lazy {
+        runCatching { assetLoader.loadSnapshot() }.getOrNull()
+    }
+
+    val prompts: List<PhotoPrompt> by lazy {
+        runCatching { assetLoader.loadPrompts() }.getOrElse {
+            listOf(
+                PhotoPrompt(id = "fallback-01", title = "平凡中的微光", hint = "寻找日常里悄悄亮起的地方。", type = "poetry"),
+                PhotoPrompt(id = "fallback-02", title = "时间的褶皱", hint = "留意一件事物留下的岁月痕迹。", type = "poetry"),
+                PhotoPrompt(id = "fallback-03", title = "枝叶的另一面", hint = "换一个方向，看看熟悉的轮廓。", type = "poetry"),
+            )
+        }
+    }
+
+    val promptService: PromptService by lazy {
+        PromptService(
+            store = RoomPromptStore(database.dailyPromptDao()),
+            prompts = prompts,
+            preferredModeProvider = { preferences.currentSettings().inspirationMode },
+            clock = clock,
+            dayKeys = dayKeys,
+        )
+    }
+
+    val shutterGate: ShutterGate by lazy {
+        ShutterGate(
+            store = RoomShutterStore(database.shutterDao()),
+            clock = clock,
+            dayKeys = dayKeys,
+            promptValidator = promptService,
+        )
+    }
+}
