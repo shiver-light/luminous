@@ -13,6 +13,7 @@ import app.luminous.core.storage.UserPreferencesRepository
 import app.luminous.core.storage.db.LuminousDatabase
 import app.luminous.core.time.DayKeyProvider
 import app.luminous.core.time.SystemClock
+import app.luminous.features.journal.TimeExceptionContentStore
 import app.luminous.models.PhotoPrompt
 import java.io.File
 
@@ -24,6 +25,7 @@ class LuminousAppContainer(context: Context) {
     val preferences: UserPreferencesRepository = UserPreferencesRepository(appContext)
     val photoStorage: PhotoStorageService = PhotoStorageService(File(appContext.filesDir, "luminous_photos"))
     val revealScheduler: RevealNotificationScheduler = RevealNotificationScheduler(appContext)
+    val timeExceptionContentStore: TimeExceptionContentStore by lazy { TimeExceptionContentStore.create(appContext) }
     val clock = SystemClock
     val dayKeys = DayKeyProvider()
 
