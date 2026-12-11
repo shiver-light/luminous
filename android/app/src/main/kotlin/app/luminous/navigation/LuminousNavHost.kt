@@ -1,11 +1,14 @@
 package app.luminous.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +22,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.luminous.app.LuminousAppContainer
 import app.luminous.designsystem.FloatingTabBar
+import app.luminous.designsystem.LuminousCameraColors
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.features.camera.CameraScreen
@@ -37,10 +41,16 @@ import app.luminous.features.settings.SettingsViewModel
 @Composable
 fun LuminousNavHost(
     container: LuminousAppContainer,
+    onCameraRouteChanged: (Boolean) -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRouteString = backStackEntry?.destination?.route
+    val isCamera = currentRouteString == LuminousRoute.Camera.route
+
+    LaunchedEffect(isCamera) {
+        onCameraRouteChanged(isCamera)
+    }
 
     val activeTab: LuminousRoute? = when (currentRouteString) {
         LuminousRoute.Home.route -> LuminousRoute.Home
@@ -49,7 +59,8 @@ fun LuminousNavHost(
     }
 
     Scaffold(
-        containerColor = LuminousTheme.colors.paper,
+        containerColor = if (isCamera) LuminousCameraColors.background else LuminousTheme.colors.paper,
+        contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -147,7 +158,6 @@ fun LuminousNavHost(
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
                         .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.small),
                 )
             }

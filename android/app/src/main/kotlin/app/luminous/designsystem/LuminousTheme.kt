@@ -1,7 +1,19 @@
 package app.luminous.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.NorthEast
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -9,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -77,24 +88,60 @@ private val DarkLuminousColors = LuminousColors(
 object LuminousSpacing {
     val unit: Dp = 4.dp
     val small: Dp = 8.dp
+    val compact: Dp = 12.dp
     val medium: Dp = 16.dp
     val large: Dp = 24.dp
     val extraLarge: Dp = 32.dp
-    val floatingBarClearance: Dp = 120.dp
+    val floatingBarClearance: Dp = 108.dp
 }
 
 object LuminousRadius {
     val small: Dp = 8.dp
-    val medium: Dp = 16.dp
+    val medium: Dp = 12.dp
+    val dialog: Dp = 20.dp
     val pill: Dp = 999.dp
+}
+
+object LuminousShapes {
+    val card = RoundedCornerShape(LuminousRadius.medium)
+    val control = RoundedCornerShape(LuminousRadius.small)
+    val dialog = RoundedCornerShape(LuminousRadius.dialog)
+    val pill = RoundedCornerShape(LuminousRadius.pill)
+}
+
+object LuminousMotion {
+    const val STANDARD_MS = 180
+    const val DIALOG_MS = 240
+    const val FILM_SWITCH_MS = 180
+}
+
+object LuminousIcons {
+    val Back = Icons.AutoMirrored.Rounded.ArrowBack
+    val Prev = Icons.AutoMirrored.Rounded.KeyboardArrowLeft
+    val Next = Icons.AutoMirrored.Rounded.KeyboardArrowRight
+    val Settings = Icons.Outlined.Settings
+    val Inspiration = Icons.Outlined.AutoAwesome
+    val Journal = Icons.Outlined.CalendarMonth
+    val Share = Icons.Outlined.Share
+    val Tune = Icons.Outlined.Tune
+    val Delete = Icons.Outlined.Delete
+    val ArrowUpRight = Icons.Outlined.NorthEast
+    val Check = Icons.Rounded.Check
+    val iconSize: Dp = 20.dp
 }
 
 object LuminousTypography {
     val brand = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 25.sp,
-        lineHeight = 30.sp,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
+    )
+    val pageTitle = TextStyle(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
     )
     val section = TextStyle(
         fontFamily = FontFamily.Serif,
@@ -105,33 +152,51 @@ object LuminousTypography {
     val prompt = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Normal,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
+        fontSize = 32.sp,
+        lineHeight = 42.sp,
+    )
+    val promptSpecial = TextStyle(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 36.sp,
+        lineHeight = 46.sp,
     )
     val detailPrompt = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Normal,
         fontSize = 22.sp,
-        lineHeight = 28.sp,
+        lineHeight = 30.sp,
     )
     val supporting = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 21.sp,
+        lineHeight = 22.sp,
+    )
+    val caption = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
     )
     val control = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 17.sp,
+        fontSize = 16.sp,
         lineHeight = 22.sp,
     )
     val eyebrow = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.8.sp,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 1.2.sp,
+    )
+    val mono = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
     )
 }
 
@@ -140,15 +205,6 @@ val LocalLuminousColors = staticCompositionLocalOf { LightLuminousColors }
 object LuminousTheme {
     val colors: LuminousColors
         @Composable get() = LocalLuminousColors.current
-}
-
-@Composable
-fun LuminousDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier = modifier,
-        thickness = 1.dp,
-        color = LuminousTheme.colors.divider,
-    )
 }
 
 @Composable

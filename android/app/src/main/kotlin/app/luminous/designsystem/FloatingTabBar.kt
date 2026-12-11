@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -45,22 +43,22 @@ fun FloatingTabBar(
     val colors = LuminousTheme.colors
     Surface(
         modifier = modifier
-            .widthIn(max = 360.dp)
+            .widthIn(max = 320.dp)
             .fillMaxWidth(),
         shape = RoundedCornerShape(LuminousRadius.pill),
         color = colors.paper,
-        border = BorderStroke(1.dp, colors.divider),
-        shadowElevation = 2.dp,
+        border = BorderStroke(0.8.dp, colors.divider),
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = LuminousSpacing.medium, vertical = LuminousSpacing.small),
+                .padding(horizontal = LuminousSpacing.medium, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
         ) {
             TabItem(
                 label = "灵光",
-                icon = Icons.Outlined.AutoAwesome,
+                icon = LuminousIcons.Inspiration,
                 selected = currentRoute == LuminousRoute.Home,
                 onClick = { onSelect(LuminousRoute.Home) },
                 modifier = Modifier.weight(1f),
@@ -72,10 +70,10 @@ fun FloatingTabBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(58.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
                         .background(colors.forest)
-                        .border(2.dp, colors.paper.copy(alpha = 0.8f), CircleShape)
+                        .border(1.5.dp, colors.paper.copy(alpha = 0.85f), CircleShape)
                         .semantics {
                             contentDescription = "快门"
                             selected = currentRoute == LuminousRoute.Camera
@@ -90,14 +88,14 @@ fun FloatingTabBar(
                         imageVector = Icons.Rounded.PhotoCamera,
                         contentDescription = null,
                         tint = colors.paper,
-                        modifier = Modifier.size(23.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
 
             TabItem(
                 label = "时光",
-                icon = Icons.Outlined.CalendarMonth,
+                icon = LuminousIcons.Journal,
                 selected = currentRoute == LuminousRoute.Journal,
                 onClick = { onSelect(LuminousRoute.Journal) },
                 modifier = Modifier.weight(1f),
@@ -115,10 +113,10 @@ private fun TabItem(
     modifier: Modifier = Modifier,
 ) {
     val colors = LuminousTheme.colors
-    val tint = if (selected) colors.ink else colors.muted
+    val tint = if (selected) colors.forest else colors.muted
     Column(
         modifier = modifier
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .semantics {
                 contentDescription = label
                 this.selected = selected
@@ -130,13 +128,13 @@ private fun TabItem(
                 onClick = onClick,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(LuminousSpacing.unit, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(LuminousIcons.iconSize),
         )
         Text(
             text = label,
