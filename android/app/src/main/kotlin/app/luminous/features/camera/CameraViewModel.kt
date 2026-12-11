@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
+import app.luminous.core.archive.ExifExtractor
+import app.luminous.core.archive.LightPeriodClassifier
+import app.luminous.core.archive.LunarPhaseCalculator
 import app.luminous.core.camera.CameraXController
 import app.luminous.core.development.RevealScheduleCalculator
 import app.luminous.core.shutter.ShutterException
@@ -11,10 +14,14 @@ import app.luminous.core.shutter.ShutterState
 import app.luminous.core.storage.db.ArtworkEntity
 import app.luminous.models.DailyPromptRecord
 import app.luminous.models.FilmProfile
+import app.luminous.models.MomentMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.ZoneId
 import kotlin.random.Random
 
 data class CameraUiState(
@@ -32,6 +39,7 @@ data class CameraUiState(
 }
 
 class CameraViewModel(private val container: LuminousAppContainer) : ViewModel() {
+    private val json = Json { ignoreUnknownKeys = true }
     private val _uiState = MutableStateFlow(
         CameraUiState(
             filmPresets = container.catalogSnapshot?.filmPresets ?: emptyList(),
@@ -93,6 +101,14 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 )
 
                 val selectedFilm = _uiState.value.selectedFilm
+                val nextArchiveNo = (container.database.artworkDao().maxArchiveNumber() ?: 0) + 1
+                val moment = MomentMetadata(
+                    captureTimestampEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                    timeZoneIdentifier = ZoneId.systemDefault().id,
+                    lunar = LunarPhaseCalculator.calculate(snapshot.consumedAt),
+                    lightPeriod = LightPeriodClassifier.fromLocalTime(snapshot.consumedAt),
+                    exif = ExifExtractor.extract(bytes),
+                )
                 val artwork = ArtworkEntity(
                     dayKey = snapshot.dayKey,
                     originalName = saved.originalName,
@@ -102,6 +118,8 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     filmPresetId = selectedFilm?.id ?: settings.defaultFilmPresetId,
                     paperTemplateId = selectedFilm?.paperTemplate?.id ?: "classic",
                     renderSeed = Random.nextLong(1L, Long.MAX_VALUE),
+                    archiveNumber = nextArchiveNo,
+                    momentJson = json.encodeToString(moment),
                 )
                 container.database.artworkDao().insert(artwork)
                 container.shutterGate.markSaved(snapshot.dayKey, pendingReveal = schedule.isPendingReveal)

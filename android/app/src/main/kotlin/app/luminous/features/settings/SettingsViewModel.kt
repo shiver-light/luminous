@@ -18,6 +18,9 @@ data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val todayMode: InspirationMode = InspirationMode.SERENDIPITY,
     val filmPresets: List<FilmProfile> = emptyList(),
+    val storageUsageText: String = "正在计算…",
+    val exportCacheBytes: Long = 0L,
+    val cacheStatusMessage: String? = null,
 )
 
 class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel() {
@@ -33,6 +36,7 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
             val todayMode = runCatching { container.promptService.today().mode }
                 .getOrDefault(InspirationMode.SERENDIPITY)
             _uiState.value = _uiState.value.copy(todayMode = todayMode)
+            refreshStorage()
 
             container.preferences.settingsFlow.collectLatest { settings ->
                 _uiState.value = _uiState.value.copy(settings = settings)
@@ -76,6 +80,35 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
 
     fun setRecordOrientation(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setRecordOrientation(enabled) }
+    }
+
+    fun refreshStorage() {
+        viewModelScope.launch {
+            val total = runCatching { container.photoStorage.usageBytes() }.getOrDefault(0L)
+            val cache = runCatching { container.photoStorage.exportCacheBytes() }.getOrDefault(0L)
+            val label = if (total < 1024L * 1024L) {
+                "${total / 1024L} KB"
+            } else {
+                String.format("%.1f MB", total / (1024.0 * 1024.0))
+            }
+            _uiState.value = _uiState.value.copy(
+                storageUsageText = label,
+                exportCacheBytes = cache,
+            )
+        }
+    }
+
+    fun clearExportCache() {
+        viewModelScope.launch {
+            val currentCache = runCatching { container.photoStorage.exportCacheBytes() }.getOrDefault(0L)
+            if (currentCache == 0L) {
+                _uiState.value = _uiState.value.copy(cacheStatusMessage = "当前没有可清理的导出缓存。")
+                return@launch
+            }
+            container.photoStorage.clearExportCache()
+            refreshStorage()
+            _uiState.value = _uiState.value.copy(cacheStatusMessage = "已清理临时导出缓存。")
+        }
     }
 
     class Factory(private val container: LuminousAppContainer) : ViewModelProvider.Factory {

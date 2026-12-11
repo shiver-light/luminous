@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -171,10 +172,32 @@ fun SettingsScreen(
             )
             ToggleRow(
                 title = "记录当时天气",
-                subtitle = "默认关闭（Phase 3+ 接入可选天气）",
+                subtitle = "默认关闭（暂不支持离线天气，不可用时自动隐藏）",
                 checked = state.settings.recordWeather,
                 onCheckedChange = viewModel::setRecordWeather,
             )
+        }
+
+        LuminousDivider()
+
+        // 5. 本地存储与导出缓存
+        Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+            Text(
+                text = "STORAGE / 本地存储",
+                style = LuminousTypography.eyebrow,
+                color = colors.muted,
+            )
+            Text(
+                text = "已占用空间：${state.storageUsageText}",
+                style = LuminousTypography.supporting,
+                color = colors.ink,
+            )
+            OutlinedButton(onClick = { viewModel.clearExportCache() }) {
+                Text(text = "清理临时导出缓存", style = LuminousTypography.control, color = colors.ink)
+            }
+            state.cacheStatusMessage?.let { msg ->
+                Text(text = msg, style = LuminousTypography.supporting, color = colors.muted)
+            }
         }
     }
 }
