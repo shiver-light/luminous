@@ -17,7 +17,7 @@
 | 设备型号 | 系统 / API | 验证方式 | 状态 |
 | --- | --- | --- | --- |
 | `Medium_Phone_API_37.0` | Android 17 (API 37) 模拟器 | Compose UI 导航测试 + 冷启动 | 已验证导航，虚拟相机不代表真机 3A 硬件 |
-| `HONOR MEY-AN00` | Android 16 (API 36) 真机 | USB ADB 连接真机（`AF2QVB6724001040`） | 已识别设备，`adb install` 因真机 USB 安装确认被拒绝（`INSTALL_FAILED_ABORTED: User rejected permissions`），真机 3A 硬件实测待用户手机端授权后完成 |
+| `HONOR MEY-AN00` | Android 16 (API 36) 真机 | USB ADB 真机安装 + `:app:connectedDebugAndroidTest` + 真机相机交互实测 | 后摄（ID 0, `LEVEL_3`, `1.0x..8.0x`, `EV -24..24 step 1/6`, `AF/AE 1/1`, `AE/AWB Lock`, `Flash`）与前摄（ID 1, 固定焦距 `AF Modes: 0`, 无闪光灯）均实测通过；点击对焦、EV `+1.2` 调节、长按 `AE / AF LOCK`、前后摄切换与诊断弹窗均已验证 |
 
 ## 3. 已知兼容性注意事项
 

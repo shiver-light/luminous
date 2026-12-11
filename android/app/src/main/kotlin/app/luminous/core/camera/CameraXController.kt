@@ -296,10 +296,14 @@ class CameraXController(private val context: Context) : CameraCapturing {
                     )
                 }
             }.onFailure { err ->
+                val cause = (err as? java.util.concurrent.ExecutionException)?.cause ?: err
+                if (cause is androidx.camera.core.CameraControl.OperationCanceledException) {
+                    return@onFailure
+                }
                 _cameraState.update {
                     it.copy(
-                        lastExposureResult = "failed:${err.message}",
-                        lastError = err.message,
+                        lastExposureResult = "failed:${cause.message}",
+                        lastError = cause.message,
                     )
                 }
             }
