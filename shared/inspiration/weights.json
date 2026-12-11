@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "recentDayCount": 90,
+  "specialPercent": 3,
+  "groupWeights": [
+    { "group": "poetry", "weight": 25 },
+    { "group": "color", "weight": 15 },
+    { "group": "emotion", "weight": 10 },
+    { "group": "geometry", "weight": 10 },
+    { "group": "light", "weight": 10 },
+    { "group": "constraint", "weight": 10 },
+    { "group": "texture", "weight": 5 },
+    { "group": "symbol", "weight": 5 },
+    { "group": "narrative", "weight": 5 },
+    { "group": "other", "weight": 5 }
+  ],
+  "categories": [
+    { "type": "poetry", "group": "poetry", "chineseName": "诗意", "englishName": "POETRY", "count": 200 },
+    { "type": "character", "group": "other", "chineseName": "单字", "englishName": "CHARACTER", "count": 50 },
+    { "type": "color", "group": "color", "chineseName": "色彩", "englishName": "COLOR", "count": 80 },
+    { "type": "colorPair", "group": "color", "chineseName": "双色", "englishName": "COLOR PAIR", "count": 40 },
+    { "type": "geometry", "group": "geometry", "chineseName": "几何", "englishName": "GEOMETRY", "count": 30 },
+    { "type": "light", "group": "light", "chineseName": "光影", "englishName": "LIGHT", "count": 30 },
+    { "type": "emotion", "group": "emotion", "chineseName": "情绪", "englishName": "EMOTION", "count": 50 },
+    { "type": "texture", "group": "texture", "chineseName": "质感", "englishName": "TEXTURE", "count": 40 },
+    { "type": "symbol", "group": "symbol", "chineseName": "符号", "englishName": "SYMBOL", "count": 20 },
+    { "type": "perspective", "group": "other", "chineseName": "视角", "englishName": "PERSPECTIVE", "count": 30 },
+    { "type": "constraint", "group": "constraint", "chineseName": "限制", "englishName": "CONSTRAINT", "count": 50 },
+    { "type": "narrative", "group": "narrative", "chineseName": "故事", "englishName": "NARRATIVE", "count": 100 },
+    { "type": "contrast", "group": "other", "chineseName": "关系", "englishName": "CONTRAST", "count": 60 },
+    { "type": "object", "group": "other", "chineseName": "物件", "englishName": "OBJECT", "count": 100 }
+  ]
+}

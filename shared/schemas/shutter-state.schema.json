@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous.app/schemas/shutter-state.schema.json",
+  "title": "ShutterRecord",
+  "description": "Per-day unique shutter consumption record. Decoupled from photo file records; deleting a photo never restores shutter eligibility.",
+  "type": "object",
+  "required": ["version", "dayKey", "state", "captureToken", "consumedAt", "timeZoneID"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "dayKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Local calendar day key YYYY-MM-DD" },
+    "state": {
+      "type": "string",
+      "enum": ["capturing", "processing", "pendingReveal", "revealed", "failedConsumed", "deleted"]
+    },
+    "captureToken": { "type": "string", "format": "uuid" },
+    "consumedAt": { "type": "string", "format": "date-time", "description": "ISO-8601 UTC timestamp when shutter was claimed" },
+    "timeZoneID": { "type": "string", "description": "IANA time zone identifier at claim time (e.g. Asia/Shanghai)" },
+    "lastError": { "type": ["string", "null"] }
+  }
+}

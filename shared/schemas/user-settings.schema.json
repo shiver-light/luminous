@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous.app/schemas/user-settings.schema.json",
+  "title": "UserSettings",
+  "description": "Cross-platform user preferences contract (persisted via UserDefaults on iOS, DataStore on Android).",
+  "type": "object",
+  "required": ["version", "inspirationMode", "developmentMode", "defaultFilmPresetID"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "inspirationMode": { "type": "string", "enum": ["random", "choice", "free"], "description": "Takes effect on next natural day" },
+    "developmentMode": { "type": "string", "enum": ["instant", "delayed"] },
+    "defaultFilmPresetID": { "type": "string", "default": "polaroid_sx70" },
+    "dailyReminderEnabled": { "type": "boolean", "default": false },
+    "dailyReminderHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+    "dailyReminderMinute": { "type": "integer", "minimum": 0, "maximum": 59 },
+    "recordLocation": { "type": "boolean", "default": false },
+    "recordWeather": { "type": "boolean", "default": false },
+    "recordOrientation": { "type": "boolean", "default": true }
+  }
+}

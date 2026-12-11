@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "Luminous/Resources/Themes"
-BUNDLE = ROOT / "Luminous/Resources/prompts.json"
+SOURCE = ROOT / "shared/inspiration/themes"
+BUNDLE = ROOT / "shared/inspiration/prompts.json"
 COUNTS = {
     "poetry": 200, "character": 50, "color": 80, "colorPair": 40,
     "geometry": 30, "light": 30, "emotion": 50, "texture": 40,

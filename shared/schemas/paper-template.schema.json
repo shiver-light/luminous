@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous.app/schemas/paper-template.schema.json",
+  "title": "PaperTemplate",
+  "description": "Instant film paper border and imaging window specification.",
+  "type": "object",
+  "required": ["id", "templateKind", "outputWidth", "outputHeight", "imageWidth", "imageHeight", "leftInset", "topInset", "bottomInset", "paperHex", "embossOpacity", "emulsionTextureOpacity", "simulatedDevelopmentSeconds"],
+  "properties": {
+    "id": { "type": "string" },
+    "templateKind": { "type": "string", "enum": ["classic", "spectra", "peelApart"] },
+    "outputWidth": { "type": "integer", "minimum": 1 },
+    "outputHeight": { "type": "integer", "minimum": 1 },
+    "imageWidth": { "type": "integer", "minimum": 1 },
+    "imageHeight": { "type": "integer", "minimum": 1 },
+    "leftInset": { "type": "integer", "minimum": 0 },
+    "topInset": { "type": "integer", "minimum": 0 },
+    "bottomInset": { "type": "integer", "minimum": 0 },
+    "paperHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "embossOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
+    "emulsionTextureOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
+    "simulatedDevelopmentSeconds": { "type": "integer", "minimum": 0 }
+  }
+}

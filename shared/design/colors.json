@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "semantic": {
+    "paper": { "light": "#F8F7F4", "dark": "#151A17" },
+    "forest": { "light": "#222C25", "dark": "#DDE5D9" },
+    "ink": { "light": "#222822", "dark": "#EEF0EB" },
+    "muted": { "light": "#858E80", "dark": "#A9B5A7" },
+    "divider": { "light": "#DADDD4", "dark": "#3A443B" },
+    "subtleDivider": { "light": "#E5E4DE", "dark": "#2C342D" },
+    "toggleOn": { "light": "#344B41", "dark": "#4A6B5D" },
+    "danger": { "light": "#A35445", "dark": "#D67665" },
+    "moss": { "light": "#F0F1EC", "dark": "#242D26" },
+    "pickerTile": { "light": "#F0F1EC", "dark": "#3E453F" }
+  },
+  "brand": {
+    "filmBrown": "#B49A73",
+    "filmSurface": "#222822"
+  },
+  "camera": {
+    "background": "#0C0D0C",
+    "primaryText": "#F4F3ED",
+    "shutter": "#F4F3ED",
+    "secondaryText": "#919A92",
+    "accent": "#E3C28C",
+    "divider": "#343A34",
+    "unselected": "#788278"
+  },
+  "archive": {
+    "champagneGold": "#A78A56",
+    "lunarDark": { "light": "#D5D8CF", "dark": "#353D36" },
+    "secondaryMuted": { "light": "#727D71", "dark": "#A9B5A7" }
+  }
+}

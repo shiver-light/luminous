@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "sharedVersion": "1.0.0",
+  "files": {
+    "design/colors.json": {
+      "sha256": "1f9daa0cbd8c20547b9973ccb8da105d33a92ff9d38fe7622713dc150d594276",
+      "bytes": 1082
+    },
+    "design/spacing.json": {
+      "sha256": "48e22b91468e5325b1eb638d945ae89743902910e3a3e8f1c9a4973a3fbba889",
+      "bytes": 175
+    },
+    "design/tokens.json": {
+      "sha256": "b92dfd1484b460f53deb93f4f54992bfa0b56d91f39b4886936a22529356ef78",
+      "bytes": 206
+    },
+    "design/typography.json": {
+      "sha256": "5397ebdeebc2534ef9179575e579f9c92aee427a7aab610fe76c93134bd712bc",
+      "bytes": 632
+    },
+    "film/presets.json": {
+      "sha256": "966f038093c2843ceb72bf4be419ee4879c23bbcdf541d071eecf313b798218a",
+      "bytes": 1117
+    },
+    "film/profiles/polaroid600.json": {
+      "sha256": "7dca904addb3d8a52a9c78a920d5c4bf06f6bbf2edadaa169f5cb66a4a1d4dee",
+      "bytes": 1173
+    },
+    "film/profiles/spectra.json": {
+      "sha256": "0a54fa59854fe476f26f82f835741aed1f8365bb2c1b681e081a06daf7aed436",
+      "bytes": 1176
+    },
+    "film/profiles/sx70.json": {
+      "sha256": "51aab692c0f67a3d1c3a75fb568d30774967a6cd81203f35f6f42969c0f94b9b",
+      "bytes": 1177
+    },
+    "film/profiles/type669.json": {
+      "sha256": "11151b2038b30058f832aa9619c4e57637088b1e7ec3ba7fc2f7f0753f9f7978",
+      "bytes": 1200
+    },
+    "inspiration/prompts.json": {
+      "sha256": "6f302ca3c29bd1cd78b4b5e2e315aa5f0addd34197f6b02b3909d9ed7aa2b7b5",
+      "bytes": 181561
+    },
+    "inspiration/themes/character.json": {
+      "sha256": "9911d6388e2ec8debe1d3ddf3dda9018d306313fda4031e1495b5f1fd9bb9e8b",
+      "bytes": 12533
+    },
+    "inspiration/themes/color.json": {
+      "sha256": "826ed0ff2fe96dee691e9e5196b1abb36d2e275fbf8d66ad58e48bf40a393357",
+      "bytes": 26555
+    },
+    "inspiration/themes/colorPair.json": {
+      "sha256": "e3706fea3bad6bbf2ea629554612cf0b3a99e48db22f45c265c8131a27639f9b",
+      "bytes": 14989
+    },
+    "inspiration/themes/constraint.json": {
+      "sha256": "2ff9c1e57f0a48367bb2471d9c571cbed1c6807ebb4d936833d38b2c368ac149",
+      "bytes": 15394
+    },
+    "inspiration/themes/contrast.json": {
+      "sha256": "33472fbb7d093b2b48ea34c28a896460b96437b89ee2457b4ccb33da42392dcb",
+      "bytes": 15873
+    },
+    "inspiration/themes/emotion.json": {
+      "sha256": "71f0e01b8ac7de1856ee49c3fcca9ba4585bc2d623e8c76546b01e394aa4ef05",
+      "bytes": 15993
+    },
+    "inspiration/themes/geometry.json": {
+      "sha256": "b41712b2c106f9b07e05e68f1fde05c2a259e6f88763bc50684681fb20bee8b9",
+      "bytes": 7773
+    },
+    "inspiration/themes/light.json": {
+      "sha256": "8074ac7029e0e1f3b6ac882aecb62632a52ae5f9dd8efb0b05548c6da3d51338",
+      "bytes": 7539
+    },
+    "inspiration/themes/narrative.json": {
+      "sha256": "b118fdf8af735b97dec72877eb48f67eac05b44f166e7458cc665cd58703fb78",
+      "bytes": 28688
+    },
+    "inspiration/themes/object.json": {
+      "sha256": "83471b6bd778ed01baeade7bb264fbe969c4e4bc8a6d1214deea5a9f810261de",
+      "bytes": 26622
+    },
+    "inspiration/themes/perspective.json": {
+      "sha256": "51fe2709f946321234445140aefdfd0b224f073e68344f5a99a0dfe266d07a08",
+      "bytes": 8015
+    },
+    "inspiration/themes/poetry.json": {
+      "sha256": "00b221d89eb323748cc292096ade779cf1dd0add987688a6b2dee76e53d7780b",
+      "bytes": 53053
+    },
+    "inspiration/themes/special.json": {
+      "sha256": "f4f53d3ac6c322d4b1f5c7fbd288b666fd79abda9040bb98c2febd2f69307252",
+      "bytes": 1725
+    },
+    "inspiration/themes/symbol.json": {
+      "sha256": "175cceb3f8a2cf96da3c34166e4fb2755b1d8859d76ee7a2aa20c403b43814de",
+      "bytes": 5031
+    },
+    "inspiration/themes/texture.json": {
+      "sha256": "4a887c513191196d455215f888eb1a5af3d3785c709943129539a38eb2103ed3",
+      "bytes": 10073
+    },
+    "inspiration/weights.json": {
+      "sha256": "df04573eb05cb9b4b66f931e6204c99d17c05ec165dd3f475b72a4724d3b7937",
+      "bytes": 2090
+    },
+    "paper/templates.json": {
+      "sha256": "4e4907299ab99edf2b39c095f9c55dac06fbe43a2129d2351679fa0d3d12e1c2",
+      "bytes": 1710
+    },
+    "schemas/film-preset.schema.json": {
+      "sha256": "7573fbc0deb6d90e2990b58551d25f52e98d27249911ebbc0f43bdf4b2cec0ff",
+      "bytes": 2422
+    },
+    "schemas/inspiration.schema.json": {
+      "sha256": "3762464977ea944a67a42f802bc66ab61acb59600c1c16c07efcaaee3d7d42bb",
+      "bytes": 1293
+    },
+    "schemas/moment-metadata.schema.json": {
+      "sha256": "fd048873c6312e0e29c6f7c86f1d9009bae175a29f9b6e93fd8293ba0c5cbabb",
+      "bytes": 2459
+    },
+    "schemas/paper-template.schema.json": {
+      "sha256": "2fa7e1363e6c27862d7757ca970e575286561fc67f5e668eec848c6128543058",
+      "bytes": 1305
+    },
+    "schemas/photo.schema.json": {
+      "sha256": "d97f595fc00dbb4313ad9de2cef1ced505c2c602d69a47829cd57f2b7be949da",
+      "bytes": 1679
+    },
+    "schemas/shutter-state.schema.json": {
+      "sha256": "2fdc5fe8e5466fcfbd50b63a2151cd774e02e15f0d6b3416f6d7acbd1dc1953d",
+      "bytes": 1120
+    },
+    "schemas/user-settings.schema.json": {
+      "sha256": "b85fceb8dc39dd8c972588b2db4b23cd6badf500c45eea98464668a0f2c48a92",
+      "bytes": 1161
+    },
+    "testdata/calendar-cases.json": {
+      "sha256": "ab6ae40175838e262f4b71f2c903158ebfaacfb72eae1acd8b888a1aba614ff9",
+      "bytes": 1570
+    },
+    "testdata/shutter-cases.json": {
+      "sha256": "c1c2bffd2692c782dc157b1059d53a431b04876d7a62ed9b2cfb800954dba9ef",
+      "bytes": 2891
+    }
+  }
+}

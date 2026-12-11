@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "unit": "pt",
+  "spacing": {
+    "unit": 4,
+    "small": 8,
+    "medium": 16,
+    "large": 24,
+    "extraLarge": 32,
+    "floatingBarClearance": 120
+  }
+}

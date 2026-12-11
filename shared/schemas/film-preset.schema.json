@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous.app/schemas/film-preset.schema.json",
+  "title": "FilmProfile",
+  "description": "Cross-platform Polaroid Classics film simulation profile.",
+  "type": "object",
+  "required": ["id", "version", "name", "eraLabel", "subtitle", "virtualISO", "saturation", "contrast", "warmthOffsetKelvin", "blackPoint", "whitePoint", "softnessRadius", "referenceWidth", "grainAmount", "vignetteAmount", "bloomAmount", "developmentVariation", "edgeIrregularity", "halationEnabled", "lightLeakEnabled", "agingEnabled", "shadowTintRGB", "highlightTintRGB", "toneCurvePoints"],
+  "properties": {
+    "id": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string" },
+    "eraLabel": { "type": "string" },
+    "subtitle": { "type": "string" },
+    "virtualISO": { "type": "integer", "minimum": 1 },
+    "saturation": { "type": "number" },
+    "contrast": { "type": "number" },
+    "warmthOffsetKelvin": { "type": "number", "description": "Color temperature offset in Kelvin" },
+    "blackPoint": { "type": "number", "minimum": 0, "maximum": 1 },
+    "whitePoint": { "type": "number", "minimum": 0, "maximum": 1 },
+    "softnessRadius": { "type": "number", "minimum": 0 },
+    "referenceWidth": { "type": "number", "minimum": 1 },
+    "grainAmount": { "type": "number", "minimum": 0 },
+    "vignetteAmount": { "type": "number", "minimum": 0 },
+    "bloomAmount": { "type": "number", "minimum": 0 },
+    "developmentVariation": { "type": "number", "minimum": 0 },
+    "edgeIrregularity": { "type": "number", "minimum": 0 },
+    "halationEnabled": { "type": "boolean" },
+    "lightLeakEnabled": { "type": "boolean" },
+    "agingEnabled": { "type": "boolean" },
+    "shadowTintRGB": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "highlightTintRGB": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "toneCurvePoints": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["x", "y"],
+        "properties": {
+          "x": { "type": "number", "minimum": 0, "maximum": 1 },
+          "y": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "lutFileName": { "type": ["string", "null"] },
+    "paperTemplate": { "$ref": "paper-template.schema.json" }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "defaultPresetId": "polaroid_sx70",
+  "pipelineOrder": [
+    "orientationAndColorSpaceNormalization",
+    "exposureNormalizationAndAspectFillCrop",
+    "lensSoftness",
+    "highlightBloom",
+    "filmColorResponseOr3DLUT",
+    "toneCurve",
+    "filmGrain",
+    "developmentVariation",
+    "vignette",
+    "paperComposite"
+  ],
+  "presets": [
+    {
+      "id": "polaroid_sx70",
+      "profilePath": "profiles/sx70.json",
+      "filmType": "instant_integral",
+      "paperTemplateId": "classic",
+      "defaultOrder": 0
+    },
+    {
+      "id": "polaroid_600",
+      "profilePath": "profiles/polaroid600.json",
+      "filmType": "instant_integral",
+      "paperTemplateId": "classic",
+      "defaultOrder": 1
+    },
+    {
+      "id": "polaroid_spectra",
+      "profilePath": "profiles/spectra.json",
+      "filmType": "instant_wide",
+      "paperTemplateId": "spectra",
+      "defaultOrder": 2
+    },
+    {
+      "id": "polaroid_type669",
+      "profilePath": "profiles/type669.json",
+      "filmType": "instant_peel_apart",
+      "paperTemplateId": "peel_apart",
+      "defaultOrder": 3
+    }
+  ]
+}

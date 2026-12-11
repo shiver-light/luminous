@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "coordinateSystem": {
+    "unit": "px",
+    "origin": "top-left",
+    "note": "outputWidth/outputHeight and insets define the imaging window in top-down pixel coordinates. CoreGraphics bottom-up origin uses bottomInset for Y."
+  },
+  "templates": [
+    {
+      "id": "classic",
+      "templateKind": "classic",
+      "outputWidth": 1769,
+      "outputHeight": 2150,
+      "imageWidth": 1536,
+      "imageHeight": 1579,
+      "leftInset": 116,
+      "rightInset": 117,
+      "topInset": 116,
+      "bottomInset": 455,
+      "paperHex": "#F6F3EB",
+      "variantPaperHexes": {
+        "polaroid_sx70": "#F6F3EB",
+        "polaroid_600": "#F7F4ED"
+      },
+      "embossOpacity": 0.035,
+      "emulsionTextureOpacity": 0.025,
+      "simulatedDevelopmentSeconds": 60,
+      "textureAsset": null
+    },
+    {
+      "id": "spectra",
+      "templateKind": "spectra",
+      "outputWidth": 2060,
+      "outputHeight": 2040,
+      "imageWidth": 1820,
+      "imageHeight": 1460,
+      "leftInset": 120,
+      "rightInset": 120,
+      "topInset": 120,
+      "bottomInset": 460,
+      "paperHex": "#F5F4EF",
+      "embossOpacity": 0.030,
+      "emulsionTextureOpacity": 0.020,
+      "simulatedDevelopmentSeconds": 45,
+      "textureAsset": null
+    },
+    {
+      "id": "peel_apart",
+      "templateKind": "peelApart",
+      "outputWidth": 2160,
+      "outputHeight": 1660,
+      "imageWidth": 1900,
+      "imageHeight": 1460,
+      "leftInset": 130,
+      "rightInset": 130,
+      "topInset": 100,
+      "bottomInset": 100,
+      "paperHex": "#F3EFE4",
+      "embossOpacity": 0.050,
+      "emulsionTextureOpacity": 0.045,
+      "simulatedDevelopmentSeconds": 15,
+      "textureAsset": null
+    }
+  ]
+}

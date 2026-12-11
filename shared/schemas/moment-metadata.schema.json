@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous.app/schemas/moment-metadata.schema.json",
+  "title": "MomentMetadata",
+  "description": "Cross-platform moment archive metadata (orientation in degrees, weather in Celsius/m/s, astronomy, EXIF, location).",
+  "type": "object",
+  "required": ["version", "captureTimestamp", "captureTimeSource", "timeZoneIdentifier"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "captureTimestamp": { "type": "string", "format": "date-time" },
+    "captureTimeSource": { "type": "string", "enum": ["shutterClaim", "exif", "artworkTimestamp"] },
+    "timeZoneIdentifier": { "type": "string" },
+    "orientation": {
+      "type": ["object", "null"],
+      "required": ["elevationDegrees", "rollDegrees", "referenceFrame", "sampledAt", "isValid"],
+      "properties": {
+        "azimuthDegrees": { "type": ["number", "null"], "minimum": 0, "maximum": 360 },
+        "elevationDegrees": { "type": "number", "minimum": -90, "maximum": 90 },
+        "rollDegrees": { "type": "number", "minimum": -180, "maximum": 180 },
+        "headingAccuracy": { "type": ["number", "null"] },
+        "referenceFrame": { "type": "string", "enum": ["trueNorth", "magneticNorth", "unavailable"] },
+        "sampledAt": { "type": "string", "format": "date-time" },
+        "isValid": { "type": "boolean" }
+      }
+    },
+    "weather": {
+      "type": ["object", "null"],
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "enum": ["pending", "available", "unavailable", "failed"] },
+        "condition": { "type": ["string", "null"] },
+        "symbolName": { "type": ["string", "null"] },
+        "temperatureCelsius": { "type": ["number", "null"] },
+        "apparentTemperatureCelsius": { "type": ["number", "null"] },
+        "humidityPercent": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "windSpeedMetersPerSecond": { "type": ["number", "null"], "minimum": 0 },
+        "windDirection": { "type": ["string", "null"] },
+        "observationTime": { "type": ["string", "null"], "format": "date-time" },
+        "fetchedAt": { "type": ["string", "null"], "format": "date-time" },
+        "source": { "type": ["string", "null"] }
+      }
+    },
+    "lightPeriod": {
+      "type": ["string", "null"],
+      "enum": ["night", "dawn", "blueHour", "goldenHour", "morning", "daylight", "noon", "dusk", null]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous.app/schemas/inspiration.schema.json",
+  "title": "PhotoPrompt",
+  "description": "Cross-platform daily inspiration prompt definition.",
+  "type": "object",
+  "required": ["id", "title", "hint"],
+  "properties": {
+    "id": { "type": "string" },
+    "type": {
+      "type": ["string", "null"],
+      "enum": ["poetry", "character", "color", "colorPair", "geometry", "light", "emotion", "texture", "symbol", "perspective", "constraint", "narrative", "contrast", "object", null]
+    },
+    "group": { "type": ["string", "null"] },
+    "title": { "type": "string" },
+    "hint": { "type": "string" },
+    "visual": {
+      "type": ["object", "null"],
+      "properties": {
+        "colors": { "type": ["array", "null"], "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } },
+        "colorNames": { "type": ["array", "null"], "items": { "type": "string" } },
+        "geometry": { "type": ["string", "null"] },
+        "glyph": { "type": ["string", "null"] },
+        "style": { "type": ["string", "null"] },
+        "object": { "type": ["string", "null"] }
+      }
+    },
+    "isSpecial": { "type": ["boolean", "null"] },
+    "contentVersion": { "type": ["integer", "null"], "minimum": 1 }
+  }
+}

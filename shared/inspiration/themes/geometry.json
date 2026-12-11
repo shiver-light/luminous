@@ -1,0 +1,362 @@
+[
+  {
+    "id": "geometry-001",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "圆形",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "circle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-002",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "三角形",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "triangle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-003",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "正方形",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "square"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-004",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "长方形",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "rectangle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-005",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "平行线",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "parallel"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-006",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "交错的线",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "cross"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-007",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "对称轴",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "mirror"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-008",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "重复的形状",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "repeat"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-009",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "螺旋",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "spiral"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-010",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "自由曲线",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "curve"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-011",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "对角线",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-012",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "放射线",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "radial"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-013",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "框中框",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "frame"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-014",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "留白",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "empty"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-015",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "三等分",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "thirds"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-016",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "弧线",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "arc"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-017",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "折线",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "zigzag"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-018",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "同心圆",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "rings"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-019",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "波纹",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "wave"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-020",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "网格",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "grid"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-021",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "重叠",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "overlap"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-022",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "斜面",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "diagonal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-023",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "垂直",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "parallel"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-024",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "水平",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "horizontal"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-025",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "不完整的圆",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "openCircle"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-026",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "黄金分割",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "golden"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-027",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "向心",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "radial"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-028",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "一条边界",
+    "hint": "寻找形状在日常里的意外出现。",
+    "visual": {
+      "geometry": "border"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-029",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "阶梯形",
+    "hint": "观察线条如何分割空间。",
+    "visual": {
+      "geometry": "steps"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "geometry-030",
+    "type": "geometry",
+    "group": "geometry",
+    "title": "两点之间",
+    "hint": "让构图回应这个形状。",
+    "visual": {
+      "geometry": "points"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "narrative-002",
+    "type": "narrative",
+    "group": "narrative",
+    "title": "如果今天是一部电影？",
+    "hint": "试着留下一个故事的开头。",
+    "visual": {
+      "style": "editorial"
+    },
+    "isSpecial": true,
+    "contentVersion": 1
+  },
+  {
+    "id": "narrative-004",
+    "type": "narrative",
+    "group": "narrative",
+    "title": "一张想寄给未来自己的照片",
+    "hint": "不必回答问题，让画面保留悬念。",
+    "visual": {
+      "style": "editorial"
+    },
+    "isSpecial": true,
+    "contentVersion": 1
+  },
+  {
+    "id": "narrative-051",
+    "type": "narrative",
+    "group": "narrative",
+    "title": "今日最后一束光",
+    "hint": "让今天的一处细节成为答案。",
+    "visual": {
+      "style": "editorial"
+    },
+    "isSpecial": true,
+    "contentVersion": 1
+  },
+  {
+    "id": "narrative-052",
+    "type": "narrative",
+    "group": "narrative",
+    "title": "一张给十年后的照片",
+    "hint": "不必回答问题，让画面保留悬念。",
+    "visual": {
+      "style": "editorial"
+    },
+    "isSpecial": true,
+    "contentVersion": 1
+  },
+  {
+    "id": "narrative-053",
+    "type": "narrative",
+    "group": "narrative",
+    "title": "拍下舍不得消失的事物",
+    "hint": "试着留下一个故事的开头。",
+    "visual": {
+      "style": "editorial"
+    },
+    "isSpecial": true,
+    "contentVersion": 1
+  },
+  {
+    "id": "narrative-054",
+    "type": "narrative",
+    "group": "narrative",
+    "title": "一件无法用语言描述的事物",
+    "hint": "让今天的一处细节成为答案。",
+    "visual": {
+      "style": "editorial"
+    },
+    "isSpecial": true,
+    "contentVersion": 1
+  }
+]

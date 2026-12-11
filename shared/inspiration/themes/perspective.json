@@ -1,0 +1,362 @@
+[
+  {
+    "id": "perspective-001",
+    "type": "perspective",
+    "group": "other",
+    "title": "身后的世界",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "up"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-002",
+    "type": "perspective",
+    "group": "other",
+    "title": "一臂之内",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "down"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-003",
+    "type": "perspective",
+    "group": "other",
+    "title": "仰望",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-004",
+    "type": "perspective",
+    "group": "other",
+    "title": "低处的风景",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "right"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-005",
+    "type": "perspective",
+    "group": "other",
+    "title": "从缝隙看世界",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "frame"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-006",
+    "type": "perspective",
+    "group": "other",
+    "title": "被遮挡的一部分",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "distance"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-007",
+    "type": "perspective",
+    "group": "other",
+    "title": "熟悉事物的陌生角度",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "up"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-008",
+    "type": "perspective",
+    "group": "other",
+    "title": "从门里向外",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "down"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-009",
+    "type": "perspective",
+    "group": "other",
+    "title": "从窗外向里",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-010",
+    "type": "perspective",
+    "group": "other",
+    "title": "站在阶梯上",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "right"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-011",
+    "type": "perspective",
+    "group": "other",
+    "title": "贴近地面",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "frame"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-012",
+    "type": "perspective",
+    "group": "other",
+    "title": "退后三步",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "distance"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-013",
+    "type": "perspective",
+    "group": "other",
+    "title": "向左看",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "up"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-014",
+    "type": "perspective",
+    "group": "other",
+    "title": "向右看",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "down"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-015",
+    "type": "perspective",
+    "group": "other",
+    "title": "背对阳光",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-016",
+    "type": "perspective",
+    "group": "other",
+    "title": "穿过玻璃",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "right"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-017",
+    "type": "perspective",
+    "group": "other",
+    "title": "沿着墙走",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "frame"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-018",
+    "type": "perspective",
+    "group": "other",
+    "title": "从影子出发",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "distance"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-019",
+    "type": "perspective",
+    "group": "other",
+    "title": "从桥下看",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "up"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-020",
+    "type": "perspective",
+    "group": "other",
+    "title": "从高处俯视",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "down"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-021",
+    "type": "perspective",
+    "group": "other",
+    "title": "靠近一片叶子",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-022",
+    "type": "perspective",
+    "group": "other",
+    "title": "与孩子一样高",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "right"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-023",
+    "type": "perspective",
+    "group": "other",
+    "title": "越过肩膀",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "frame"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-024",
+    "type": "perspective",
+    "group": "other",
+    "title": "透过水面",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "distance"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-025",
+    "type": "perspective",
+    "group": "other",
+    "title": "镜中的反方向",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "up"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-026",
+    "type": "perspective",
+    "group": "other",
+    "title": "从角落出发",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "down"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-027",
+    "type": "perspective",
+    "group": "other",
+    "title": "寻找第二层空间",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "left"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-028",
+    "type": "perspective",
+    "group": "other",
+    "title": "只看边缘",
+    "hint": "换一个位置，重新认识熟悉的场景。",
+    "visual": {
+      "style": "right"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-029",
+    "type": "perspective",
+    "group": "other",
+    "title": "转身之后",
+    "hint": "让距离改变你看到的关系。",
+    "visual": {
+      "style": "frame"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "perspective-030",
+    "type": "perspective",
+    "group": "other",
+    "title": "让远方靠近",
+    "hint": "从不常使用的角度开始。",
+    "visual": {
+      "style": "distance"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "roles": {
+    "brand": { "sizePt": 25, "weight": "semibold", "design": "serif", "iosStyle": "fixed(25)" },
+    "section": { "weight": "medium", "design": "serif", "iosStyle": "title2" },
+    "prompt": { "weight": "regular", "design": "serif", "iosStyle": "title" },
+    "detailPrompt": { "weight": "regular", "design": "serif", "iosStyle": "title2" },
+    "supporting": { "weight": "regular", "design": "default", "iosStyle": "subheadline" },
+    "control": { "weight": "medium", "design": "default", "iosStyle": "body" },
+    "eyebrow": { "weight": "medium", "design": "default", "iosStyle": "caption" }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "description": "Cross-platform behavioral test vectors for natural day keys, calendar layout, leap years, and paper imaging-window cropping.",
+  "dayKeyCases": [
+    {
+      "id": "daykey-midnight-boundary",
+      "timestampUTC": "2026-12-31T15:59:59Z",
+      "timeZoneID": "Asia/Shanghai",
+      "expectedDayKey": "2026-12-31"
+    },
+    {
+      "id": "daykey-new-year-rollover",
+      "timestampUTC": "2026-12-31T16:00:00Z",
+      "timeZoneID": "Asia/Shanghai",
+      "expectedDayKey": "2027-01-01"
+    },
+    {
+      "id": "daykey-leap-year-feb29",
+      "timestampUTC": "2024-02-29T12:00:00Z",
+      "timeZoneID": "UTC",
+      "expectedDayKey": "2024-02-29"
+    }
+  ],
+  "monthLayoutCases": [
+    { "year": 2024, "month": 2, "expectedDaysInMonth": 29 },
+    { "year": 2025, "month": 2, "expectedDaysInMonth": 28 },
+    { "year": 2026, "month": 10, "expectedDaysInMonth": 31 },
+    { "year": 2026, "month": 12, "expectedDaysInMonth": 31 }
+  ],
+  "paperCropCases": [
+    {
+      "templateId": "classic",
+      "outputSize": { "width": 1769, "height": 2150 },
+      "expectedImagingWindowTopDown": { "x": 116, "y": 116, "width": 1536, "height": 1579 }
+    },
+    {
+      "templateId": "spectra",
+      "outputSize": { "width": 2060, "height": 2040 },
+      "expectedImagingWindowTopDown": { "x": 120, "y": 120, "width": 1820, "height": 1460 }
+    },
+    {
+      "templateId": "peel_apart",
+      "outputSize": { "width": 2160, "height": 1660 },
+      "expectedImagingWindowTopDown": { "x": 130, "y": 100, "width": 1900, "height": 1460 }
+    }
+  ]
+}

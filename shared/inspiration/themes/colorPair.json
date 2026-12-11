@@ -1,0 +1,762 @@
+[
+  {
+    "id": "colorPair-001",
+    "type": "colorPair",
+    "group": "color",
+    "title": "森林与阳光",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#283618",
+        "#DDA15E"
+      ],
+      "colorNames": [
+        "森林",
+        "阳光"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-002",
+    "type": "colorPair",
+    "group": "color",
+    "title": "冷色与暖色",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#1D3557",
+        "#E63946"
+      ],
+      "colorNames": [
+        "冷色",
+        "暖色"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-003",
+    "type": "colorPair",
+    "group": "color",
+    "title": "黑与白",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#292929",
+        "#EAE4D9"
+      ],
+      "colorNames": [
+        "黑",
+        "白"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-004",
+    "type": "colorPair",
+    "group": "color",
+    "title": "海岸与沙滩",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#4A8DB0",
+        "#E7CFA8"
+      ],
+      "colorNames": [
+        "海岸",
+        "沙滩"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-005",
+    "type": "colorPair",
+    "group": "color",
+    "title": "苔藓与砖瓦",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#667C5C",
+        "#A44A3F"
+      ],
+      "colorNames": [
+        "苔藓",
+        "砖瓦"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-006",
+    "type": "colorPair",
+    "group": "color",
+    "title": "琥珀与黛青",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#C8863C",
+        "#41646B"
+      ],
+      "colorNames": [
+        "琥珀",
+        "黛青"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-007",
+    "type": "colorPair",
+    "group": "color",
+    "title": "贝壳与雨云",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#EAC9C1",
+        "#7B858B"
+      ],
+      "colorNames": [
+        "贝壳",
+        "雨云"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-008",
+    "type": "colorPair",
+    "group": "color",
+    "title": "桂花与薄荷",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#D9B44A",
+        "#A6C9B2"
+      ],
+      "colorNames": [
+        "桂花",
+        "薄荷"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-009",
+    "type": "colorPair",
+    "group": "color",
+    "title": "葡萄与乳白",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#755C78",
+        "#F3EFE5"
+      ],
+      "colorNames": [
+        "葡萄",
+        "乳白"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-010",
+    "type": "colorPair",
+    "group": "color",
+    "title": "栗壳与湖水",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#75543D",
+        "#5E9F94"
+      ],
+      "colorNames": [
+        "栗壳",
+        "湖水"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-011",
+    "type": "colorPair",
+    "group": "color",
+    "title": "蓝莓与落叶",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#445A8C",
+        "#D28149"
+      ],
+      "colorNames": [
+        "蓝莓",
+        "落叶"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-012",
+    "type": "colorPair",
+    "group": "color",
+    "title": "月光与樱花",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#C9D0D1",
+        "#E8B9C3"
+      ],
+      "colorNames": [
+        "月光",
+        "樱花"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-013",
+    "type": "colorPair",
+    "group": "color",
+    "title": "松针与晨雾",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#3D5A48",
+        "#A5C3CF"
+      ],
+      "colorNames": [
+        "松针",
+        "晨雾"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-014",
+    "type": "colorPair",
+    "group": "color",
+    "title": "赤陶与麦田",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#C66D50",
+        "#C6A052"
+      ],
+      "colorNames": [
+        "赤陶",
+        "麦田"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-015",
+    "type": "colorPair",
+    "group": "color",
+    "title": "山影与海盐",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#6F7771",
+        "#F4F1E9"
+      ],
+      "colorNames": [
+        "山影",
+        "海盐"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-016",
+    "type": "colorPair",
+    "group": "color",
+    "title": "莓果与孔雀",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#9F4055",
+        "#267D8A"
+      ],
+      "colorNames": [
+        "莓果",
+        "孔雀"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-017",
+    "type": "colorPair",
+    "group": "color",
+    "title": "亚麻与竹叶",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#CDBD9F",
+        "#729477"
+      ],
+      "colorNames": [
+        "亚麻",
+        "竹叶"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-018",
+    "type": "colorPair",
+    "group": "color",
+    "title": "晚霞与靛青",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#DE8D65",
+        "#3D4C8A"
+      ],
+      "colorNames": [
+        "晚霞",
+        "靛青"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-019",
+    "type": "colorPair",
+    "group": "color",
+    "title": "砂岩与薰衣草",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#C9B59B",
+        "#A99AC6"
+      ],
+      "colorNames": [
+        "砂岩",
+        "薰衣草"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-020",
+    "type": "colorPair",
+    "group": "color",
+    "title": "云母与铜锈",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#B5B2A9",
+        "#5B8B7F"
+      ],
+      "colorNames": [
+        "云母",
+        "铜锈"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-021",
+    "type": "colorPair",
+    "group": "color",
+    "title": "珊瑚与泥土",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#E79C8C",
+        "#80634E"
+      ],
+      "colorNames": [
+        "珊瑚",
+        "泥土"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-022",
+    "type": "colorPair",
+    "group": "color",
+    "title": "冰川与柠檬",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#B7D8E4",
+        "#E7D85B"
+      ],
+      "colorNames": [
+        "冰川",
+        "柠檬"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-023",
+    "type": "colorPair",
+    "group": "color",
+    "title": "墨绿与燕麦",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#223C33",
+        "#E6DCC7"
+      ],
+      "colorNames": [
+        "墨绿",
+        "燕麦"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-024",
+    "type": "colorPair",
+    "group": "color",
+    "title": "胭脂与青瓷",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#B44C63",
+        "#91ADA4"
+      ],
+      "colorNames": [
+        "胭脂",
+        "青瓷"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-025",
+    "type": "colorPair",
+    "group": "color",
+    "title": "深梅与芦苇",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#563C58",
+        "#C8BD81"
+      ],
+      "colorNames": [
+        "深梅",
+        "芦苇"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-026",
+    "type": "colorPair",
+    "group": "color",
+    "title": "河石与海棠",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#929A98",
+        "#CF6A70"
+      ],
+      "colorNames": [
+        "河石",
+        "海棠"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-027",
+    "type": "colorPair",
+    "group": "color",
+    "title": "夜幕与青柠",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#46425E",
+        "#A9BE63"
+      ],
+      "colorNames": [
+        "夜幕",
+        "青柠"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-028",
+    "type": "colorPair",
+    "group": "color",
+    "title": "胡桃与水洗蓝",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#5E473A",
+        "#7398AC"
+      ],
+      "colorNames": [
+        "胡桃",
+        "水洗蓝"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-029",
+    "type": "colorPair",
+    "group": "color",
+    "title": "杏花与烟草",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#F6E7E0",
+        "#A47C4B"
+      ],
+      "colorNames": [
+        "杏花",
+        "烟草"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-030",
+    "type": "colorPair",
+    "group": "color",
+    "title": "松露与薄暮",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#77736C",
+        "#C5A1A4"
+      ],
+      "colorNames": [
+        "松露",
+        "薄暮"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-031",
+    "type": "colorPair",
+    "group": "color",
+    "title": "深湖与霜叶",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#295C57",
+        "#B65B50"
+      ],
+      "colorNames": [
+        "深湖",
+        "霜叶"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-032",
+    "type": "colorPair",
+    "group": "color",
+    "title": "蜜桃与雨后青",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#E8A478",
+        "#6F9E9A"
+      ],
+      "colorNames": [
+        "蜜桃",
+        "雨后青"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-033",
+    "type": "colorPair",
+    "group": "color",
+    "title": "沙丘与蓝灰",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#DBC28F",
+        "#748A9B"
+      ],
+      "colorNames": [
+        "沙丘",
+        "蓝灰"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-034",
+    "type": "colorPair",
+    "group": "color",
+    "title": "紫藤与石墨",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#9D87AC",
+        "#4F5556"
+      ],
+      "colorNames": [
+        "紫藤",
+        "石墨"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-035",
+    "type": "colorPair",
+    "group": "color",
+    "title": "春草与陶土",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#8FAD72",
+        "#B85C38"
+      ],
+      "colorNames": [
+        "春草",
+        "陶土"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-036",
+    "type": "colorPair",
+    "group": "color",
+    "title": "暮蓝与银杏",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#457B9D",
+        "#E9C46A"
+      ],
+      "colorNames": [
+        "暮蓝",
+        "银杏"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-037",
+    "type": "colorPair",
+    "group": "color",
+    "title": "雾紫与杏仁",
+    "hint": "寻找两种颜色相遇的一瞬。",
+    "visual": {
+      "colors": [
+        "#6D6875",
+        "#F2E9D8"
+      ],
+      "colorNames": [
+        "雾紫",
+        "杏仁"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-038",
+    "type": "colorPair",
+    "group": "color",
+    "title": "天空与橄榄",
+    "hint": "让冷暖或明暗在同一画面里对话。",
+    "visual": {
+      "colors": [
+        "#A8B6BF",
+        "#808A51"
+      ],
+      "colorNames": [
+        "天空",
+        "橄榄"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-039",
+    "type": "colorPair",
+    "group": "color",
+    "title": "烟粉与森林",
+    "hint": "不必精确匹配色值，观察它们的关系。",
+    "visual": {
+      "colors": [
+        "#D4A5A5",
+        "#283618"
+      ],
+      "colorNames": [
+        "烟粉",
+        "森林"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "colorPair-040",
+    "type": "colorPair",
+    "group": "color",
+    "title": "深海与麦芽",
+    "hint": "试着让两种色彩各自保留位置。",
+    "visual": {
+      "colors": [
+        "#264653",
+        "#E9D8A6"
+      ],
+      "colorNames": [
+        "深海",
+        "麦芽"
+      ]
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

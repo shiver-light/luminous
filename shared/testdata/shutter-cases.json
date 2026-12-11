@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "description": "Cross-platform behavioral test vectors for the daily unique shutter state machine.",
+  "cases": [
+    {
+      "id": "shutter-01-single-claim-per-day",
+      "name": "Same day allows exactly one shutter claim",
+      "initialRecords": [],
+      "actions": [
+        { "action": "claim", "dayKey": "2026-12-11", "token": "11111111-1111-1111-1111-111111111111", "expect": "claimed" },
+        { "action": "claim", "dayKey": "2026-12-11", "token": "22222222-2222-2222-2222-222222222222", "expect": "rejected_already_used" }
+      ],
+      "expectedFinalState": "capturing"
+    },
+    {
+      "id": "shutter-02-concurrent-claims",
+      "name": "Ten concurrent or rapid-fire claim requests yield exactly one winner",
+      "initialRecords": [],
+      "actions": [
+        { "action": "concurrentClaim", "count": 10, "dayKey": "2026-12-11", "expectSuccessCount": 1, "expectRejectedCount": 9 }
+      ]
+    },
+    {
+      "id": "shutter-03-preflight-failure-preserves-eligibility",
+      "name": "Permission denial or camera not ready before claim does not consume eligibility",
+      "initialRecords": [],
+      "actions": [
+        { "action": "preflight", "cameraReady": false, "expect": "cameraUnavailable" },
+        { "action": "claim", "dayKey": "2026-12-11", "token": "33333333-3333-3333-3333-333333333333", "expect": "claimed" }
+      ]
+    },
+    {
+      "id": "shutter-04-post-claim-failure-remains-consumed",
+      "name": "Capture, encoding, or storage failure after claim transitions to failedConsumed without restoring eligibility",
+      "initialRecords": [],
+      "actions": [
+        { "action": "claim", "dayKey": "2026-12-11", "token": "44444444-4444-4444-4444-444444444444", "expect": "claimed" },
+        { "action": "captureFail", "dayKey": "2026-12-11", "expectState": "failedConsumed" },
+        { "action": "claim", "dayKey": "2026-12-11", "token": "55555555-5555-5555-5555-555555555555", "expect": "rejected_already_used" }
+      ]
+    },
+    {
+      "id": "shutter-05-delete-photo-preserves-consumption",
+      "name": "Deleting a revealed photo transitions ShutterRecord to deleted and does not restore eligibility",
+      "initialRecords": [{ "dayKey": "2026-12-11", "state": "revealed" }],
+      "actions": [
+        { "action": "deletePhoto", "dayKey": "2026-12-11", "expectState": "deleted" },
+        { "action": "claim", "dayKey": "2026-12-11", "token": "66666666-6666-6666-6666-666666666666", "expect": "rejected_already_used" }
+      ]
+    },
+    {
+      "id": "shutter-06-cross-day-and-delayed-reveal",
+      "name": "Yesterday pendingReveal does not block today's shutter claim",
+      "initialRecords": [{ "dayKey": "2026-12-10", "state": "pendingReveal" }],
+      "actions": [
+        { "action": "claim", "dayKey": "2026-12-11", "token": "77777777-7777-7777-7777-777777777777", "expect": "claimed" }
+      ]
+    }
+  ]
+}
