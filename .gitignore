@@ -24,6 +24,7 @@ local.properties
 *.jks
 *.p12
 *.mobileprovision
+keystore.properties
 
 # Generated shared resource copies
 android/app/src/main/assets/shared/

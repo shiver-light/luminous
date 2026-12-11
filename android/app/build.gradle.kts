@@ -1,9 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+val keystoreProperties = Properties().apply {
+    val propFile = rootProject.file("keystore.properties")
+    if (propFile.isFile) {
+        propFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -21,6 +30,31 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        val storePath = keystoreProperties.getProperty("storeFile")
+            ?: System.getenv("LUMINOUS_KEYSTORE_PATH")
+        val storePass = keystoreProperties.getProperty("storePassword")
+            ?: System.getenv("LUMINOUS_KEYSTORE_PASSWORD")
+        val alias = keystoreProperties.getProperty("keyAlias")
+            ?: System.getenv("LUMINOUS_KEY_ALIAS")
+        val keyPass = keystoreProperties.getProperty("keyPassword")
+            ?: System.getenv("LUMINOUS_KEY_PASSWORD")
+
+        if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() && !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+            val resolvedFile = rootProject.file(storePath)
+            if (resolvedFile.isFile) {
+                create("release") {
+                    storeFile = resolvedFile
+                    storePassword = storePass
+                    keyAlias = alias
+                    keyPassword = keyPass
+                    enableV1Signing = true
+                    enableV2Signing = true
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -28,6 +62,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
