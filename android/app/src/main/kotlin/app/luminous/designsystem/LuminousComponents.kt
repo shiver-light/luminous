@@ -107,7 +107,7 @@ fun LuminousButton(
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.forest,
-            contentColor = colors.paper,
+            contentColor = colors.onPrimary,
             disabledContainerColor = colors.divider,
             disabledContentColor = colors.muted,
         ),
@@ -264,7 +264,7 @@ fun LuminousConfirmationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = LuminousShapes.dialog,
-        containerColor = colors.paper,
+        containerColor = colors.dialogBackground,
         title = {
             Text(text = title, style = LuminousTypography.section, color = colors.ink)
         },
@@ -300,7 +300,7 @@ fun LuminousDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = LuminousShapes.dialog,
-        containerColor = colors.paper,
+        containerColor = colors.dialogBackground,
         title = title,
         text = { Column(content = content) },
         confirmButton = confirmButton,

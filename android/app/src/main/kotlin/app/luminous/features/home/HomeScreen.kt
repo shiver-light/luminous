@@ -41,6 +41,7 @@ import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
 import app.luminous.designsystem.LuminousEmptyState
 import app.luminous.designsystem.LuminousIcons
+import app.luminous.designsystem.LuminousLayoutVariant
 import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
@@ -49,6 +50,9 @@ import app.luminous.models.DailyPromptRecord
 import app.luminous.models.InspirationMode
 import app.luminous.models.PhotoPrompt
 import app.luminous.models.ThemeType
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -59,6 +63,8 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
+    val variant = LuminousTheme.appearance.layoutVariant
     var candidateToConfirm by remember { mutableStateOf<PhotoPrompt?>(null) }
 
     LaunchedEffect(Unit) {
@@ -95,34 +101,77 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(LuminousSpacing.compact))
 
-        // Magazine date & shutter status row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (state.dayKey.isNotEmpty()) {
+        // Date & shutter status header
+        val shutterStatusText = when (state.shutter?.state) {
+            null -> "TODAY'S SHUTTER · 可用"
+            ShutterState.PENDING_REVEAL -> "DEVELOPING · 待显影"
+            ShutterState.REVEALED -> "TODAY'S FRAME · 已收藏"
+            ShutterState.FAILED_CONSUMED, ShutterState.DELETED -> "SHUTTER · 已消耗"
+            else -> "PROCESSING"
+        }
+        if (variant == LuminousLayoutVariant.BENTO) {
+            val parsedDate = remember(state.dayKey) {
+                runCatching { LocalDate.parse(state.dayKey) }.getOrNull()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.compact),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = parsedDate?.dayOfMonth?.toString()?.padStart(2, '0') ?: "--",
+                        style = LuminousTypography.brand.copy(fontSize = LuminousTypography.brand.fontSize * 1.15f),
+                        color = colors.ink,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = parsedDate?.let { "${it.year}.${it.monthValue.toString().padStart(2, '0')}" }
+                                ?: state.dayKey,
+                            style = LuminousTypography.eyebrow,
+                            color = colors.muted,
+                        )
+                        Text(
+                            text = parsedDate?.dayOfWeek?.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                                ?.uppercase(Locale.US) ?: "",
+                            style = LuminousTypography.eyebrow,
+                            color = colors.tertiary,
+                        )
+                    }
+                }
+                if (state.shutter?.state != ShutterState.REVEALED) {
+                    Text(
+                        text = shutterStatusText,
+                        style = LuminousTypography.eyebrow,
+                        color = colors.muted,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (state.dayKey.isNotEmpty()) {
+                    Text(
+                        text = state.dayKey.replace("-", "."),
+                        style = LuminousTypography.eyebrow,
+                        color = colors.muted,
+                    )
+                }
                 Text(
-                    text = state.dayKey.replace("-", "."),
+                    text = shutterStatusText,
                     style = LuminousTypography.eyebrow,
-                    color = colors.muted,
+                    color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
                 )
             }
-            val shutterStatusText = when (state.shutter?.state) {
-                null -> "TODAY'S SHUTTER · 可用"
-                ShutterState.PENDING_REVEAL -> "DEVELOPING · 待显影"
-                ShutterState.REVEALED -> "TODAY'S FRAME · 已收藏"
-                ShutterState.FAILED_CONSUMED, ShutterState.DELETED -> "SHUTTER · 已消耗"
-                else -> "PROCESSING"
-            }
-            Text(
-                text = shutterStatusText,
-                style = LuminousTypography.eyebrow,
-                color = colors.muted,
-            )
         }
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        Spacer(modifier = Modifier.height(metrics.sectionGap))
 
         when {
             state.isLoading -> {
@@ -156,6 +205,7 @@ fun HomeScreen(
             else -> {
                 UnshotInspirationStage(
                     dailyPrompt = state.dailyPrompt,
+                    shutterAvailable = state.shutter == null,
                     onSelectCandidate = { candidateToConfirm = it },
                     onOpenCamera = onOpenCamera,
                 )
@@ -197,32 +247,56 @@ fun HomeScreen(
 @Composable
 private fun UnshotInspirationStage(
     dailyPrompt: DailyPromptRecord?,
+    shutterAvailable: Boolean,
     onSelectCandidate: (PhotoPrompt) -> Unit,
     onOpenCamera: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
+    val variant = LuminousTheme.appearance.layoutVariant
     if (dailyPrompt == null) return
 
     when {
         dailyPrompt.mode == InspirationMode.FREESTYLE -> {
-            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
-                Text(
-                    text = "FREESTYLE / 自由灵感",
-                    style = LuminousTypography.eyebrow,
-                    color = colors.muted,
-                )
-                Text(
-                    text = "把今天交给自己的直觉",
-                    style = LuminousTypography.prompt,
-                    color = colors.ink,
-                )
-                Text(
-                    text = "今日无预设命题，以一次克制的快门记录眼前的真实。",
-                    style = LuminousTypography.supporting,
-                    color = colors.muted,
-                )
-                Spacer(modifier = Modifier.height(LuminousSpacing.medium))
-                LuminousButton(text = "前往拍摄", onClick = onOpenCamera)
+            val content: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+                    Text(
+                        text = "FREESTYLE / 自由灵感",
+                        style = LuminousTypography.eyebrow,
+                        color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
+                    )
+                    Text(
+                        text = "把今天交给自己的直觉",
+                        style = LuminousTypography.prompt,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = "今日无预设命题，以一次克制的快门记录眼前的真实。",
+                        style = LuminousTypography.supporting,
+                        color = colors.muted,
+                    )
+                }
+            }
+            if (variant == LuminousLayoutVariant.BENTO) {
+                Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.compact)) {
+                    Surface(
+                        color = colors.moss,
+                        shape = RoundedCornerShape(metrics.cornerMedium),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(modifier = Modifier.padding(LuminousSpacing.large)) { content() }
+                    }
+                    BotanicalShutterActionRow(
+                        shutterAvailable = shutterAvailable,
+                        onOpenCamera = onOpenCamera,
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium)) {
+                    content()
+                    Spacer(modifier = Modifier.height(LuminousSpacing.small))
+                    ThemeCaptureActionButton(onOpenCamera = onOpenCamera)
+                }
             }
         }
         dailyPrompt.mode == InspirationMode.CHOICE && !dailyPrompt.isConfirmed -> {
@@ -230,7 +304,7 @@ private fun UnshotInspirationStage(
                 Text(
                     text = "CHOICE / 选择今日灵光",
                     style = LuminousTypography.eyebrow,
-                    color = colors.muted,
+                    color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
                 )
                 Text(
                     text = "从三个命题中选定今日方向",
@@ -240,75 +314,217 @@ private fun UnshotInspirationStage(
                 Spacer(modifier = Modifier.height(LuminousSpacing.small))
                 dailyPrompt.candidates.forEachIndexed { index, candidate ->
                     val type = ThemeType.fromRaw(candidate.type)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectCandidate(candidate) }
-                            .padding(vertical = LuminousSpacing.compact),
-                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ThemeArtworkBlock(
-                            theme = candidate,
-                            type = type,
-                            modifier = Modifier.size(64.dp),
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                    val rowContent: @Composable () -> Unit = {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectCandidate(candidate) }
+                                .padding(
+                                    horizontal = if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.medium else 0.dp,
+                                    vertical = LuminousSpacing.compact,
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "${type.englishName} / ${type.chineseName}",
-                                style = LuminousTypography.eyebrow,
-                                color = colors.muted,
+                            ThemeArtworkBlock(
+                                theme = candidate,
+                                type = type,
+                                modifier = Modifier.size(64.dp),
                             )
-                            Text(
-                                text = candidate.title,
-                                style = LuminousTypography.detailPrompt,
-                                color = colors.ink,
-                            )
-                            Text(
-                                text = candidate.hint,
-                                style = LuminousTypography.caption,
-                                color = colors.muted,
-                                maxLines = 1,
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "${type.englishName} / ${type.chineseName}",
+                                    style = LuminousTypography.eyebrow,
+                                    color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
+                                )
+                                Text(
+                                    text = candidate.title,
+                                    style = LuminousTypography.detailPrompt,
+                                    color = colors.ink,
+                                )
+                                Text(
+                                    text = candidate.hint,
+                                    style = LuminousTypography.caption,
+                                    color = colors.muted,
+                                    maxLines = 1,
+                                )
+                            }
+                            Icon(
+                                imageVector = LuminousIcons.ArrowUpRight,
+                                contentDescription = null,
+                                tint = colors.muted,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
-                        Icon(
-                            imageVector = LuminousIcons.ArrowUpRight,
-                            contentDescription = null,
-                            tint = colors.muted,
-                            modifier = Modifier.size(18.dp),
-                        )
                     }
-                    if (index < dailyPrompt.candidates.lastIndex) {
-                        LuminousDivider(subtle = true)
+                    if (variant == LuminousLayoutVariant.BENTO) {
+                        Surface(
+                            color = colors.surface,
+                            shape = RoundedCornerShape(metrics.cornerMedium),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { rowContent() }
+                    } else {
+                        rowContent()
+                        if (index < dailyPrompt.candidates.lastIndex) {
+                            LuminousDivider(subtle = true)
+                        }
                     }
                 }
             }
         }
         else -> {
-            Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.large)) {
-                InspirationThemeFullView(theme = dailyPrompt.prompt)
-                LuminousButton(text = "前往拍摄", onClick = onOpenCamera)
+            if (variant == LuminousLayoutVariant.BENTO) {
+                Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.compact)) {
+                    Surface(
+                        color = colors.moss,
+                        shape = RoundedCornerShape(metrics.cornerMedium),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(modifier = Modifier.padding(LuminousSpacing.large)) {
+                            InspirationThemeFullView(theme = dailyPrompt.prompt)
+                        }
+                    }
+                    BotanicalShutterActionRow(
+                        shutterAvailable = shutterAvailable,
+                        onOpenCamera = onOpenCamera,
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.large)) {
+                    InspirationThemeFullView(theme = dailyPrompt.prompt)
+                    ThemeCaptureActionButton(onOpenCamera = onOpenCamera)
+                }
             }
         }
     }
 }
 
 @Composable
+private fun BotanicalShutterActionRow(
+    shutterAvailable: Boolean,
+    onOpenCamera: () -> Unit,
+) {
+    val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.compact),
+    ) {
+        Surface(
+            color = colors.surface,
+            shape = RoundedCornerShape(metrics.cornerMedium),
+            modifier = Modifier.weight(1f),
+        ) {
+            Column(
+                modifier = Modifier.padding(LuminousSpacing.medium),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "SHUTTER",
+                    style = LuminousTypography.eyebrow,
+                    color = colors.muted,
+                )
+                Text(
+                    text = if (shutterAvailable) "今日快门可用" else "今日已消耗",
+                    style = LuminousTypography.supporting,
+                    color = colors.ink,
+                )
+            }
+        }
+        Surface(
+            color = colors.forest,
+            shape = RoundedCornerShape(metrics.cornerMedium),
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onOpenCamera),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(LuminousSpacing.medium),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "CAMERA",
+                        style = LuminousTypography.eyebrow,
+                        color = colors.onPrimary.copy(alpha = 0.78f),
+                    )
+                    Text(
+                        text = "前往拍摄",
+                        style = LuminousTypography.supporting,
+                        color = colors.onPrimary,
+                    )
+                }
+                Icon(
+                    imageVector = LuminousIcons.ArrowUpRight,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeCaptureActionButton(onOpenCamera: () -> Unit) {
+    val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
+    val variant = LuminousTheme.appearance.layoutVariant
+    if (variant == LuminousLayoutVariant.DARKROOM) {
+        Surface(
+            color = colors.surface,
+            shape = RoundedCornerShape(metrics.cornerSmall),
+            border = BorderStroke(0.8.dp, colors.forest),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenCamera),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "前往拍摄",
+                    style = LuminousTypography.body,
+                    color = colors.forest,
+                )
+                Icon(
+                    imageVector = LuminousIcons.ArrowUpRight,
+                    contentDescription = null,
+                    tint = colors.forest,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    } else {
+        LuminousButton(text = "前往拍摄", onClick = onOpenCamera)
+    }
+}
+
+@Composable
 private fun PendingRevealStage(revealTimeLabel: String?) {
     val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
+    val variant = LuminousTheme.appearance.layoutVariant
     Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium)) {
         Text(
             text = "DEVELOPING / 正在显影",
             style = LuminousTypography.eyebrow,
-            color = colors.muted,
+            color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
         )
         Surface(
-            shape = RoundedCornerShape(LuminousRadius.small),
-            color = colors.paper,
-            border = BorderStroke(0.8.dp, colors.divider),
+            shape = RoundedCornerShape(metrics.cornerMedium),
+            color = colors.surface,
+            border = if (variant == LuminousLayoutVariant.BENTO) null else BorderStroke(0.8.dp, colors.divider),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1536f / 1579f),
@@ -321,7 +537,7 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "今天的光线正在显影",
+                    text = if (variant == LuminousLayoutVariant.DARKROOM) "暗房显影中" else "今天的光线正在显影",
                     style = LuminousTypography.section,
                     color = colors.ink,
                 )
@@ -329,7 +545,7 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
                 Text(
                     text = revealTimeLabel?.let { "预计今日 $it 揭晓" } ?: "请耐心等待显影完成",
                     style = LuminousTypography.supporting,
-                    color = colors.muted,
+                    color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
                 )
             }
         }

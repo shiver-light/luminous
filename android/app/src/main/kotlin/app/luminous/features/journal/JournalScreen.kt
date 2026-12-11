@@ -268,12 +268,13 @@ private fun LuminousMonthPickerDialog(
     onJumpToday: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
     var pickerYear by remember(browsedYear, browsedMonth) { mutableIntStateOf(browsedYear) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = LuminousShapes.dialog,
-        containerColor = colors.paper,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(metrics.cornerDialog),
+        containerColor = colors.dialogBackground,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
                 Text(
@@ -342,8 +343,8 @@ private fun LuminousMonthPickerDialog(
                                     text = "${month}月",
                                     style = LuminousTypography.control,
                                     color = when {
-                                        isSelected -> colors.paper
-                                        isFuture -> colors.divider
+                                        isSelected -> colors.onPrimary
+                                        isFuture -> colors.disabled
                                         isThisMonth -> colors.forest
                                         else -> colors.ink
                                     },
@@ -371,10 +372,11 @@ private fun SecretLetterDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
+    val metrics = LuminousTheme.metrics
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = LuminousShapes.dialog,
-        containerColor = colors.paper,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(metrics.cornerDialog),
+        containerColor = colors.dialogBackground,
         title = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -498,8 +500,8 @@ private fun JournalDayTile(
                 text = cell.dayNumber.toString(),
                 style = LuminousTypography.eyebrow,
                 color = when {
-                    cell.isToday -> colors.paper
-                    cell.isFuture -> colors.divider
+                    cell.isToday -> colors.onPrimary
+                    cell.isFuture -> colors.disabled
                     cell.status == JournalDayStatus.EMPTY -> colors.muted
                     else -> colors.ink
                 },

@@ -5,35 +5,51 @@ struct FloatingTabBar: View {
     @Binding var selection: Int
     var onReselect: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppearanceStore.self) private var appearanceStore
 
     var body: some View {
+        let appearance = appearanceStore.current
+        let isDarkroom = appearance == .darkroom
+        let isBotanical = appearance == .botanical
+        let barBackground = isBotanical ? LuminousTheme.surface : (isDarkroom ? LuminousTheme.surface : LuminousTheme.paper)
+
         HStack(alignment: .center, spacing: LuminousSpacing.small) {
-            tabButton("灵光", symbol: "sparkles", tag: 0)
+            tabButton("灵光", symbol: "sparkles", tag: 0, isDarkroom: isDarkroom)
             Button { select(1) } label: {
                 Image(systemName: "camera.fill")
                     .font(.system(size: 23, weight: .medium))
-                    .foregroundStyle(LuminousTheme.paper)
+                    .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.onPrimary)
                     .frame(width: 58, height: 58)
-                    .background(LuminousTheme.forest, in: Circle())
-                    .overlay(Circle().strokeBorder(LuminousTheme.paper.opacity(0.8), lineWidth: 2))
+                    .background(isDarkroom ? LuminousTheme.surface : LuminousTheme.forest, in: Circle())
+                    .overlay(
+                        Circle().strokeBorder(
+                            isDarkroom ? LuminousTheme.forest : LuminousTheme.paper.opacity(0.8),
+                            lineWidth: isDarkroom ? 1.5 : 2
+                        )
+                    )
                     .scaleEffect(selection == 1 && !reduceMotion ? 1.06 : 1)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("快门")
             .accessibilityAddTraits(selection == 1 ? [.isSelected] : [])
             .frame(maxWidth: .infinity)
-            tabButton("时光", symbol: "calendar", tag: 2)
+            tabButton("时光", symbol: "calendar", tag: 2, isDarkroom: isDarkroom)
         }
         .padding(.horizontal, LuminousSpacing.medium)
         .padding(.vertical, LuminousSpacing.small)
         .frame(maxWidth: 360)
-        .background(LuminousTheme.paper, in: Capsule())
-        .overlay(Capsule().strokeBorder(LuminousTheme.divider, lineWidth: 1))
+        .background(barBackground, in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(
+                isBotanical ? LuminousTheme.divider.opacity(0.35) : LuminousTheme.divider,
+                lineWidth: isBotanical ? 0.5 : 1
+            )
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("floatingTabBar")
     }
 
-    private func tabButton(_ title: String, symbol: String, tag: Int) -> some View {
+    private func tabButton(_ title: String, symbol: String, tag: Int, isDarkroom: Bool) -> some View {
         Button { select(tag) } label: {
             VStack(spacing: LuminousSpacing.unit) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .regular))
@@ -42,7 +58,11 @@ struct FloatingTabBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(selection == tag ? LuminousTheme.ink : LuminousTheme.muted)
+            .foregroundStyle(
+                selection == tag
+                    ? (isDarkroom ? LuminousTheme.forest : LuminousTheme.ink)
+                    : LuminousTheme.muted
+            )
             .frame(maxWidth: .infinity, minHeight: 50)
         }
         .buttonStyle(.plain)

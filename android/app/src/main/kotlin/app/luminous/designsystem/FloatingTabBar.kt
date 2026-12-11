@@ -41,13 +41,17 @@ fun FloatingTabBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = LuminousTheme.colors
+    val appearance = LuminousTheme.appearance
+    val isDarkroom = appearance.navigationStyle == LuminousNavigationStyle.MINIMAL_DARK
+    val isSoft = appearance.navigationStyle == LuminousNavigationStyle.SOFT_CAPSULE
+
     Surface(
         modifier = modifier
             .widthIn(max = 320.dp)
             .fillMaxWidth(),
         shape = RoundedCornerShape(LuminousRadius.pill),
-        color = colors.paper,
-        border = BorderStroke(0.8.dp, colors.divider),
+        color = colors.navigationBackground,
+        border = if (isSoft) null else BorderStroke(0.8.dp, colors.divider),
         shadowElevation = 0.dp,
     ) {
         Row(
@@ -72,8 +76,12 @@ fun FloatingTabBar(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(colors.forest)
-                        .border(1.5.dp, colors.paper.copy(alpha = 0.85f), CircleShape)
+                        .background(if (isDarkroom) colors.paper else colors.forest)
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isDarkroom) colors.forest else colors.navigationBackground.copy(alpha = 0.85f),
+                            shape = CircleShape,
+                        )
                         .semantics {
                             contentDescription = "快门"
                             selected = currentRoute == LuminousRoute.Camera
@@ -87,7 +95,7 @@ fun FloatingTabBar(
                     Icon(
                         imageVector = Icons.Rounded.PhotoCamera,
                         contentDescription = null,
-                        tint = colors.paper,
+                        tint = if (isDarkroom) colors.forest else colors.onPrimary,
                         modifier = Modifier.size(21.dp),
                     )
                 }

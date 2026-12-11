@@ -74,6 +74,7 @@ import app.luminous.designsystem.LuminousCameraColors
 import app.luminous.designsystem.LuminousMotion
 import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
+import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTypography
 import app.luminous.models.InspirationMode
 import kotlin.math.abs
@@ -126,10 +127,11 @@ fun CameraScreen(
         }
     }
 
+    val colors = LuminousTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LuminousCameraColors.background)
+            .background(colors.cameraBackground)
             .padding(horizontal = LuminousSpacing.medium, vertical = LuminousSpacing.medium),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

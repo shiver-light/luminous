@@ -94,6 +94,7 @@ private struct InspirationScreen: View {
     var settingsViewModel: SettingsViewModel?
     let onOpenCamera: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppearanceStore.self) private var appearanceStore
     @ScaledMetric(relativeTo: .largeTitle) private var daySize: CGFloat = 78
     @ScaledMetric(relativeTo: .title) private var promptSize: CGFloat = 30
     @ScaledMetric(relativeTo: .title2) private var revealedTitleSize: CGFloat = 26
@@ -332,9 +333,11 @@ private struct InspirationScreen: View {
 
     @ViewBuilder
     private func preCaptureOrFallbackContent(compact: Bool, contentWidth: CGFloat) -> some View {
+        let isBotanical = appearanceStore.current == .botanical
+        let isDarkroom = appearanceStore.current == .darkroom
         Text("今日灵光")
             .font(LuminousTypography.eyebrow)
-            .foregroundStyle(LuminousTheme.muted)
+            .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.muted)
             .padding(.bottom, LuminousSpacing.small)
 
         if viewModel?.mode == .choice, viewModel?.prompt == nil,
@@ -345,27 +348,50 @@ private struct InspirationScreen: View {
                     .foregroundStyle(LuminousTheme.muted)
                 ForEach(candidates, id: \.id) { candidate in
                     Button { candidateToConfirm = candidate } label: {
-                        InspirationThemeView(theme: candidate, size: .compact)
-                            .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
+                        if isBotanical {
+                            InspirationThemeView(theme: candidate, size: .compact)
+                                .padding(LuminousSpacing.medium)
+                                .background(LuminousTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                        } else {
+                            InspirationThemeView(theme: candidate, size: .compact)
+                                .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("预览并选择，\(candidate.themeType.chineseName)主题，\(candidate.title)")
                 }
             }
         } else if let theme = viewModel?.prompt {
-            InspirationThemeView(theme: theme,
-                                 size: viewModel?.shutterState == nil ? .full : .detail)
+            if isBotanical && viewModel?.shutterState == nil {
+                InspirationThemeView(theme: theme, size: .full)
+                    .padding(LuminousSpacing.large)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 20))
+            } else {
+                InspirationThemeView(theme: theme,
+                                     size: viewModel?.shutterState == nil ? .full : .detail)
+            }
         } else {
-            Text(viewModel?.mode == .freestyle ? "今日，无题。" : viewModel?.prompt?.title ?? "今日命题读取中")
-                .font(.system(size: promptSize, weight: .regular, design: .serif))
-                .foregroundStyle(LuminousTheme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(viewModel?.mode == .freestyle ? "把今天交给自己的直觉。" :
-                 viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
-                .font(LuminousTypography.supporting)
-                .foregroundStyle(LuminousTheme.muted)
-                .lineSpacing(LuminousSpacing.unit)
-                .padding(.top, LuminousSpacing.small)
+            let freestyleBody = VStack(alignment: .leading, spacing: 0) {
+                Text(viewModel?.mode == .freestyle ? "今日，无题。" : viewModel?.prompt?.title ?? "今日命题读取中")
+                    .font(.system(size: promptSize, weight: .regular, design: .serif))
+                    .foregroundStyle(LuminousTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(viewModel?.mode == .freestyle ? "把今天交给自己的直觉。" :
+                     viewModel?.prompt?.hint ?? "每天一个命题，一次快门，一首无字的诗。")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+                    .lineSpacing(LuminousSpacing.unit)
+                    .padding(.top, LuminousSpacing.small)
+            }
+            if isBotanical {
+                freestyleBody
+                    .padding(LuminousSpacing.large)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 20))
+            } else {
+                freestyleBody
+            }
         }
 
         if showsPhotoStage {
@@ -380,35 +406,81 @@ private struct InspirationScreen: View {
             .padding(.top, compact ? LuminousSpacing.small : LuminousSpacing.medium)
         }
 
-        HStack(alignment: .center, spacing: LuminousSpacing.medium) {
-            Text(viewModel?.isStatusKnown == true ? (viewModel?.statusText ?? "") : "今日快门状态读取中")
-                .font(LuminousTypography.supporting)
-                .foregroundStyle(LuminousTheme.ink)
-            Spacer(minLength: LuminousSpacing.small)
-            if viewModel?.shutterState == nil {
+        if isBotanical && viewModel?.shutterState == nil {
+            HStack(spacing: LuminousSpacing.small) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("SHUTTER")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(LuminousTheme.muted)
+                    Text(viewModel?.isStatusKnown == true ? (viewModel?.statusText ?? "") : "读取中")
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.ink)
+                }
+                .padding(LuminousSpacing.medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(LuminousTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+
                 Button(action: onOpenCamera) {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(LuminousTheme.paper)
-                        .frame(width: 52, height: 52)
-                        .background(LuminousTheme.forest, in: Circle())
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("CAMERA")
+                                .font(LuminousTypography.eyebrow)
+                                .foregroundStyle(LuminousTheme.onPrimary.opacity(0.78))
+                            Text("前往拍摄")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.onPrimary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(LuminousTheme.onPrimary)
+                    }
+                    .padding(LuminousSpacing.medium)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LuminousTheme.forest, in: RoundedRectangle(cornerRadius: 18))
                 }
                 .buttonStyle(.plain)
                 .disabled(viewModel?.isStatusKnown != true)
                 .accessibilityLabel("前往快门页面")
-            } else {
-                Button(action: onOpenCamera) {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(LuminousTheme.ink)
-                        .frame(width: 44, height: 44, alignment: .trailing)
-                }
-                .buttonStyle(.plain)
-                .disabled(viewModel?.isStatusKnown != true)
-                .accessibilityLabel("查看摄影日历")
             }
+            .padding(.top, LuminousSpacing.medium)
+        } else {
+            HStack(alignment: .center, spacing: LuminousSpacing.medium) {
+                Text(viewModel?.isStatusKnown == true ? (viewModel?.statusText ?? "") : "今日快门状态读取中")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.ink)
+                Spacer(minLength: LuminousSpacing.small)
+                if viewModel?.shutterState == nil {
+                    Button(action: onOpenCamera) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.onPrimary)
+                            .frame(width: 52, height: 52)
+                            .background(isDarkroom ? LuminousTheme.surface : LuminousTheme.forest, in: Circle())
+                            .overlay(
+                                Circle().strokeBorder(
+                                    isDarkroom ? LuminousTheme.forest : .clear,
+                                    lineWidth: isDarkroom ? 1 : 0
+                                )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel?.isStatusKnown != true)
+                    .accessibilityLabel("前往快门页面")
+                } else {
+                    Button(action: onOpenCamera) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(LuminousTheme.ink)
+                            .frame(width: 44, height: 44, alignment: .trailing)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel?.isStatusKnown != true)
+                    .accessibilityLabel("查看摄影日历")
+                }
+            }
+            .padding(.top, LuminousSpacing.medium)
         }
-        .padding(.top, LuminousSpacing.medium)
     }
 
     @ViewBuilder
