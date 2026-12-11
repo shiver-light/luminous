@@ -60,14 +60,17 @@ class PhotoDetailViewModel(
             runCatching {
                 val artwork = container.database.artworkDao().getByDayKey(dayKey)
                 val prompt = container.database.dailyPromptDao().getByDayKey(dayKey)?.let { entity ->
+                    val decodedPrompt = entity.selectedThemeJson?.let {
+                        runCatching { json.decodeFromString<app.luminous.models.PhotoPrompt>(it) }.getOrNull()
+                    } ?: app.luminous.models.PhotoPrompt(
+                        id = entity.promptId,
+                        title = entity.title,
+                        hint = entity.hint,
+                    )
                     DailyPromptRecord(
                         dayKey = entity.dayKey,
                         mode = app.luminous.models.InspirationMode.fromRaw(entity.modeRaw),
-                        prompt = app.luminous.models.PhotoPrompt(
-                            id = entity.promptId,
-                            title = entity.title,
-                            hint = entity.hint,
-                        ),
+                        prompt = decodedPrompt,
                         candidates = emptyList(),
                         isConfirmed = entity.confirmedAtEpochMillis != null,
                         createdAtEpochMillis = entity.createdAtEpochMillis,

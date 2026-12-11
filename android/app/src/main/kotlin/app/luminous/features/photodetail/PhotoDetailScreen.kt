@@ -46,6 +46,8 @@ import app.luminous.designsystem.LuminousTextButton
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTopBar
 import app.luminous.designsystem.LuminousTypography
+import app.luminous.features.home.InspirationThemeRenderer
+import app.luminous.features.home.ThemeRenderMode
 import app.luminous.models.InspirationMode
 import java.time.Instant
 import java.time.ZoneId
@@ -190,6 +192,15 @@ fun PhotoDetailScreen(
                     color = colors.muted,
                 )
                 Text(text = title, style = LuminousTypography.pageTitle, color = colors.ink)
+
+                state.prompt?.let { p ->
+                    if (p.mode != InspirationMode.FREESTYLE) {
+                        InspirationThemeRenderer(
+                            theme = p.prompt,
+                            mode = ThemeRenderMode.DETAIL,
+                        )
+                    }
+                }
 
                 val summaryItems = buildList {
                     val moment = state.moment

@@ -34,16 +34,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.core.shutter.ShutterState
 import app.luminous.designsystem.LuminousButton
-import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
 import app.luminous.designsystem.LuminousEmptyState
 import app.luminous.designsystem.LuminousIcons
 import app.luminous.designsystem.LuminousLayoutVariant
-import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
+import app.luminous.designsystem.LuminousTextButton
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTypography
 import app.luminous.models.DailyPromptRecord
@@ -230,17 +231,55 @@ fun HomeScreen(
     }
 
     candidateToConfirm?.let { candidate ->
-        LuminousConfirmationDialog(
-            title = "确认今日灵光",
-            message = "选定「${candidate.title}」后，今日命题将固定且不可更换。",
-            confirmText = "确定",
-            dismissText = "再看看",
-            onConfirm = {
-                viewModel.confirmChoice(candidate.id)
-                candidateToConfirm = null
-            },
-            onDismiss = { candidateToConfirm = null },
-        )
+        Dialog(
+            onDismissRequest = { candidateToConfirm = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                color = colors.dialogBackground,
+                shape = RoundedCornerShape(metrics.cornerDialog),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.large),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(LuminousSpacing.large),
+                    verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                ) {
+                    InspirationThemeRenderer(
+                        theme = candidate,
+                        mode = ThemeRenderMode.FULL,
+                    )
+                    LuminousDivider(subtle = true)
+                    Text(
+                        text = "选定后今日命题将固定且不可更换。",
+                        style = LuminousTypography.caption,
+                        color = colors.muted,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        LuminousTextButton(
+                            text = "继续看看",
+                            color = colors.muted,
+                            onClick = { candidateToConfirm = null },
+                        )
+                        LuminousTextButton(
+                            text = "确认选定",
+                            color = colors.forest,
+                            onClick = {
+                                viewModel.confirmChoice(candidate.id)
+                                candidateToConfirm = null
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -313,61 +352,30 @@ private fun UnshotInspirationStage(
                 )
                 Spacer(modifier = Modifier.height(LuminousSpacing.small))
                 dailyPrompt.candidates.forEachIndexed { index, candidate ->
-                    val type = ThemeType.fromRaw(candidate.type)
-                    val rowContent: @Composable () -> Unit = {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectCandidate(candidate) }
-                                .padding(
-                                    horizontal = if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.medium else 0.dp,
-                                    vertical = LuminousSpacing.compact,
-                                ),
-                            horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ThemeArtworkBlock(
-                                theme = candidate,
-                                type = type,
-                                modifier = Modifier.size(64.dp),
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = "${type.englishName} / ${type.chineseName}",
-                                    style = LuminousTypography.eyebrow,
-                                    color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
-                                )
-                                Text(
-                                    text = candidate.title,
-                                    style = LuminousTypography.detailPrompt,
-                                    color = colors.ink,
-                                )
-                                Text(
-                                    text = candidate.hint,
-                                    style = LuminousTypography.caption,
-                                    color = colors.muted,
-                                    maxLines = 1,
-                                )
-                            }
-                            Icon(
-                                imageVector = LuminousIcons.ArrowUpRight,
-                                contentDescription = null,
-                                tint = colors.muted,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
+                    val rowModifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectCandidate(candidate) }
+                        .padding(
+                            horizontal = if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.medium else 0.dp,
+                        )
                     if (variant == LuminousLayoutVariant.BENTO) {
                         Surface(
                             color = colors.surface,
                             shape = RoundedCornerShape(metrics.cornerMedium),
                             modifier = Modifier.fillMaxWidth(),
-                        ) { rowContent() }
+                        ) {
+                            InspirationThemeRenderer(
+                                theme = candidate,
+                                mode = ThemeRenderMode.COMPACT,
+                                modifier = rowModifier,
+                            )
+                        }
                     } else {
-                        rowContent()
+                        InspirationThemeRenderer(
+                            theme = candidate,
+                            mode = ThemeRenderMode.COMPACT,
+                            modifier = rowModifier,
+                        )
                         if (index < dailyPrompt.candidates.lastIndex) {
                             LuminousDivider(subtle = true)
                         }
@@ -494,7 +502,7 @@ private fun ThemeCaptureActionButton(onOpenCamera: () -> Unit) {
             ) {
                 Text(
                     text = "前往拍摄",
-                    style = LuminousTypography.body,
+                    style = LuminousTypography.control,
                     color = colors.forest,
                 )
                 Icon(
