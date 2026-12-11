@@ -25,3 +25,11 @@
 - **`darkroom`（暗房）**：炭黑 `#151716` / `#1E211F` 背景搭配低饱和香槟金 `#B49A73` 强调色与摄影展厅式排版，相机页采用 `#0E100F` 控制底色。
 
 用户可在 **设置 → 外观与布局（`00 / APPEARANCE`）** 实时预览首页、日历与档案示例并即时切换生效（iOS 通过 `UserDefaults` `"appAppearance"` 持久化，Android 通过 DataStore `"appearance_id"` 持久化；未知 ID 自动回退为 `editorial`）。主题切换不修改快门资格、灵感抽取、延迟显影、胶片/相纸渲染参数或历史作品记录。
+
+## Android 14 类灵感视觉对齐
+
+Android 端通过 `InspirationThemeRenderer(theme, mode: ThemeRenderMode)` 与 `InspirationVectorCatalog` 完整对齐 iOS 14 类（880 条常规 + 6 条特别灵光）的视觉表达：
+
+- **三种渲染规格**：`FULL`（4:3 视觉区 + 14dp 圆角 + 引导文案，诗意与故事省略视觉容器）、`COMPACT`（80×80dp 简化视觉 + 10dp 圆角，用于自选灵感候选列表）、`DETAIL`（64×64dp 缩略视觉 + 8dp 圆角，用于作品详情辅助展示）。
+- **全量视觉映射**：覆盖 27 种 `geometry` 路径、8 种 `light` 渐变与光晕、5 种 `emotion` 色彩与圆点、5 种确定性 `texture` 纹理、6 种 `perspective` 取景方向、3 种 `constraint` 陶土红斜杠、59+1 条 `contrast` 对照与 50 种 `object` 单色线稿。
+- **Debug Gallery**：`src/debug/.../DebugThemeGalleryActivity` 支持 14 类 + 特别灵光、Full/Compact/Detail 与三套外观主题切换，不触碰正式随机池或业务数据。
