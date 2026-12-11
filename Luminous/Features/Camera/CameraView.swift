@@ -774,29 +774,52 @@ struct CameraView: View {
 @MainActor
 private final class FilmStockPreviewCache {
     static let shared = FilmStockPreviewCache()
-    private var cache: [CameraFilmPreset: UIImage] = [:]
+
+    private struct CacheKey: Hashable {
+        let preset: CameraFilmPreset
+        let version: Int
+    }
+
+    private var cache: [CacheKey: UIImage] = [:]
+
     private let sampleData: Data = {
-        let size = CGSize(width: 300, height: 240)
-        return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.9) { ctx in
+        let size = CGSize(width: 320, height: 320)
+        return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.94) { ctx in
             let cg = ctx.cgContext
-            let skyColors = [UIColor(red: 0.28, green: 0.50, blue: 0.76, alpha: 1).cgColor,
-                             UIColor(red: 0.80, green: 0.87, blue: 0.93, alpha: 1).cgColor] as CFArray
+            // Natural sky gradient
+            let skyColors = [
+                UIColor(red: 0.24, green: 0.48, blue: 0.78, alpha: 1).cgColor,
+                UIColor(red: 0.78, green: 0.86, blue: 0.94, alpha: 1).cgColor
+            ] as CFArray
             if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: skyColors, locations: [0, 1]) {
-                cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 0, y: 125), options: [])
+                cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 0, y: 165), options: [])
             }
-            UIColor(red: 0.22, green: 0.36, blue: 0.24, alpha: 1).setFill()
-            cg.fill(CGRect(x: 0, y: 125, width: 300, height: 115))
-            UIColor(red: 0.84, green: 0.65, blue: 0.54, alpha: 1).setFill()
-            cg.fillEllipse(in: CGRect(x: 115, y: 65, width: 70, height: 70))
+            // Foliage ground
+            UIColor(red: 0.19, green: 0.35, blue: 0.21, alpha: 1).setFill()
+            cg.fill(CGRect(x: 0, y: 165, width: 320, height: 155))
+            // Cool slate-blue architectural block + deep shadow
+            UIColor(red: 0.33, green: 0.44, blue: 0.56, alpha: 1).setFill()
+            cg.fill(CGRect(x: 24, y: 92, width: 88, height: 168))
+            UIColor(red: 0.07, green: 0.08, blue: 0.09, alpha: 1).setFill()
+            cg.fill(CGRect(x: 46, y: 148, width: 44, height: 112))
+            // Warm terracotta & amber sunlit subject
+            UIColor(red: 0.85, green: 0.58, blue: 0.43, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: 152, y: 108, width: 104, height: 104))
+            // Specular highlight cloud
+            UIColor(red: 0.98, green: 0.97, blue: 0.93, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: 196, y: 34, width: 96, height: 42))
         }
     }()
 
     func image(for preset: CameraFilmPreset) -> UIImage? {
-        cache[preset]
+        let key = CacheKey(preset: preset, version: preset.filmProfile?.version ?? 1)
+        return cache[key]
     }
 
     func preloadAllIfNeeded() async {
-        for preset in CameraFilmPreset.allCases where cache[preset] == nil {
+        for preset in CameraFilmPreset.allCases {
+            let key = CacheKey(preset: preset, version: preset.filmProfile?.version ?? 1)
+            guard cache[key] == nil else { continue }
             let data = sampleData
             let rendered: UIImage? = await Task.detached(priority: .utility) {
                 if let profile = preset.filmProfile {
@@ -804,7 +827,7 @@ private final class FilmStockPreviewCache {
                         data: data,
                         profile: profile,
                         seed: 1981,
-                        quality: .preview(maxDimension: 180, includePaper: true)
+                        quality: .preview(maxDimension: 180, includePaper: false)
                     ) {
                         return UIImage(data: out)
                     }
@@ -821,7 +844,7 @@ private final class FilmStockPreviewCache {
                 return nil
             }.value
             if let rendered {
-                cache[preset] = rendered
+                cache[key] = rendered
             }
         }
     }
@@ -833,69 +856,89 @@ private struct FilmStockSelectorPanel: View {
     let onSelect: (CameraFilmPreset) -> Void
     @State private var loadedCount = 0
 
+    private let panelBackground = Color(red: 16 / 255, green: 17 / 255, blue: 16 / 255)
+    private let primaryText = Color(red: 248 / 255, green: 247 / 255, blue: 244 / 255)
+    private let secondaryText = Color(red: 146 / 255, green: 150 / 255, blue: 143 / 255)
+    private let unselectedBorder = Color(red: 48 / 255, green: 51 / 255, blue: 47 / 255)
+    private let selectedAccent = Color(red: 209 / 255, green: 183 / 255, blue: 132 / 255)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("FILM STOCK")
                     .font(.system(size: 10.5, weight: .medium))
                     .tracking(1.2)
-                    .foregroundStyle(LuminousCameraTheme.primaryText)
+                    .foregroundStyle(primaryText)
                 Spacer()
                 Text("Polaroid Classics")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(LuminousCameraTheme.secondaryText)
+                    .foregroundStyle(secondaryText)
             }
             .padding(.horizontal, 14)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 14) {
-                    ForEach(CameraFilmPreset.allCases) { preset in
-                        let selected = selectedPreset == preset
-                        Button {
-                            onSelect(preset)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Group {
-                                    if let img = FilmStockPreviewCache.shared.image(for: preset) {
-                                        Image(uiImage: img)
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(height: 62)
-                                    } else {
-                                        Rectangle()
-                                            .fill(LuminousCameraTheme.divider.opacity(0.35))
-                                            .frame(width: 54, height: 62)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(CameraFilmPreset.allCases) { preset in
+                            let selected = selectedPreset == preset
+                            Button {
+                                onSelect(preset)
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Group {
+                                        if let img = FilmStockPreviewCache.shared.image(for: preset) {
+                                            Image(uiImage: img)
+                                                .resizable()
+                                                .scaledToFill()
+                                        } else {
+                                            Rectangle()
+                                                .fill(unselectedBorder.opacity(0.4))
+                                        }
+                                    }
+                                    .frame(width: 64, height: 64)
+                                    .clipShape(RoundedRectangle(cornerRadius: 2.5))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 2.5)
+                                            .strokeBorder(
+                                                selected ? selectedAccent : unselectedBorder,
+                                                lineWidth: selected ? 1.0 : 0.8
+                                            )
+                                    }
+
+                                    VStack(spacing: 4) {
+                                        Text(preset.title)
+                                            .font(.system(size: 12, weight: selected ? .medium : .regular))
+                                            .foregroundStyle(selected ? selectedAccent : primaryText)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
+                                            .frame(maxWidth: .infinity)
+
+                                        Circle()
+                                            .fill(selected ? selectedAccent : Color.clear)
+                                            .frame(width: 3.5, height: 3.5)
                                     }
                                 }
-                                .overlay(alignment: .bottom) {
-                                    Rectangle()
-                                        .fill(selected ? LuminousCameraTheme.accent : Color.clear)
-                                        .frame(height: 1.5)
-                                }
-
-                                Text(preset.title)
-                                    .font(.system(size: 11, weight: selected ? .medium : .regular))
-                                    .foregroundStyle(selected ? LuminousCameraTheme.accent : LuminousCameraTheme.primaryText)
-                                    .lineLimit(1)
-
-                                Text(preset.subtitle)
-                                    .font(.system(size: 9.5))
-                                    .foregroundStyle(LuminousCameraTheme.secondaryText)
-                                    .lineLimit(1)
+                                .frame(width: 74)
+                                .contentShape(Rectangle())
                             }
-                            .frame(minWidth: 56, alignment: .leading)
+                            .id(preset)
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("胶片滤镜：\(preset.title)")
+                            .accessibilityAddTraits(selected ? [.isSelected] : [])
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("胶片滤镜：\(preset.title)")
-                        .accessibilityAddTraits(selected ? [.isSelected] : [])
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
+                .onAppear {
+                    proxy.scrollTo(selectedPreset, anchor: .center)
+                }
             }
             .id(loadedCount)
         }
-        .padding(.top, 8)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .background(panelBackground)
         .task {
             await FilmStockPreviewCache.shared.preloadAllIfNeeded()
             loadedCount += 1

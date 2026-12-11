@@ -62,11 +62,11 @@ enum CameraTimerOption: Int, CaseIterable, Sendable {
 }
 
 enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
+    case original
     case polaroidSX70
     case polaroid600
     case polaroidSpectra
     case polaroidType669
-    case original
     case warmFilm
     case coolFilm
     case monochrome

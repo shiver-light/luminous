@@ -197,6 +197,7 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(app.buttons["胶片滤镜：600"].exists)
         XCTAssertTrue(app.buttons["胶片滤镜：Spectra"].exists)
         XCTAssertTrue(app.buttons["胶片滤镜：Type 669"].exists)
+        XCTAssertFalse(app.staticTexts["Soft & Timeless"].exists)
         app.buttons["胶片滤镜：SX-70"].tap()
         attachScreenshot(app, name: "camera-film-panel")
 
