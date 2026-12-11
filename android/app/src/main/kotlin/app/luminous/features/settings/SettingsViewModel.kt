@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
-    val todayMode: InspirationMode = InspirationMode.SERENDIPITY,
+    val todayMode: InspirationMode = InspirationMode.CHOICE,
     val filmPresets: List<FilmProfile> = emptyList(),
     val storageUsageText: String = "正在计算…",
     val exportCacheBytes: Long = 0L,
@@ -34,7 +34,7 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
     init {
         viewModelScope.launch {
             val todayMode = runCatching { container.promptService.today().mode }
-                .getOrDefault(InspirationMode.SERENDIPITY)
+                .getOrDefault(InspirationMode.CHOICE)
             _uiState.value = _uiState.value.copy(todayMode = todayMode)
             refreshStorage()
 

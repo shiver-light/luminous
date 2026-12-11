@@ -26,7 +26,7 @@ enum class DevelopmentMode(val rawValue: String, val title: String, val summary:
 }
 
 data class UserSettings(
-    val inspirationMode: InspirationMode = InspirationMode.SERENDIPITY,
+    val inspirationMode: InspirationMode = InspirationMode.CHOICE,
     val developmentMode: DevelopmentMode = DevelopmentMode.DELAYED,
     val revealHour: Int = 20,
     val revealMinute: Int = 0,

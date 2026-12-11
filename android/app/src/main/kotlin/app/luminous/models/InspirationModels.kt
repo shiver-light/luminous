@@ -12,7 +12,7 @@ enum class InspirationMode(
 
     companion object {
         fun fromRaw(value: String?): InspirationMode =
-            entries.firstOrNull { it.rawValue == value } ?: SERENDIPITY
+            entries.firstOrNull { it.rawValue == value } ?: CHOICE
     }
 }
 

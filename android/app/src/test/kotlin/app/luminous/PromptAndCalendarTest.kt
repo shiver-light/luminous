@@ -125,4 +125,10 @@ class PromptAndCalendarTest {
         nav.returnToCurrentMonth()
         assertEquals(YearMonthKey(2026, 12), nav.selected)
     }
+
+    @Test
+    fun defaultInspirationModeIsChoice() {
+        assertEquals(InspirationMode.CHOICE, app.luminous.core.storage.UserSettings().inspirationMode)
+        assertEquals(InspirationMode.CHOICE, InspirationMode.fromRaw(null))
+    }
 }
