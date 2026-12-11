@@ -37,6 +37,7 @@ data class CameraUiState(
     val filmPresets: List<FilmProfile> = emptyList(),
     val selectedFilmId: String = "polaroid_sx70",
     val shutterHintText: String = "今日唯一快门 · 即时显影",
+    val shutterWarningEnabled: Boolean = false,
     val isCapturing: Boolean = false,
     val statusMessage: String? = null,
     val captureCompleted: Boolean = false,
@@ -86,6 +87,7 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     todayShutterState = shutter?.state,
                     selectedFilmId = settings.defaultFilmPresetId,
                     shutterHintText = hintText,
+                    shutterWarningEnabled = settings.shutterWarning,
                     statusMessage = null,
                 )
             }.onSuccess { updated ->

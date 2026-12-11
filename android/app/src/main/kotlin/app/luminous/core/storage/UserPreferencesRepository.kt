@@ -33,9 +33,13 @@ data class UserSettings(
     val revealHour: Int = 20,
     val revealMinute: Int = 0,
     val defaultFilmPresetId: String = "polaroid_sx70",
+    val shutterWarning: Boolean = false,
+    val saveToLibrary: Boolean = false,
     val recordLocation: Boolean = false,
     val recordWeather: Boolean = false,
     val recordOrientation: Boolean = true,
+    val recordLight: Boolean = false,
+    val recordLunar: Boolean = true,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -46,9 +50,13 @@ class UserPreferencesRepository(private val context: Context) {
         val REVEAL_HOUR = intPreferencesKey("reveal_hour")
         val REVEAL_MINUTE = intPreferencesKey("reveal_minute")
         val DEFAULT_FILM_PRESET_ID = stringPreferencesKey("default_film_preset_id")
+        val SHUTTER_WARNING = booleanPreferencesKey("shutter_warning")
+        val SAVE_TO_LIBRARY = booleanPreferencesKey("save_to_library")
         val RECORD_LOCATION = booleanPreferencesKey("record_location")
         val RECORD_WEATHER = booleanPreferencesKey("record_weather")
         val RECORD_ORIENTATION = booleanPreferencesKey("record_orientation")
+        val RECORD_LIGHT = booleanPreferencesKey("record_light")
+        val RECORD_LUNAR = booleanPreferencesKey("record_lunar")
     }
 
     val settingsFlow: Flow<UserSettings> = context.luminousDataStore.data.map { prefs ->
@@ -59,9 +67,13 @@ class UserPreferencesRepository(private val context: Context) {
             revealHour = prefs[Keys.REVEAL_HOUR] ?: 20,
             revealMinute = prefs[Keys.REVEAL_MINUTE] ?: 0,
             defaultFilmPresetId = prefs[Keys.DEFAULT_FILM_PRESET_ID] ?: "polaroid_sx70",
+            shutterWarning = prefs[Keys.SHUTTER_WARNING] ?: false,
+            saveToLibrary = prefs[Keys.SAVE_TO_LIBRARY] ?: false,
             recordLocation = prefs[Keys.RECORD_LOCATION] ?: false,
             recordWeather = prefs[Keys.RECORD_WEATHER] ?: false,
             recordOrientation = prefs[Keys.RECORD_ORIENTATION] ?: true,
+            recordLight = prefs[Keys.RECORD_LIGHT] ?: false,
+            recordLunar = prefs[Keys.RECORD_LUNAR] ?: true,
         )
     }
 
@@ -88,6 +100,22 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setDefaultFilmPresetId(presetId: String) {
         context.luminousDataStore.edit { it[Keys.DEFAULT_FILM_PRESET_ID] = presetId }
+    }
+
+    suspend fun setShutterWarning(enabled: Boolean) {
+        context.luminousDataStore.edit { it[Keys.SHUTTER_WARNING] = enabled }
+    }
+
+    suspend fun setSaveToLibrary(enabled: Boolean) {
+        context.luminousDataStore.edit { it[Keys.SAVE_TO_LIBRARY] = enabled }
+    }
+
+    suspend fun setRecordLight(enabled: Boolean) {
+        context.luminousDataStore.edit { it[Keys.RECORD_LIGHT] = enabled }
+    }
+
+    suspend fun setRecordLunar(enabled: Boolean) {
+        context.luminousDataStore.edit { it[Keys.RECORD_LUNAR] = enabled }
     }
 
     suspend fun setRecordLocation(enabled: Boolean) {

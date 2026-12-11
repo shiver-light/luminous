@@ -27,6 +27,18 @@ sealed interface LuminousRoute {
         override val route: String = "inspiration_mode"
     }
 
+    data object MomentArchiveSettings : LuminousRoute {
+        override val route: String = "moment_archive_settings"
+    }
+
+    data object PrivacyAndPermissions : LuminousRoute {
+        override val route: String = "privacy_and_permissions"
+    }
+
+    data object AboutLuminous : LuminousRoute {
+        override val route: String = "about_luminous"
+    }
+
     data class PhotoDetail(val dayKey: String) : LuminousRoute {
         override val route: String = routeFor(dayKey)
 

@@ -110,7 +110,30 @@ fun CameraScreen(
 
     var showContinuousZoom by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var confirmShutterDialog by remember { mutableStateOf(false) }
     var evDragAccumulator by remember { mutableFloatStateOf(0f) }
+
+    fun performCapture() {
+        val isFront = cameraState.capabilities.lensFacing == CameraLensFacing.FRONT
+        val displayRotation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            context.display?.rotation ?: android.view.Surface.ROTATION_0
+        } else {
+            android.view.Surface.ROTATION_0
+        }
+        val location = MomentLocationProvider.lastKnownFreshLocation(context)
+        val orientation = orientationMonitor.snapshotOrientation(
+            isFrontCamera = isFront,
+            displayRotation = displayRotation,
+            location = location,
+        )
+        val ambientLight = orientationMonitor.snapshotAmbientLight()
+        viewModel.takePhoto(
+            cameraController = controller,
+            orientationSnapshot = orientation,
+            ambientLightSnapshot = ambientLight,
+            locationSnapshot = location,
+        )
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -486,25 +509,11 @@ fun CameraScreen(
                     .clip(CircleShape)
                     .background(LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f))
                     .clickable(enabled = shutterEnabled) {
-                        val isFront = cameraState.capabilities.lensFacing == CameraLensFacing.FRONT
-                        val displayRotation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                            context.display?.rotation ?: android.view.Surface.ROTATION_0
+                        if (state.shutterWarningEnabled) {
+                            confirmShutterDialog = true
                         } else {
-                            android.view.Surface.ROTATION_0
+                            performCapture()
                         }
-                        val location = MomentLocationProvider.lastKnownFreshLocation(context)
-                        val orientation = orientationMonitor.snapshotOrientation(
-                            isFrontCamera = isFront,
-                            displayRotation = displayRotation,
-                            location = location,
-                        )
-                        val ambientLight = orientationMonitor.snapshotAmbientLight()
-                        viewModel.takePhoto(
-                            cameraController = controller,
-                            orientationSnapshot = orientation,
-                            ambientLightSnapshot = ambientLight,
-                            locationSnapshot = location,
-                        )
                     },
             )
             Text(
@@ -513,6 +522,20 @@ fun CameraScreen(
                 color = LuminousCameraColors.secondaryText,
             )
         }
+    }
+
+    if (confirmShutterDialog) {
+        app.luminous.designsystem.LuminousConfirmationDialog(
+            title = "使用今日唯一快门？",
+            message = "按下快门后，当天不能再次拍摄。",
+            confirmText = "拍摄",
+            dismissText = "再看看",
+            onConfirm = {
+                confirmShutterDialog = false
+                performCapture()
+            },
+            onDismiss = { confirmShutterDialog = false },
+        )
     }
 
     if (showDiagnostics && BuildConfig.DEBUG) {

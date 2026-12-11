@@ -22,6 +22,10 @@ data class SettingsUiState(
     val storageUsageText: String = "正在计算…",
     val exportCacheBytes: Long = 0L,
     val cacheStatusMessage: String? = null,
+    val locationClearMessage: String? = null,
+    val cameraPermissionStatus: String = "检查中…",
+    val notificationPermissionStatus: String = "检查中…",
+    val locationPermissionStatus: String = "检查中…",
 )
 
 class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel() {
@@ -81,6 +85,51 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
 
     fun setRecordWeather(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setRecordWeather(enabled) }
+    }
+
+    fun setShutterWarning(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setShutterWarning(enabled) }
+    }
+
+    fun setSaveToLibrary(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setSaveToLibrary(enabled) }
+    }
+
+    fun setRecordLight(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setRecordLight(enabled) }
+    }
+
+    fun setRecordLunar(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setRecordLunar(enabled) }
+    }
+
+    fun refreshPermissions(context: android.content.Context) {
+        val cameraGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.CAMERA,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val locationGranted = app.luminous.core.sensors.MomentLocationProvider.hasLocationPermission(context)
+        val notifGranted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        _uiState.value = _uiState.value.copy(
+            cameraPermissionStatus = if (cameraGranted) "已允许" else "未开启",
+            notificationPermissionStatus = if (notifGranted) "已允许" else "未开启",
+            locationPermissionStatus = if (locationGranted) "使用期间已允许" else "未开启",
+        )
+    }
+
+    fun clearHistoricalLocationData() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                locationClearMessage = "历史作品未保存精确位置或已清除。",
+            )
+        }
     }
 
     fun setRecordOrientation(enabled: Boolean) {

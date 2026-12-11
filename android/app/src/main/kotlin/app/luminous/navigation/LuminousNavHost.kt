@@ -35,8 +35,11 @@ import app.luminous.features.momentarchive.MomentArchiveScreen
 import app.luminous.features.momentarchive.MomentArchiveViewModel
 import app.luminous.features.photodetail.PhotoDetailScreen
 import app.luminous.features.photodetail.PhotoDetailViewModel
+import app.luminous.features.settings.AboutLuminousScreen
 import app.luminous.features.settings.AppearanceScreen
 import app.luminous.features.settings.InspirationModeScreen
+import app.luminous.features.settings.MomentArchiveSettingsScreen
+import app.luminous.features.settings.PrivacyAndPermissionsScreen
 import app.luminous.features.settings.SettingsScreen
 import app.luminous.features.settings.SettingsViewModel
 
@@ -144,6 +147,9 @@ fun LuminousNavHost(
                         onBack = { navController.popBackStack() },
                         onOpenAppearance = { navController.navigate(LuminousRoute.Appearance.route) },
                         onOpenInspirationMode = { navController.navigate(LuminousRoute.InspirationMode.route) },
+                        onOpenMomentArchiveSettings = { navController.navigate(LuminousRoute.MomentArchiveSettings.route) },
+                        onOpenPrivacy = { navController.navigate(LuminousRoute.PrivacyAndPermissions.route) },
+                        onOpenAbout = { navController.navigate(LuminousRoute.AboutLuminous.route) },
                     )
                 }
                 composable(LuminousRoute.Appearance.route) {
@@ -157,6 +163,26 @@ fun LuminousNavHost(
                     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
                     InspirationModeScreen(
                         viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.MomentArchiveSettings.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    MomentArchiveSettingsScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                        onOpenPrivacy = { navController.navigate(LuminousRoute.PrivacyAndPermissions.route) },
+                    )
+                }
+                composable(LuminousRoute.PrivacyAndPermissions.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    PrivacyAndPermissionsScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.AboutLuminous.route) {
+                    AboutLuminousScreen(
                         onBack = { navController.popBackStack() },
                     )
                 }

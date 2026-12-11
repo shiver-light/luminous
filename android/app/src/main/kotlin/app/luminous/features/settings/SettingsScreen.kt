@@ -12,20 +12,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.core.storage.DevelopmentMode
+import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
 import app.luminous.designsystem.LuminousSectionHeader
-import app.luminous.designsystem.LuminousSelectionRow
 import app.luminous.designsystem.LuminousSettingsRow
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousSwitch
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTopBar
 import app.luminous.designsystem.LuminousTypography
-import app.luminous.models.InspirationMode
 
 @Composable
 fun SettingsScreen(
@@ -33,10 +35,14 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAppearance: () -> Unit = {},
     onOpenInspirationMode: () -> Unit = {},
+    onOpenMomentArchiveSettings: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
+    var confirmClearCache by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -133,57 +139,37 @@ fun SettingsScreen(
             )
         }
 
-        if (state.filmPresets.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-            // 03 / FILM STOCK
-            LuminousSectionHeader(number = "03", englishTitle = "FILM STOCK")
-            state.filmPresets.forEachIndexed { index, preset ->
-                LuminousSelectionRow(
-                    title = "${preset.name} · ISO ${preset.virtualISO}",
-                    subtitle = "${preset.eraLabel} · ${preset.subtitle}",
-                    selected = state.settings.defaultFilmPresetId == preset.id,
-                    onClick = { viewModel.selectDefaultFilmPreset(preset.id) },
+        // 03 / CAMERA
+        LuminousSectionHeader(number = "03", englishTitle = "CAMERA")
+        LuminousSettingsRow(
+            title = "快门前提醒",
+            subtitle = "按下快门后，当天不能再次拍摄。",
+            trailing = {
+                LuminousSwitch(
+                    checked = state.settings.shutterWarning,
+                    onCheckedChange = viewModel::setShutterWarning,
                 )
-                if (index < state.filmPresets.lastIndex) {
-                    LuminousDivider(subtle = true)
-                }
-            }
-        }
+            },
+        )
+        LuminousDivider(subtle = true)
+        LuminousSettingsRow(
+            title = "瞬间档案",
+            subtitle = "方向、光照、天气与位置记录",
+            onClick = onOpenMomentArchiveSettings,
+        )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-        // 04 / ARCHIVE & STORAGE
-        LuminousSectionHeader(number = "04", englishTitle = "ARCHIVE & STORAGE")
+        // 04 / PHOTO & STORAGE
+        LuminousSectionHeader(number = "04", englishTitle = "PHOTO & STORAGE")
         LuminousSettingsRow(
-            title = "记录拍摄姿态",
-            subtitle = "记录拍摄仰角与方向（仅本机计算）",
+            title = "导出时保存到系统相册",
             trailing = {
                 LuminousSwitch(
-                    checked = state.settings.recordOrientation,
-                    onCheckedChange = viewModel::setRecordOrientation,
-                )
-            },
-        )
-        LuminousDivider(subtle = true)
-        LuminousSettingsRow(
-            title = "记录拍摄位置",
-            subtitle = "默认关闭，仅用于本机档案展示",
-            trailing = {
-                LuminousSwitch(
-                    checked = state.settings.recordLocation,
-                    onCheckedChange = viewModel::setRecordLocation,
-                )
-            },
-        )
-        LuminousDivider(subtle = true)
-        LuminousSettingsRow(
-            title = "记录当时天气",
-            subtitle = "默认关闭，不可用时自动隐藏",
-            trailing = {
-                LuminousSwitch(
-                    checked = state.settings.recordWeather,
-                    onCheckedChange = viewModel::setRecordWeather,
+                    checked = state.settings.saveToLibrary,
+                    onCheckedChange = viewModel::setSaveToLibrary,
                 )
             },
         )
@@ -194,28 +180,53 @@ fun SettingsScreen(
         )
         LuminousDivider(subtle = true)
         LuminousSettingsRow(
-            title = "清理临时导出缓存",
+            title = "清理导出缓存",
             subtitle = state.cacheStatusMessage ?: "仅清理分享导出的临时副本",
-            onClick = { viewModel.clearExportCache() },
+            onClick = {
+                if (state.exportCacheBytes == 0L) {
+                    viewModel.clearExportCache()
+                } else {
+                    confirmClearCache = true
+                }
+            },
         )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
         // 05 / INFORMATION
         LuminousSectionHeader(number = "05", englishTitle = "INFORMATION")
-        Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.unit)) {
-            Text(
-                text = "灵光摄影 Luminous",
-                style = LuminousTypography.control,
-                color = colors.ink,
-            )
-            Text(
-                text = "每天一个命题，一次快门，一首无字的诗。所有照片与元数据仅保存在本机。",
-                style = LuminousTypography.caption,
-                color = colors.muted,
-            )
-        }
+        LuminousSettingsRow(
+            title = "隐私与权限",
+            onClick = onOpenPrivacy,
+        )
+        LuminousDivider(subtle = true)
+        LuminousSettingsRow(
+            title = "关于灵光摄影",
+            onClick = onOpenAbout,
+        )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        LuminousDivider(subtle = true)
+        Spacer(modifier = Modifier.height(LuminousSpacing.compact))
+        Text(
+            text = "ONE DAY. ONE FRAME.",
+            style = LuminousTypography.eyebrow,
+            color = colors.muted,
+        )
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+    }
+
+    if (confirmClearCache) {
+        LuminousConfirmationDialog(
+            title = "清理导出缓存",
+            message = "仅删除临时导出缓存，不会删除原始作品、缩略图、每日记录或快门状态。",
+            confirmText = "清理",
+            onConfirm = {
+                confirmClearCache = false
+                viewModel.clearExportCache()
+            },
+            onDismiss = { confirmClearCache = false },
+        )
     }
 }
