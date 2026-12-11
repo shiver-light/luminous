@@ -5,5 +5,9 @@
             android:name="app.luminous.features.journal.TimeExceptionGalleryActivity"
             android:exported="true"
             android:label="THE EXCEPTION Gallery" />
+        <activity
+            android:name="app.luminous.features.home.DebugThemeGalleryActivity"
+            android:exported="true"
+            android:label="Theme Gallery" />
     </application>
 </manifest>
