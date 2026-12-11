@@ -1,0 +1,41 @@
+package app.luminous.navigation
+
+sealed interface LuminousRoute {
+    val route: String
+
+    data object Home : LuminousRoute {
+        override val route: String = "home"
+    }
+
+    data object Camera : LuminousRoute {
+        override val route: String = "camera"
+    }
+
+    data object Journal : LuminousRoute {
+        override val route: String = "journal"
+    }
+
+    data object Settings : LuminousRoute {
+        override val route: String = "settings"
+    }
+
+    data class PhotoDetail(val dayKey: String) : LuminousRoute {
+        override val route: String = routeFor(dayKey)
+
+        companion object {
+            const val PATTERN: String = "photo_detail/{dayKey}"
+            const val ARG_DAY_KEY: String = "dayKey"
+            fun routeFor(dayKey: String): String = "photo_detail/$dayKey"
+        }
+    }
+
+    data class MomentArchive(val dayKey: String) : LuminousRoute {
+        override val route: String = routeFor(dayKey)
+
+        companion object {
+            const val PATTERN: String = "moment_archive/{dayKey}"
+            const val ARG_DAY_KEY: String = "dayKey"
+            fun routeFor(dayKey: String): String = "moment_archive/$dayKey"
+        }
+    }
+}
