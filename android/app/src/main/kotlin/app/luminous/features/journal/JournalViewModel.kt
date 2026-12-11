@@ -48,6 +48,7 @@ data class JournalUiState(
     val shakeTapDayKey: String? = null,
     val shakeTapFeedback: TimeExceptionFeedback? = null,
     val shakeTriggerToken: Int = 0,
+    val easterEggErrorMessage: String? = null,
     val todayDayKey: String = "",
 )
 
@@ -144,10 +145,29 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
 
     fun resetTodayTheme(onResetComplete: () -> Unit = {}) {
         viewModelScope.launch {
-            runCatching { container.promptService.regenerateToday() }
-            _uiState.value = _uiState.value.copy(showEasterEgg = false, exceptionPresentation = null)
-            onResetComplete()
+            val todayKey = container.dayKeys.key(container.clock.now())
+            val shutterUsed = runCatching { container.shutterGate.record(todayKey) != null }.getOrDefault(false)
+            runCatching {
+                container.promptService.regenerateToday(isShutterConsumed = shutterUsed)
+            }.onSuccess {
+                _uiState.value = _uiState.value.copy(
+                    showEasterEgg = false,
+                    exceptionPresentation = null,
+                    easterEggErrorMessage = null,
+                )
+                onResetComplete()
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    showEasterEgg = false,
+                    exceptionPresentation = null,
+                    easterEggErrorMessage = err.message ?: "无法重置今日主题。",
+                )
+            }
         }
+    }
+
+    fun clearEasterEggError() {
+        _uiState.value = _uiState.value.copy(easterEggErrorMessage = null)
     }
 
     private suspend fun loadMonth() {

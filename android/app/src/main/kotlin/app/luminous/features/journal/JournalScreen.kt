@@ -271,6 +271,17 @@ fun JournalScreen(
             onDismiss = { confirmReexpose = false },
         )
     }
+
+    state.easterEggErrorMessage?.let { errorMsg ->
+        LuminousConfirmationDialog(
+            title = "无法重置今日主题",
+            message = errorMsg,
+            confirmText = "知道了",
+            dismissText = "关闭",
+            onConfirm = { viewModel.clearEasterEggError() },
+            onDismiss = { viewModel.clearEasterEggError() },
+        )
+    }
 }
 
 @Composable

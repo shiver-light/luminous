@@ -135,4 +135,31 @@ class PromptAndCalendarTest {
         assertEquals(InspirationMode.CHOICE, app.luminous.core.storage.UserSettings().inspirationMode)
         assertEquals(InspirationMode.CHOICE, InspirationMode.fromRaw(null))
     }
+
+    @Test
+    fun regenerateTodayBlockedWhenShutterConsumed() = kotlinx.coroutines.test.runTest {
+        val store = InMemoryPromptStore()
+        val service = PromptService(
+            store = store,
+            prompts = samplePrompts,
+            preferredModeProvider = { InspirationMode.CHOICE },
+            clock = object : Clock { override fun now(): Instant = Instant.parse("2026-12-11T09:00:00Z") },
+            dayKeys = DayKeyProvider { ZoneOffset.UTC },
+        )
+        val initial = service.today()
+        val chosen = service.confirmChoice(initial.candidates.first().id)
+
+        var threw = false
+        try {
+            service.regenerateToday(isShutterConsumed = true)
+        } catch (e: app.luminous.core.inspiration.PromptException.ShutterConsumed) {
+            threw = true
+        }
+        assertTrue(threw)
+        assertEquals(chosen.prompt.id, service.today().prompt.id)
+
+        val reset = service.regenerateToday(isShutterConsumed = false)
+        assertFalse(reset.isConfirmed)
+        assertEquals(3, reset.candidates.size)
+    }
 }

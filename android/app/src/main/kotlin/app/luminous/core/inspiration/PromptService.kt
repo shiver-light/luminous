@@ -163,6 +163,8 @@ sealed class PromptException(override val message: String) : Exception(message) 
     data object Unavailable : PromptException("今日命题暂时无法读取，请稍后重试。")
     data object NotCandidate : PromptException("所选命题不属于今日候选。")
     data object AlreadyConfirmed : PromptException("今日命题已确认，不能更换。")
+    data object ShutterConsumed : PromptException("今日已拍摄。请先重置今日快门与作品，才能重抽主题。")
+    data object FreestyleNoTheme : PromptException("自由灵感没有每日主题，无需重抽。")
 }
 
 class PromptService(
@@ -220,7 +222,10 @@ class PromptService(
         return updated
     }
 
-    suspend fun regenerateToday(): DailyPromptRecord {
+    suspend fun regenerateToday(isShutterConsumed: Boolean = false): DailyPromptRecord {
+        if (isShutterConsumed) throw PromptException.ShutterConsumed
+        val current = today()
+        if (current.mode == InspirationMode.FREESTYLE) throw PromptException.FreestyleNoTheme
         val key = dayKeys.key(clock.now())
         store.deleteByDayKey(key)
         return today()
