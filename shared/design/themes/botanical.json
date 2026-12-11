@@ -1,0 +1,43 @@
+{
+  "id": "botanical",
+  "version": 1,
+  "name": "苔绿",
+  "englishName": "Botanical",
+  "isDark": false,
+  "layoutVariant": "bento",
+  "navigationStyle": "softCapsule",
+  "colors": {
+    "background": "#E9EDE5",
+    "surface": "#F5F6F0",
+    "surfaceVariant": "#CFD9CA",
+    "primary": "#344B41",
+    "onPrimary": "#F5F6F0",
+    "textPrimary": "#263B30",
+    "textSecondary": "#526653",
+    "textTertiary": "#647567",
+    "accent": "#718A70",
+    "divider": "#CBD3C8",
+    "border": "#CBD3C8",
+    "selected": "#344B41",
+    "disabled": "#AEB8AC",
+    "cameraBackground": "#18231D",
+    "navigationBackground": "#F5F6F0",
+    "dialogBackground": "#F5F6F0"
+  },
+  "cornerRadius": {
+    "small": 12,
+    "medium": 18,
+    "large": 22,
+    "dialog": 22
+  },
+  "spacing": {
+    "pageHorizontal": 22,
+    "sectionGap": 16,
+    "itemGap": 12
+  },
+  "typography": {
+    "brandDesign": "serif",
+    "titleDesign": "serif",
+    "bodyDesign": "sans"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "darkroom",
+  "version": 1,
+  "name": "暗房",
+  "englishName": "Darkroom",
+  "isDark": true,
+  "layoutVariant": "darkroom",
+  "navigationStyle": "minimalDark",
+  "colors": {
+    "background": "#151716",
+    "surface": "#1E211F",
+    "surfaceVariant": "#272D28",
+    "primary": "#B49A73",
+    "onPrimary": "#151716",
+    "textPrimary": "#EEEDE5",
+    "textSecondary": "#9DA39A",
+    "textTertiary": "#777F76",
+    "accent": "#B49A73",
+    "divider": "#343934",
+    "border": "#343934",
+    "selected": "#B49A73",
+    "disabled": "#4C534C",
+    "cameraBackground": "#0E100F",
+    "navigationBackground": "#1E211F",
+    "dialogBackground": "#1E211F"
+  },
+  "cornerRadius": {
+    "small": 8,
+    "medium": 10,
+    "large": 12,
+    "dialog": 18
+  },
+  "spacing": {
+    "pageHorizontal": 24,
+    "sectionGap": 24,
+    "itemGap": 12
+  },
+  "typography": {
+    "brandDesign": "serif",
+    "titleDesign": "serif",
+    "bodyDesign": "sans"
+  }
+}

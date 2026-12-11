@@ -10,6 +10,22 @@
       "sha256": "48e22b91468e5325b1eb638d945ae89743902910e3a3e8f1c9a4973a3fbba889",
       "bytes": 175
     },
+    "design/themes/botanical.json": {
+      "sha256": "1be9faa7b8ec915b28b78fec39ab3a1fd85d42fee71fe5a76b41bf3745e31bf0",
+      "bytes": 949
+    },
+    "design/themes/darkroom.json": {
+      "sha256": "abc2e96ca5527fb71a64aff4b7c436ca722f7392e7f2ec8c7caeea3b9a48c007",
+      "bytes": 948
+    },
+    "design/themes/editorial.json": {
+      "sha256": "36939b22d9b1dd3c4f71f2cdf0e1fcce27ea048349c50e8b1371293f283cdf81",
+      "bytes": 962
+    },
+    "design/themes/manifest.json": {
+      "sha256": "96a9adb5501241d582be66c172c312c7f7efaac925f91ba1c23eb168fdec39b7",
+      "bytes": 227
+    },
     "design/tokens.json": {
       "sha256": "b92dfd1484b460f53deb93f4f54992bfa0b56d91f39b4886936a22529356ef78",
       "bytes": 206

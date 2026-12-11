@@ -1,0 +1,43 @@
+{
+  "id": "editorial",
+  "version": 1,
+  "name": "经典杂志",
+  "englishName": "Editorial",
+  "isDark": false,
+  "layoutVariant": "editorial",
+  "navigationStyle": "floatingCapsule",
+  "colors": {
+    "background": "#F8F7F4",
+    "surface": "#F8F7F4",
+    "surfaceVariant": "#F0F1EC",
+    "primary": "#222C25",
+    "onPrimary": "#F8F7F4",
+    "textPrimary": "#222822",
+    "textSecondary": "#858E80",
+    "textTertiary": "#9AA395",
+    "accent": "#B49A73",
+    "divider": "#DADDD4",
+    "border": "#DADDD4",
+    "selected": "#222C25",
+    "disabled": "#C5C9BE",
+    "cameraBackground": "#0C0D0C",
+    "navigationBackground": "#F8F7F4",
+    "dialogBackground": "#F8F7F4"
+  },
+  "cornerRadius": {
+    "small": 8,
+    "medium": 12,
+    "large": 16,
+    "dialog": 20
+  },
+  "spacing": {
+    "pageHorizontal": 24,
+    "sectionGap": 24,
+    "itemGap": 12
+  },
+  "typography": {
+    "brandDesign": "serif",
+    "titleDesign": "serif",
+    "bodyDesign": "sans"
+  }
+}

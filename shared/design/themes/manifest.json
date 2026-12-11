@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "defaultThemeId": "editorial",
+  "themes": [
+    { "id": "editorial", "path": "editorial.json" },
+    { "id": "botanical", "path": "botanical.json" },
+    { "id": "darkroom", "path": "darkroom.json" }
+  ]
+}
