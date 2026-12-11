@@ -1,6 +1,8 @@
 package app.luminous.features.home
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.core.shutter.ShutterState
@@ -117,6 +121,7 @@ fun HomeScreen(
             state.shutter?.state == ShutterState.REVEALED -> {
                 RevealedStage(
                     dailyPrompt = state.dailyPrompt,
+                    revealedBitmap = state.revealedBitmap,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
             }
@@ -325,6 +330,7 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
 @Composable
 private fun RevealedStage(
     dailyPrompt: DailyPromptRecord?,
+    revealedBitmap: Bitmap?,
     onOpenDetail: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
@@ -339,6 +345,16 @@ private fun RevealedStage(
             style = LuminousTypography.eyebrow,
             color = colors.muted,
         )
+        if (revealedBitmap != null) {
+            Image(
+                bitmap = revealedBitmap.asImageBitmap(),
+                contentDescription = title,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenDetail),
+            )
+        }
         Text(
             text = title,
             style = LuminousTypography.prompt,

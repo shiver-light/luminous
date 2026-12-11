@@ -491,3 +491,14 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
   - `./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，12 项单元测试全部通过：新增 `StorageAndDevelopmentTest` 2 项）。
   - 在 `Medium_Phone_API_37.0`（Android 17）模拟器完成冷启动安装与 `:app:connectedDebugAndroidTest`（`LuminousNavigationUiTest` 1 项通过；已升级 `espresso-core` 至 `3.7.0` 适配 API 37）。
 - [ ] **待真机验证**：真实手机 CameraX 实拍成片、前后置方向与闪光灯、传感器水平仪精度以及后台 `WorkManager` 延迟显影通知触达；等待用户确认后进入 Phase 4（OpenGL ES 3.0 胶片与相纸渲染引擎）。
+
+## 25. Android 迁移 Phase 4（OpenGL ES 3.0 胶片引擎、相纸合成与作品详情编辑）
+
+状态：已完成构建与单元测试验证（2026-12-11）。
+
+- [x] OpenGL ES 3.0 胶片模拟引擎：`FilmGlRenderer`（离屏 EGL + `#version 300 es` 片段着色器，复刻 `FilmClassics.metal` 的多尺度亮度颗粒、低频显影不均、撕拉边、5 点色调曲线、色温补偿、高光/暗部偏色与暗角）与 `FilmEngine`（Aspect-Fill 裁切、预览/全分辨率调度与回退保护）。
+- [x] 相纸合成引擎：`SplitMix64`（确定性 64 位伪随机）与 `PaperRenderer`（底色、`SplitMix64` 颗粒微纹理、边框压痕、斜角高光与撕拉外框）。
+- [x] 作品详情与非破坏性编辑：`PhotoDetailViewModel`、`PhotoDetailScreen`（曝光/对比度/饱和度/色温非破坏性滑杆、撤销/重做、保存、删除不恢复资格、`FileProvider` 无 GPS 分享导出）。
+- [x] 首页与日历联动：`HomeScreen` 已显影状态展示含相纸成片，`JournalScreen` 已显影日期展示裁切后的成像区域缩略图。
+- [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，15 项单元测试全部通过：新增 `FilmEngineAndPaperTest` 3 项）。
+- [ ] **待真机验证与下阶段**：在真实设备与标准样片上对比 iOS `FilmEngine` 与 Android `FilmGlRenderer` 的成像一致性；等待用户确认后进入 Phase 5（`MomentArchive` 瞬间档案：方向罗盘、离线太阳/月相、EXIF、可选位置/天气与长图分享）。

@@ -59,4 +59,7 @@ interface ArtworkDao {
 
     @Query("UPDATE artworks SET deletedAtEpochMillis = :deletedAtEpochMillis WHERE dayKey = :dayKey")
     suspend fun markDeleted(dayKey: String, deletedAtEpochMillis: Long)
+
+    @Query("UPDATE artworks SET adjustmentsJson = :adjustmentsJson WHERE dayKey = :dayKey")
+    suspend fun updateAdjustments(dayKey: String, adjustmentsJson: String)
 }

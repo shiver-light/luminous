@@ -1,15 +1,20 @@
 package app.luminous.features.journal
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
+import app.luminous.core.imaging.FilmEngine
+import app.luminous.core.imaging.FilmRenderQuality
+import app.luminous.core.imaging.ImageAdjustments
 import app.luminous.core.shutter.ShutterState
 import app.luminous.core.storage.db.ArtworkEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 enum class JournalDayStatus {
     EMPTY,
@@ -23,6 +28,7 @@ data class JournalDayCell(
     val dayKey: String?,
     val status: JournalDayStatus = JournalDayStatus.EMPTY,
     val artwork: ArtworkEntity? = null,
+    val thumbnailBitmap: Bitmap? = null,
 )
 
 data class JournalUiState(
@@ -35,6 +41,7 @@ data class JournalUiState(
 )
 
 class JournalViewModel(private val container: LuminousAppContainer) : ViewModel() {
+    private val json = Json { ignoreUnknownKeys = true }
     private val navigation = CalendarMonthNavigation(clock = container.clock)
     private val _uiState = MutableStateFlow(JournalUiState())
     val uiState: StateFlow<JournalUiState> = _uiState.asStateFlow()
@@ -93,12 +100,33 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                     shutter != null -> JournalDayStatus.CONSUMED_NO_PHOTO
                     else -> JournalDayStatus.EMPTY
                 }
+                val thumbBitmap = if (status == JournalDayStatus.REVEALED && artwork != null) {
+                    val bytes = runCatching { container.photoStorage.readThumbnail(artwork.thumbnailName) }.getOrNull()
+                    val profile = container.catalogSnapshot?.filmPresets?.firstOrNull { it.id == artwork.filmPresetId }
+                    val adj = artwork.adjustmentsJson?.let {
+                        runCatching { json.decodeFromString<ImageAdjustments>(it) }.getOrNull()
+                    } ?: ImageAdjustments()
+                    if (bytes != null && profile != null) {
+                        FilmEngine.renderBitmap(
+                            imageBytes = bytes,
+                            profile = profile,
+                            seed = artwork.renderSeed,
+                            adjustments = adj,
+                            quality = FilmRenderQuality.Preview(maxDimension = 240, includePaper = false),
+                        )
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
                 add(
                     JournalDayCell(
                         dayNumber = day,
                         dayKey = key,
                         status = status,
                         artwork = artwork,
+                        thumbnailBitmap = thumbBitmap,
                     ),
                 )
             }
