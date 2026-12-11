@@ -59,3 +59,10 @@
 1. **纯净照片**：仅导出照片内容（保留处理效果，默认移除 GPS 元数据，无水印/边框）。
 2. **摄影作品**：暖白纸张杂志卡片（编号、照片、主题、英文日期、品牌落款）。
 3. **瞬间档案**：用户自选信息字段的杂志长图（默认不含精确位置，开启时给出明确提示），通过 `ImageRenderer` 离线生成，不含系统状态栏或交互按钮。
+
+## 9. Android 端传感器、天际线与历史兼容实现
+
+- **传感器采集（`CameraOrientationMonitor`）**：进入相机页按 `SENSOR_DELAY_GAME` 采集，优先 `TYPE_ROTATION_VECTOR` → `TYPE_GEOMAGNETIC_ROTATION_VECTOR` → `TYPE_ACCELEROMETER + TYPE_MAGNETIC_FIELD`（严禁单独使用无北向参考的 `TYPE_GAME_ROTATION_VECTOR`），并按 `SENSOR_DELAY_NORMAL` 采集 `TYPE_LIGHT` 环境照度（lux）。退出相机页或后台立即注销监听，快门按 `elapsedRealtimeNanos` 匹配最近采样快照。
+- **光轴与坐标系转换（`CameraOrientationMath`）**：基于旋转矩阵将后置光轴 `(0,0,-1)` / 前置光轴 `(0,0,+1)` 映射至世界东北天坐标系，计算顺时针方位角与俯仰角，并按屏幕旋转角校正水平横滚角；当 `|elevation| > 78°` 或水平投影 `< 0.2` 或磁力计未校准时自动隐藏不可靠方位角；仅在已授权有效位置时通过 `GeomagneticField` 计算磁偏角并标记 `TRUE_NORTH`，否则标记 `MAGNETIC_NORTH`。
+- **本地太阳位置与降级（`SolarPositionCalculator`）**：与 iOS 采用同一套离线 NOAA 天文算法，支持南北半球、夏令时与极昼/极夜；无位置权限时隐藏太阳轨迹与日出日落，退化为本地时间估算时段（`LOCAL_TIME_ESTIMATE`），不伪造经纬度。
+- **历史兼容**：新增 `solar`、`ambientLight`、`location`、`lightPeriodSource` 字段均为 `MomentMetadata` 可空字段，存于 Room `ArtworkEntity.momentJson`，无需破坏性数据库迁移，历史照片可正常读取。
