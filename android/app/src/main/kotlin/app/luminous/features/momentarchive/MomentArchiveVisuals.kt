@@ -311,12 +311,7 @@ fun LightAndHorizonBlock(moment: MomentMetadata) {
                     style = if (variant == LuminousLayoutVariant.DARKROOM) LuminousTypography.section else LuminousTypography.detailPrompt,
                     color = colors.ink,
                 )
-                val sub = if (solar != null && moment.lightPeriodSource == LightPeriodSource.SOLAR_ELEVATION) {
-                    period.englishName
-                } else {
-                    "${period.englishName} · 按照拍摄地时间估算"
-                }
-                Text(text = sub, style = LuminousTypography.eyebrow, color = colors.muted)
+                Text(text = period.englishName, style = LuminousTypography.eyebrow, color = colors.muted)
             }
             moment.ambientLight?.takeIf { it.source == "TYPE_LIGHT" }?.let { luxMeta ->
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
