@@ -6,6 +6,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
+import app.luminous.core.storage.SharedAssetLoader
 import app.luminous.models.FilmProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +28,17 @@ object FilmEngine {
         quality: FilmRenderQuality = FilmRenderQuality.Preview(),
     ): Bitmap? = withContext(Dispatchers.Default) {
         val decoded = ImageOrientationHelper.decodeOrientedBitmap(imageBytes) ?: return@withContext null
+        if (profile.id == SharedAssetLoader.ORIGINAL_FILM_ID && adjustments == ImageAdjustments()) {
+            if (quality is FilmRenderQuality.Preview && max(decoded.width, decoded.height) > quality.maxDimension) {
+                val scale = quality.maxDimension.toFloat() / max(decoded.width, decoded.height).toFloat()
+                val w = (decoded.width * scale).roundToInt().coerceAtLeast(1)
+                val h = (decoded.height * scale).roundToInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(decoded, w, h, true)
+                if (scaled !== decoded) decoded.recycle()
+                return@withContext scaled
+            }
+            return@withContext decoded
+        }
         try {
             val (targetWidth, targetHeight, includePaper, isFullRes) = when (quality) {
                 is FilmRenderQuality.Preview -> {

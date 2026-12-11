@@ -122,13 +122,6 @@ class CameraXController(private val context: Context) : CameraCapturing {
         val useCaseGroupBuilder = UseCaseGroup.Builder()
             .addUseCase(preview)
             .addUseCase(capture)
-        if (view.width > 0 && view.height > 0) {
-            val rotation = view.display?.rotation ?: Surface.ROTATION_0
-            val vp = ViewPort.Builder(Rational(view.width, view.height), rotation)
-                .setScaleType(ViewPort.FILL_CENTER)
-                .build()
-            useCaseGroupBuilder.setViewPort(vp)
-        }
 
         runCatching {
             provider.unbindAll()

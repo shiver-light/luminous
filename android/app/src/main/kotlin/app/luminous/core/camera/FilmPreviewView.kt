@@ -11,6 +11,7 @@ import android.view.Surface
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.core.content.ContextCompat
+import app.luminous.core.storage.SharedAssetLoader
 import app.luminous.models.FilmProfile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -147,7 +148,7 @@ class FilmPreviewView(context: Context) : GLSurfaceView(context) {
             GLES30.glUniform1i(GLES30.glGetUniformLocation(prog, "uTexture"), 0)
 
             val p = filmProfile
-            if (p != null) {
+            if (p != null && p.id != SharedAssetLoader.ORIGINAL_FILM_ID) {
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(prog, "uHasProfile"), 1)
                 GLES30.glUniform1f(GLES30.glGetUniformLocation(prog, "uContrast"), p.contrast.toFloat())
                 GLES30.glUniform1f(GLES30.glGetUniformLocation(prog, "uSaturation"), p.saturation.toFloat())

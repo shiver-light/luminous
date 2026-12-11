@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -210,9 +211,7 @@ fun CameraScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(vertical = LuminousSpacing.small)
-                .clip(RoundedCornerShape(4.dp))
-                .background(LuminousCameraColors.divider.copy(alpha = 0.25f)),
+                .padding(vertical = LuminousSpacing.small),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -268,62 +267,85 @@ fun CameraScreen(
                     }
                 }
                 else -> {
-                    AndroidView(
-                        factory = { ctx ->
-                            FilmPreviewView(ctx).apply {
-                                setFilmProfile(state.selectedFilm)
-                            }
-                        },
-                        update = { previewView ->
-                            previewView.setFilmProfile(state.selectedFilm)
-                            controller.bind(lifecycleOwner, previewView)
-                        },
+                    val targetAspect = state.selectedFilm?.paperTemplate?.let {
+                        it.imageWidth.toFloat() / it.imageHeight.toFloat().coerceAtLeast(1f)
+                    } ?: (3f / 4f)
+                    BoxWithConstraints(
                         modifier = Modifier.fillMaxSize(),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val availAspect = if (maxHeight > 0.dp) maxWidth / maxHeight else targetAspect
+                        val frameModifier = if (availAspect > targetAspect) {
+                            Modifier
+                                .height(maxHeight)
+                                .width(maxHeight * targetAspect)
+                        } else {
+                            Modifier
+                                .width(maxWidth)
+                                .height(maxWidth / targetAspect)
+                        }
+                        Box(
+                            modifier = frameModifier
+                                .clip(RoundedCornerShape(4.dp)),
+                        ) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    FilmPreviewView(ctx).apply {
+                                        setFilmProfile(state.selectedFilm)
+                                    }
+                                },
+                                update = { previewView ->
+                                    previewView.setFilmProfile(state.selectedFilm)
+                                    controller.bind(lifecycleOwner, previewView)
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
 
-                    CameraPreviewGestureOverlay(
-                        isFocusReticleVisible = cameraState.focusState != FocusState.IDLE,
-                        isExposureSupported = cameraState.capabilities.isExposureCompensationSupported,
-                        onTapFocus = { x, y ->
-                            evDragAccumulator = 0f
-                            controller.tapToFocus(x, y, lock = false)
-                        },
-                        onLongPressLock = { x, y ->
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            evDragAccumulator = 0f
-                            controller.tapToFocus(x, y, lock = true)
-                        },
-                        onPinchZoomDelta = { scale ->
-                            controller.setZoom(cameraState.zoomRatio * scale, fromPinch = true)
-                        },
-                        onPinchZoomEnd = {
-                            controller.endPinchZoom()
-                        },
-                        onExposureDragDelta = { deltaY ->
-                            evDragAccumulator -= deltaY
-                            val stepPx = 36f
-                            val steps = (evDragAccumulator / stepPx).toInt()
-                            if (steps != 0) {
-                                evDragAccumulator -= steps * stepPx
-                                controller.setExposureIndex(cameraState.exposureIndex + steps)
-                            }
-                        },
-                    )
+                            CameraPreviewGestureOverlay(
+                                isFocusReticleVisible = cameraState.focusState != FocusState.IDLE,
+                                isExposureSupported = cameraState.capabilities.isExposureCompensationSupported,
+                                onTapFocus = { x, y ->
+                                    evDragAccumulator = 0f
+                                    controller.tapToFocus(x, y, lock = false)
+                                },
+                                onLongPressLock = { x, y ->
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    evDragAccumulator = 0f
+                                    controller.tapToFocus(x, y, lock = true)
+                                },
+                                onPinchZoomDelta = { scale ->
+                                    controller.setZoom(cameraState.zoomRatio * scale, fromPinch = true)
+                                },
+                                onPinchZoomEnd = {
+                                    controller.endPinchZoom()
+                                },
+                                onExposureDragDelta = { deltaY ->
+                                    evDragAccumulator -= deltaY
+                                    val stepPx = 36f
+                                    val steps = (evDragAccumulator / stepPx).toInt()
+                                    if (steps != 0) {
+                                        evDragAccumulator -= steps * stepPx
+                                        controller.setExposureIndex(cameraState.exposureIndex + steps)
+                                    }
+                                },
+                            )
 
-                    FocusReticleOverlay(
-                        cameraState = cameraState,
-                        onUnlock = { controller.unlockFocusAndExposure() },
-                    )
+                            FocusReticleOverlay(
+                                cameraState = cameraState,
+                                onUnlock = { controller.unlockFocusAndExposure() },
+                            )
 
-                    // Lightweight level indicator
-                    Text(
-                        text = if (levelReading.isLevel) "— 水平 —" else String.format("%.1f°", levelReading.rollDegrees),
-                        style = LuminousTypography.eyebrow,
-                        color = if (levelReading.isLevel) LuminousCameraColors.accent else LuminousCameraColors.primaryText.copy(alpha = 0.75f),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = LuminousSpacing.compact),
-                    )
+                            // Lightweight level indicator
+                            Text(
+                                text = if (levelReading.isLevel) "— 水平 —" else String.format("%.1f°", levelReading.rollDegrees),
+                                style = LuminousTypography.eyebrow,
+                                color = if (levelReading.isLevel) LuminousCameraColors.accent else LuminousCameraColors.primaryText.copy(alpha = 0.75f),
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = LuminousSpacing.compact),
+                            )
+                        }
+                    }
                 }
             }
         }
