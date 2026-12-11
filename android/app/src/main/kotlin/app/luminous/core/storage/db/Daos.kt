@@ -26,6 +26,9 @@ interface ShutterDao {
 
     @Query("UPDATE shutter_records SET stateRaw = :stateRaw, lastError = :lastError WHERE dayKey = :dayKey")
     suspend fun updateState(dayKey: String, stateRaw: String, lastError: String? = null)
+
+    @Query("DELETE FROM shutter_records WHERE dayKey = :dayKey")
+    suspend fun deleteByDayKey(dayKey: String)
 }
 
 @Dao
@@ -65,4 +68,7 @@ interface ArtworkDao {
 
     @Query("SELECT MAX(archiveNumber) FROM artworks")
     suspend fun maxArchiveNumber(): Int?
+
+    @Query("DELETE FROM artworks WHERE dayKey = :dayKey")
+    suspend fun deleteByDayKey(dayKey: String)
 }

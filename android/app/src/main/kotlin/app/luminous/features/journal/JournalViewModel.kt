@@ -9,6 +9,7 @@ import app.luminous.core.imaging.FilmEngine
 import app.luminous.core.imaging.FilmRenderQuality
 import app.luminous.core.imaging.ImageAdjustments
 import app.luminous.core.shutter.ShutterState
+import app.luminous.core.storage.SavedPhotoFiles
 import app.luminous.core.storage.db.ArtworkEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,11 +39,13 @@ data class JournalUiState(
     val canAdvance: Boolean = false,
     val cells: List<JournalDayCell> = emptyList(),
     val revealedCountInMonth: Int = 0,
+    val easterEggDayKey: String? = null,
 )
 
 class JournalViewModel(private val container: LuminousAppContainer) : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true }
     private val navigation = CalendarMonthNavigation(clock = container.clock)
+    private val tapTracker = TimeExceptionTapTracker()
     private val _uiState = MutableStateFlow(JournalUiState())
     val uiState: StateFlow<JournalUiState> = _uiState.asStateFlow()
 
@@ -68,6 +71,45 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
     fun returnToCurrentMonth() {
         viewModelScope.launch {
             navigation.returnToCurrentMonth()
+            tapTracker.reset()
+            loadMonth()
+        }
+    }
+
+    fun selectYearMonth(year: Int, month: Int) {
+        viewModelScope.launch {
+            if (navigation.selectMonth(year, month)) {
+                tapTracker.reset()
+                loadMonth()
+            }
+        }
+    }
+
+    fun registerDayTap(dayKey: String): Boolean {
+        val triggered = tapTracker.register(dayKey)
+        if (triggered) {
+            _uiState.value = _uiState.value.copy(easterEggDayKey = dayKey)
+        }
+        return triggered
+    }
+
+    fun dismissEasterEgg() {
+        _uiState.value = _uiState.value.copy(easterEggDayKey = null)
+    }
+
+    fun reexposeDay(dayKey: String) {
+        viewModelScope.launch {
+            val artwork = container.database.artworkDao().getByDayKey(dayKey)
+            if (artwork != null) {
+                runCatching {
+                    container.photoStorage.delete(
+                        SavedPhotoFiles(artwork.originalName, artwork.thumbnailName),
+                    )
+                }
+            }
+            container.database.artworkDao().deleteByDayKey(dayKey)
+            container.database.shutterDao().deleteByDayKey(dayKey)
+            _uiState.value = _uiState.value.copy(easterEggDayKey = null)
             loadMonth()
         }
     }
