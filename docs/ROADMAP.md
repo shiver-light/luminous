@@ -479,3 +479,15 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 页面接入：`HomeScreen`（未拍摄/待显影/已显影/已消耗四态与自选确认弹窗）、`JournalScreen`（7 列月历网格、月份切换与回到本月）、`SettingsScreen`（灵感模式、显影方式与时间、默认胶片、瞬间档案隐私开关）。
 - [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL；10 项单元测试全部通过：3 项 `PromptAndCalendarTest`、2 项 `SharedContractUnitTest`、5 项 `ShutterGateTest`）。
 - [ ] **尚未验证项**：当前环境仍无可用 Android AVD，未执行模拟器启动与界面交互测试；等待用户确认后进入 Phase 3（CameraX 相机与原子照片存储）。
+
+## 24. Android 迁移 Phase 3（CameraX 相机、原子存储与延迟显影通知）
+
+状态：已完成构建、单元测试与模拟器 UI 导航验证（2026-12-11）。
+
+- [x] 原子照片存储与延迟显影：`PhotoStorageService`（`originals/`、`thumbnails/`、`exports/` 分目录临时文件原子写入）、`RevealScheduleCalculator`（立即/延迟/晚拍立即揭晓）与 `RevealNotificationScheduler` / `RevealNotificationWorker`（`WorkManager` 通知）。
+- [x] 相机与传感器：`CameraXController`（CameraX `Preview` + `ImageCapture`、前后置切换、闪光灯、缩放、点击对焦与 `CameraCapturing` 接口）、`MotionLevelMonitor`（`SensorManager` 水平仪）、`CameraViewModel`（严格通过 `ShutterGate.capture` 原子核销后捕获）与 `CameraScreen`（深色取景器、权限引导、胶片选择与快门按钮）。
+- [x] 权限声明：仅在 `AndroidManifest.xml` 声明实际使用的 `CAMERA` 与 `POST_NOTIFICATIONS`。
+- [x] 验证通过：
+  - `./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，12 项单元测试全部通过：新增 `StorageAndDevelopmentTest` 2 项）。
+  - 在 `Medium_Phone_API_37.0`（Android 17）模拟器完成冷启动安装与 `:app:connectedDebugAndroidTest`（`LuminousNavigationUiTest` 1 项通过；已升级 `espresso-core` 至 `3.7.0` 适配 API 37）。
+- [ ] **待真机验证**：真实手机 CameraX 实拍成片、前后置方向与闪光灯、传感器水平仪精度以及后台 `WorkManager` 延迟显影通知触达；等待用户确认后进入 Phase 4（OpenGL ES 3.0 胶片与相纸渲染引擎）。

@@ -21,7 +21,8 @@ import app.luminous.app.LuminousAppContainer
 import app.luminous.designsystem.FloatingTabBar
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
-import app.luminous.features.camera.CameraPlaceholderScreen
+import app.luminous.features.camera.CameraScreen
+import app.luminous.features.camera.CameraViewModel
 import app.luminous.features.home.HomeScreen
 import app.luminous.features.home.HomeViewModel
 import app.luminous.features.journal.JournalScreen
@@ -70,8 +71,9 @@ fun LuminousNavHost(
                     )
                 }
                 composable(LuminousRoute.Camera.route) {
-                    CameraPlaceholderScreen(
-                        catalogSnapshot = container.catalogSnapshot,
+                    val cameraViewModel: CameraViewModel = viewModel(factory = CameraViewModel.Factory(container))
+                    CameraScreen(
+                        viewModel = cameraViewModel,
                         onReturn = { navController.popBackStack() },
                     )
                 }
