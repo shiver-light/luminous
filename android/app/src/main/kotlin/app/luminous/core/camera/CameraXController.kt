@@ -3,15 +3,19 @@ package app.luminous.core.camera
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Rational
+import android.view.Surface
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DisplayOrientedMeteringPointFactory
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import app.luminous.core.shutter.CameraCapturing
@@ -47,7 +51,7 @@ class CameraXController(private val context: Context) : CameraCapturing {
     private var cameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
-    private var previewView: PreviewView? = null
+    private var previewView: FilmPreviewView? = null
     private var lifecycleOwner: LifecycleOwner? = null
     private var isFrontCamera: Boolean = false
 
@@ -58,7 +62,7 @@ class CameraXController(private val context: Context) : CameraCapturing {
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun bind(owner: LifecycleOwner, targetPreviewView: PreviewView) {
+    fun bind(owner: LifecycleOwner, targetPreviewView: FilmPreviewView) {
         if (lifecycleOwner === owner && previewView === targetPreviewView && camera != null) {
             return
         }
@@ -118,7 +122,13 @@ class CameraXController(private val context: Context) : CameraCapturing {
         val useCaseGroupBuilder = UseCaseGroup.Builder()
             .addUseCase(preview)
             .addUseCase(capture)
-        view.viewPort?.let { useCaseGroupBuilder.setViewPort(it) }
+        if (view.width > 0 && view.height > 0) {
+            val rotation = view.display?.rotation ?: Surface.ROTATION_0
+            val vp = ViewPort.Builder(Rational(view.width, view.height), rotation)
+                .setScaleType(ViewPort.FILL_CENTER)
+                .build()
+            useCaseGroupBuilder.setViewPort(vp)
+        }
 
         runCatching {
             provider.unbindAll()
@@ -220,7 +230,15 @@ class CameraXController(private val context: Context) : CameraCapturing {
         val gen = sessionGeneration.get()
         focusAutoHideJob?.cancel()
 
-        val point = view.meteringPointFactory.createPoint(localX, localY)
+        val w = view.width.toFloat().coerceAtLeast(1f)
+        val h = view.height.toFloat().coerceAtLeast(1f)
+        val display = view.display
+        val factory = if (display != null) {
+            DisplayOrientedMeteringPointFactory(display, cam.cameraInfo, w, h)
+        } else {
+            SurfaceOrientedMeteringPointFactory(w, h)
+        }
+        val point = factory.createPoint(localX, localY)
         _cameraState.update {
             it.copy(
                 focusReticleX = localX,

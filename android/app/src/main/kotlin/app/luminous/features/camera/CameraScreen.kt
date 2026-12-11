@@ -6,7 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.view.PreviewView
+import app.luminous.core.camera.FilmPreviewView
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -270,11 +270,12 @@ fun CameraScreen(
                 else -> {
                     AndroidView(
                         factory = { ctx ->
-                            PreviewView(ctx).apply {
-                                scaleType = PreviewView.ScaleType.FILL_CENTER
+                            FilmPreviewView(ctx).apply {
+                                setFilmProfile(state.selectedFilm)
                             }
                         },
                         update = { previewView ->
+                            previewView.setFilmProfile(state.selectedFilm)
                             controller.bind(lifecycleOwner, previewView)
                         },
                         modifier = Modifier.fillMaxSize(),
