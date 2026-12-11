@@ -34,6 +34,9 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     private var zoomScheduled = false
 
     func preflight() async throws {
+        #if DEBUG
+        CameraDebugTrace.record("service preflight begin")
+        #endif
         guard await MainActor.run(body: { UIApplication.shared.applicationState == .active }) else {
             throw CameraError.notReady
         }
@@ -46,6 +49,9 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
         try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 do {
+                    #if DEBUG
+                    CameraDebugTrace.record("service queue entered configured=\(self.configured) running=\(self.session.isRunning)")
+                    #endif
                     if !self.configured {
                         guard let device = self.discoverDevice(for: self.currentPosition),
                               let input = try? AVCaptureDeviceInput(device: device) else { throw CameraError.unavailable }
@@ -70,7 +76,15 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
                         self.currentCapabilities = self.buildCapabilities(device: device, position: self.currentPosition)
                         self.configured = true
                     }
-                    if !self.session.isRunning { self.session.startRunning() }
+                    if !self.session.isRunning {
+                        #if DEBUG
+                        CameraDebugTrace.record("service startRunning begin")
+                        #endif
+                        self.session.startRunning()
+                        #if DEBUG
+                        CameraDebugTrace.record("service startRunning returned running=\(self.session.isRunning)")
+                        #endif
+                    }
                     guard self.session.isRunning else { throw CameraError.notReady }
                     continuation.resume()
                 } catch {
@@ -124,8 +138,14 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
     }
 
     func stop() {
+        #if DEBUG
+        CameraDebugTrace.record("service stop enqueued")
+        #endif
         queue.async {
             if self.session.isRunning { self.session.stopRunning() }
+            #if DEBUG
+            CameraDebugTrace.record("service stop completed running=\(self.session.isRunning)")
+            #endif
         }
     }
 
@@ -158,18 +178,20 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
                     return
                 }
                 self.session.addInput(newInput)
-                if let videoConnection = self.videoOutput.connection(with: .video),
-                   videoConnection.isVideoMirroringSupported {
-                    videoConnection.isVideoMirrored = false
-                }
-                self.videoQueue.async {
-                    self.videoIsFront = (position == .front)
-                }
                 self.device = newDevice
                 self.currentInput = newInput
                 self.currentPosition = position
                 self.rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: newDevice, previewLayer: nil)
+                // Drain frames from the old input before the new input can publish frames.
+                self.videoQueue.sync {
+                    self.videoIsFront = (position == .front)
+                }
                 self.session.commitConfiguration()
+                if let videoConnection = self.videoOutput.connection(with: .video),
+                   videoConnection.isVideoMirroringSupported {
+                    videoConnection.automaticallyAdjustsVideoMirroring = false
+                    videoConnection.isVideoMirrored = false
+                }
                 self.currentCapabilities = self.buildCapabilities(device: newDevice, position: position)
                 continuation.resume(returning: self.currentCapabilities)
             }
