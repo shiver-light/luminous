@@ -10,6 +10,7 @@ import SwiftData
 
 @MainActor @main
 struct LuminousApp: App {
+    @State private var appearanceStore = AppearanceStore.shared
     let sharedModelContainer: ModelContainer?
     let inspirationViewModel: InspirationViewModel?
     let cameraViewModel: CameraViewModel?
@@ -66,6 +67,8 @@ struct LuminousApp: App {
                 ContentView(viewModel: inspirationViewModel, cameraViewModel: cameraViewModel,
                             libraryViewModel: libraryViewModel, settingsViewModel: settingsViewModel)
                     .modelContainer(sharedModelContainer)
+                    .environment(appearanceStore)
+                    .preferredColorScheme(appearanceStore.current.preferredColorScheme)
             } else {
                 ContentUnavailableView("本地数据暂时无法读取", systemImage: "externaldrive.badge.exclamationmark",
                                        description: Text("请保留 App 数据，稍后重试或联系支持。卸载 App 可能删除本机照片。"))

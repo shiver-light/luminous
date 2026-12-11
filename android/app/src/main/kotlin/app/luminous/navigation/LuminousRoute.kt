@@ -19,6 +19,10 @@ sealed interface LuminousRoute {
         override val route: String = "settings"
     }
 
+    data object Appearance : LuminousRoute {
+        override val route: String = "appearance"
+    }
+
     data class PhotoDetail(val dayKey: String) : LuminousRoute {
         override val route: String = routeFor(dayKey)
 

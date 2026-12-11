@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.luminous.designsystem.LuminousAppearance
 import app.luminous.models.InspirationMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -26,6 +27,7 @@ enum class DevelopmentMode(val rawValue: String, val title: String, val summary:
 }
 
 data class UserSettings(
+    val appearance: LuminousAppearance = LuminousAppearance.EDITORIAL,
     val inspirationMode: InspirationMode = InspirationMode.CHOICE,
     val developmentMode: DevelopmentMode = DevelopmentMode.DELAYED,
     val revealHour: Int = 20,
@@ -38,6 +40,7 @@ data class UserSettings(
 
 class UserPreferencesRepository(private val context: Context) {
     private object Keys {
+        val APPEARANCE_ID = stringPreferencesKey("appearance_id")
         val INSPIRATION_MODE = stringPreferencesKey("inspiration_mode")
         val DEVELOPMENT_MODE = stringPreferencesKey("development_mode")
         val REVEAL_HOUR = intPreferencesKey("reveal_hour")
@@ -50,6 +53,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     val settingsFlow: Flow<UserSettings> = context.luminousDataStore.data.map { prefs ->
         UserSettings(
+            appearance = LuminousAppearance.fromId(prefs[Keys.APPEARANCE_ID]),
             inspirationMode = InspirationMode.fromRaw(prefs[Keys.INSPIRATION_MODE]),
             developmentMode = DevelopmentMode.fromRaw(prefs[Keys.DEVELOPMENT_MODE]),
             revealHour = prefs[Keys.REVEAL_HOUR] ?: 20,
@@ -62,6 +66,10 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     suspend fun currentSettings(): UserSettings = settingsFlow.first()
+
+    suspend fun setAppearance(appearance: LuminousAppearance) {
+        context.luminousDataStore.edit { it[Keys.APPEARANCE_ID] = appearance.id }
+    }
 
     suspend fun setInspirationMode(mode: InspirationMode) {
         context.luminousDataStore.edit { it[Keys.INSPIRATION_MODE] = mode.rawValue }

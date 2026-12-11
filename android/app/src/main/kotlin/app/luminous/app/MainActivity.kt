@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.luminous.core.storage.UserSettings
+import app.luminous.designsystem.LuminousAppearance
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.navigation.LuminousNavHost
 
@@ -33,18 +36,27 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
+            val settings by container.preferences.settingsFlow.collectAsStateWithLifecycle(
+                initialValue = UserSettings(),
+            )
             val systemDark = isSystemInDarkTheme()
+            val isDarkContent = settings.appearance.isDark ||
+                (settings.appearance == LuminousAppearance.EDITORIAL && systemDark)
+
             val view = LocalView.current
             if (!view.isInEditMode) {
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, view)
-                    val lightBars = !isCameraRoute && !systemDark
+                    val lightBars = !isCameraRoute && !isDarkContent
                     controller.isAppearanceLightStatusBars = lightBars
                     controller.isAppearanceLightNavigationBars = lightBars
                 }
             }
 
-            LuminousTheme(darkTheme = systemDark) {
+            LuminousTheme(
+                appearance = settings.appearance,
+                darkTheme = systemDark,
+            ) {
                 LuminousNavHost(
                     container = container,
                     onCameraRouteChanged = { isCamera -> isCameraRoute = isCamera },

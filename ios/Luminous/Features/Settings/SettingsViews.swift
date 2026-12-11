@@ -3,6 +3,7 @@ import UIKit
 import UserNotifications
 
 struct SettingsScreen: View {
+    @State private var appearanceStore = AppearanceStore.shared
     var viewModel: SettingsViewModel?
 
     @AppStorage("delayReveal") private var delayReveal = false
@@ -25,6 +26,21 @@ struct SettingsScreen: View {
                     title: "设置",
                     subtitle: "让灵光以你喜欢的方式出现。"
                 )
+
+                EditorialSettingsSection(number: "00", englishTitle: "APPEARANCE", accessibilityTitle: "外观与布局") {
+                    NavigationLink {
+                        AppearanceSettingsScreen()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "外观与布局",
+                            subtitle: "选择你喜欢的方式，观看每一天。",
+                            trailingValue: AppearanceStore.shared.current.chineseName,
+                            symbol: "arrow.up.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("外观与布局，当前为\(AppearanceStore.shared.current.chineseName)")
+                }
 
                 EditorialSettingsSection(number: "01", englishTitle: "CREATION", accessibilityTitle: "创作") {
                     NavigationLink {
@@ -677,4 +693,197 @@ struct MomentArchiveSettingsScreen: View {
 
 #Preview("显影时间选择") {
     DevelopmentTimeSheet(hour: 20, minute: 0) { _, _ in }
+}
+
+private struct AppearanceSettingsScreen: View {
+    @State private var appearanceStore = AppearanceStore.shared
+    @State private var previewTab = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "LUMINOUS / APPEARANCE",
+                    title: "外观与布局",
+                    subtitle: "选择你喜欢的方式，观看每一天。"
+                )
+
+                VStack(alignment: .leading, spacing: LuminousSpacing.medium) {
+                    Picker("预览页面", selection: $previewTab) {
+                        Text("首页").tag(0)
+                        Text("日历").tag(1)
+                        Text("档案").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+
+                    AppearanceLivePreview(appearance: appearanceStore.current, tab: previewTab)
+                }
+
+                SettingsDivider()
+
+                VStack(spacing: LuminousSpacing.medium) {
+                    ForEach(LuminousAppearance.allCases) { option in
+                        let isSelected = option == appearanceStore.current
+                        Button {
+                            appearanceStore.select(option)
+                        } label: {
+                            HStack(spacing: LuminousSpacing.medium) {
+                                AppearanceMiniThumbnail(appearance: option)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("\(option.chineseName) / \(option.englishName)")
+                                        .font(LuminousTypography.control)
+                                        .foregroundStyle(LuminousTheme.ink)
+                                    Text(option.subtitle)
+                                        .font(LuminousTypography.eyebrow)
+                                        .foregroundStyle(LuminousTheme.muted)
+                                }
+                                Spacer(minLength: 8)
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(LuminousTheme.forest)
+                                }
+                            }
+                            .padding(LuminousSpacing.medium)
+                            .background(LuminousTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(isSelected ? LuminousTheme.forest : LuminousTheme.divider, lineWidth: isSelected ? 1.2 : 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct AppearanceLivePreview: View {
+    let appearance: LuminousAppearance
+    let tab: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LuminousSpacing.medium) {
+            switch tab {
+            case 0:
+                Text("Luminous.")
+                    .font(LuminousTypography.section)
+                    .foregroundStyle(LuminousTheme.ink)
+                if appearance == .botanical {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("POETRY / 诗意")
+                            .font(LuminousTypography.eyebrow)
+                            .foregroundStyle(LuminousTheme.muted)
+                        Text("光落下的地方")
+                            .font(LuminousTypography.detailPrompt)
+                            .foregroundStyle(LuminousTheme.ink)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(LuminousSpacing.medium)
+                    .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 16))
+                } else {
+                    Text("POETRY / 诗意")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(appearance == .darkroom ? LuminousTheme.filmBrown : LuminousTheme.muted)
+                    Text("光落下的地方")
+                        .font(LuminousTypography.detailPrompt)
+                        .foregroundStyle(LuminousTheme.ink)
+                }
+            case 1:
+                Text("2026 年 12 月")
+                    .font(LuminousTypography.section)
+                    .foregroundStyle(LuminousTheme.ink)
+                HStack {
+                    ForEach([9, 10, 11, 12, 13], id: \.self) { day in
+                        Text("\(day)")
+                            .font(LuminousTypography.eyebrow)
+                            .foregroundStyle(day == 11 ? LuminousTheme.onPrimary : LuminousTheme.ink)
+                            .frame(width: 28, height: 28)
+                            .background(day == 11 ? LuminousTheme.forest : Color.clear, in: Circle())
+                        if day != 13 { Spacer() }
+                    }
+                }
+            default:
+                Text("NO. 001 · MOMENT ARCHIVE")
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.filmBrown)
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text("16:40").font(LuminousTypography.detailPrompt).foregroundStyle(LuminousTheme.ink)
+                        Text("GOLDEN HOUR").font(LuminousTypography.eyebrow).foregroundStyle(LuminousTheme.muted)
+                    }
+                    Spacer()
+                    VStack(alignment: .leading) {
+                        Text("蛾眉月").font(LuminousTypography.detailPrompt).foregroundStyle(LuminousTheme.ink)
+                        Text("SX-70 · ISO 160").font(LuminousTypography.eyebrow).foregroundStyle(LuminousTheme.muted)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(LuminousSpacing.large)
+        .background(LuminousTheme.paper, in: RoundedRectangle(cornerRadius: appearance == .botanical ? 18 : 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: appearance == .botanical ? 18 : 12)
+                .strokeBorder(LuminousTheme.divider, lineWidth: 0.8)
+        )
+    }
+}
+
+private struct AppearanceMiniThumbnail: View {
+    let appearance: LuminousAppearance
+
+    private var bg: Color {
+        switch appearance {
+        case .editorial: Color(uiColor: UIColor(hex: 0xF8F7F4))
+        case .botanical: Color(uiColor: UIColor(hex: 0xE9EDE5))
+        case .darkroom: Color(uiColor: UIColor(hex: 0x151716))
+        }
+    }
+
+    private var surface: Color {
+        switch appearance {
+        case .editorial: Color(uiColor: UIColor(hex: 0xF0F1EC))
+        case .botanical: Color(uiColor: UIColor(hex: 0xCFD9CA))
+        case .darkroom: Color(uiColor: UIColor(hex: 0x272D28))
+        }
+    }
+
+    private var accent: Color {
+        switch appearance {
+        case .editorial: Color(uiColor: UIColor(hex: 0x222C25))
+        case .botanical: Color(uiColor: UIColor(hex: 0x344B41))
+        case .darkroom: Color(uiColor: UIColor(hex: 0xB49A73))
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Rectangle().fill(accent).frame(width: 18, height: 3)
+            if appearance == .botanical {
+                RoundedRectangle(cornerRadius: 4).fill(surface)
+                HStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 3).fill(surface).frame(height: 10)
+                    RoundedRectangle(cornerRadius: 3).fill(accent).frame(height: 10)
+                }
+            } else if appearance == .darkroom {
+                Rectangle().fill(surface)
+                Rectangle().fill(accent).frame(width: 14, height: 2)
+            } else {
+                Spacer(minLength: 2)
+                Rectangle().fill(accent.opacity(0.6)).frame(height: 2)
+                Rectangle().fill(accent.opacity(0.35)).frame(width: 24, height: 2)
+                Spacer()
+                Capsule().fill(accent).frame(width: 18, height: 6)
+            }
+        }
+        .padding(6)
+        .frame(width: 50, height: 62)
+        .background(bg, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(0.25), lineWidth: 0.6))
+    }
 }

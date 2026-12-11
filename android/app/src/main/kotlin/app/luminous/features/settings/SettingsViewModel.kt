@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
 import app.luminous.core.storage.DevelopmentMode
 import app.luminous.core.storage.UserSettings
+import app.luminous.designsystem.LuminousAppearance
 import app.luminous.models.FilmProfile
 import app.luminous.models.InspirationMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,12 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
             container.preferences.settingsFlow.collectLatest { settings ->
                 _uiState.value = _uiState.value.copy(settings = settings)
             }
+        }
+    }
+
+    fun selectAppearance(appearance: LuminousAppearance) {
+        viewModelScope.launch {
+            container.preferences.setAppearance(appearance)
         }
     }
 

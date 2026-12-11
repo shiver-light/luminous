@@ -31,6 +31,7 @@ import app.luminous.models.InspirationMode
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenAppearance: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -63,6 +64,17 @@ fun SettingsScreen(
             text = "让灵光以你喜欢的方式出现。",
             style = LuminousTypography.supporting,
             color = colors.muted,
+        )
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        // 00 / APPEARANCE
+        LuminousSectionHeader(number = "00", englishTitle = "APPEARANCE")
+        LuminousSettingsRow(
+            title = "外观与布局",
+            subtitle = "选择你喜欢的方式，观看每一天。",
+            trailingValue = "${state.settings.appearance.chineseName}",
+            onClick = onOpenAppearance,
         )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
