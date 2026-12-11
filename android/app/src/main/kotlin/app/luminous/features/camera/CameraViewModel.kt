@@ -30,6 +30,7 @@ data class CameraUiState(
     val todayShutterState: ShutterState? = null,
     val filmPresets: List<FilmProfile> = emptyList(),
     val selectedFilmId: String = "polaroid_sx70",
+    val shutterHintText: String = "今日唯一快门 · 即时显影",
     val isCapturing: Boolean = false,
     val statusMessage: String? = null,
     val captureCompleted: Boolean = false,
@@ -58,11 +59,27 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 val prompt = container.promptService.today()
                 val shutter = container.shutterGate.record(key)
                 val settings = container.preferences.currentSettings()
+                val hintText = if (settings.developmentMode == app.luminous.core.storage.DevelopmentMode.DELAYED) {
+                    val schedule = RevealScheduleCalculator.calculate(
+                        capturedAt = container.clock.now(),
+                        mode = settings.developmentMode,
+                        revealHour = settings.revealHour,
+                        revealMinute = settings.revealMinute,
+                    )
+                    if (schedule.isPendingReveal) {
+                        String.format("今日唯一快门 · %02d:%02d 显影", settings.revealHour, settings.revealMinute)
+                    } else {
+                        "今日唯一快门 · 即时显影"
+                    }
+                } else {
+                    "今日唯一快门 · 即时显影"
+                }
                 _uiState.value.copy(
                     isLoading = false,
                     dailyPrompt = prompt,
                     todayShutterState = shutter?.state,
                     selectedFilmId = settings.defaultFilmPresetId,
+                    shutterHintText = hintText,
                     statusMessage = null,
                 )
             }.onSuccess { updated ->

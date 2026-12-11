@@ -1,7 +1,7 @@
 package app.luminous.core.storage
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import app.luminous.core.imaging.ImageOrientationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -104,7 +104,7 @@ class PhotoStorageService(
 
     companion object {
         fun defaultThumbnailGenerator(imageBytes: ByteArray): ByteArray {
-            val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+            val decoded = ImageOrientationHelper.decodeOrientedBitmap(imageBytes)
                 ?: throw IOException("Invalid image data")
             val maxDim = max(decoded.width, decoded.height)
             val scaled = if (maxDim > 480) {

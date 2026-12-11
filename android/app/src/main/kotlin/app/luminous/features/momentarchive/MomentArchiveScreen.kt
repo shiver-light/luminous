@@ -1,34 +1,33 @@
 package app.luminous.features.momentarchive
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -36,13 +35,19 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.designsystem.LuminousArchiveColors
 import app.luminous.designsystem.LuminousDivider
-import app.luminous.designsystem.LuminousRadius
+import app.luminous.designsystem.LuminousIcons
+import app.luminous.designsystem.LuminousSectionHeader
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
+import app.luminous.designsystem.LuminousTopBar
 import app.luminous.designsystem.LuminousTypography
+import app.luminous.models.LunarPhaseType
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun MomentArchiveScreen(
@@ -69,34 +74,33 @@ fun MomentArchiveScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(LuminousSpacing.large),
-        verticalArrangement = Arrangement.spacedBy(LuminousSpacing.large),
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = colors.ink,
+        LuminousTopBar(
+            onBack = onBack,
+            trailing = {
+                Text(
+                    text = state.artwork?.archiveNumber?.let { String.format("NO. %03d", it) } ?: "MOMENT ARCHIVE",
+                    style = LuminousTypography.eyebrow,
+                    color = LuminousArchiveColors.champagneGold,
+                    modifier = Modifier.padding(end = LuminousSpacing.small),
                 )
-            }
-            Text(
-                text = state.artwork?.archiveNumber?.let { String.format("NO. %03d", it) } ?: "MOMENT ARCHIVE",
-                style = LuminousTypography.eyebrow,
-                color = LuminousArchiveColors.champagneGold,
-            )
-            IconButton(onClick = { viewModel.exportArchiveCard() }, enabled = state.artwork != null) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = "分享瞬间档案",
-                    tint = colors.ink,
-                )
-            }
-        }
+                IconButton(onClick = { viewModel.exportArchiveCard() }, enabled = state.artwork != null) {
+                    Icon(
+                        imageVector = LuminousIcons.Share,
+                        contentDescription = "分享瞬间档案",
+                        tint = colors.ink,
+                        modifier = Modifier.size(LuminousIcons.iconSize),
+                    )
+                }
+            },
+        )
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(text = "LUMINOUS / MOMENT ARCHIVE", style = LuminousTypography.eyebrow, color = colors.muted)
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(text = "瞬间档案", style = LuminousTypography.pageTitle, color = colors.ink)
+        Spacer(modifier = Modifier.height(LuminousSpacing.large))
 
         if (state.isLoading) {
             Box(
@@ -116,16 +120,14 @@ fun MomentArchiveScreen(
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = state.promptTitle,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(RoundedCornerShape(LuminousRadius.small)),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(88.dp),
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = state.dayKey.replace("-", "."),
-                        style = LuminousTypography.eyebrow,
+                        style = LuminousTypography.mono,
                         color = colors.muted,
                     )
                     Text(
@@ -134,12 +136,13 @@ fun MomentArchiveScreen(
                         color = colors.ink,
                     )
                     state.filmName?.let {
-                        Text(text = it, style = LuminousTypography.supporting, color = colors.muted)
+                        Text(text = it, style = LuminousTypography.caption, color = colors.muted)
                     }
                 }
             }
 
-            LuminousDivider()
+            Spacer(modifier = Modifier.height(LuminousSpacing.large))
+            LuminousDivider(subtle = true)
 
             val moment = state.moment
             if (moment != null) {
@@ -147,90 +150,148 @@ fun MomentArchiveScreen(
                     .atZone(ZoneId.of(moment.timeZoneIdentifier))
                     .toLocalTime()
                     .format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-                ArchiveSection(
-                    eyebrow = "TIME & ZONE / 时间",
-                    title = timeStr,
-                    detail = moment.timeZoneIdentifier,
-                )
 
-                moment.lightPeriod?.let { period ->
-                    ArchiveSection(
-                        eyebrow = "LIGHT / 光照时段",
-                        title = period.chineseName,
-                        detail = period.englishName,
-                    )
+                Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                LuminousSectionHeader(number = "01", englishTitle = "TIME & LIGHT")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.large),
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(text = timeStr, style = LuminousTypography.detailPrompt, color = colors.ink)
+                        Text(text = moment.timeZoneIdentifier, style = LuminousTypography.caption, color = colors.muted)
+                    }
+                    moment.lightPeriod?.let { period ->
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(text = period.chineseName, style = LuminousTypography.detailPrompt, color = colors.ink)
+                            Text(text = "${period.englishName} · 按时间估算", style = LuminousTypography.caption, color = colors.muted)
+                        }
+                    }
                 }
 
                 moment.lunar?.let { lunar ->
-                    ArchiveSection(
-                        eyebrow = "LUNAR / 月相",
-                        title = lunar.phase.chineseName,
-                        detail = "月面照明度 ${lunar.illuminationPercent.toInt()}% · 月龄 ${String.format("%.1f", lunar.lunarAgeDays)} 天",
-                    )
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    LuminousDivider(subtle = true)
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    LuminousSectionHeader(number = "02", englishTitle = "LUNAR")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                    ) {
+                        LunarVectorGlyph(phase = lunar.phase)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(text = lunar.phase.chineseName, style = LuminousTypography.detailPrompt, color = colors.ink)
+                            Text(
+                                text = "月面照明度 ${lunar.illuminationPercent.toInt()}% · 月龄 ${String.format("%.1f", lunar.lunarAgeDays)} 天",
+                                style = LuminousTypography.caption,
+                                color = colors.muted,
+                            )
+                        }
+                    }
                 }
 
                 moment.orientation?.let { orientation ->
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    LuminousDivider(subtle = true)
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    LuminousSectionHeader(number = "03", englishTitle = "DIRECTION")
                     val dirTitle = listOfNotNull(
                         orientation.chineseDirection,
                         orientation.clockLabel,
                     ).joinToString(" · ").ifEmpty { orientation.perspectiveCategory.chineseTitle }
-                    ArchiveSection(
-                        eyebrow = "PERSPECTIVE / 姿态与方位",
-                        title = dirTitle,
-                        detail = "${orientation.perspectiveCategory.chineseTitle} — ${orientation.perspectiveCategory.descriptionText}",
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                    ) {
+                        CompassVectorGlyph(azimuthDegrees = orientation.normalizedAzimuth)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(text = dirTitle, style = LuminousTypography.detailPrompt, color = colors.ink)
+                            Text(
+                                text = "${orientation.perspectiveCategory.chineseTitle} — ${orientation.perspectiveCategory.descriptionText}",
+                                style = LuminousTypography.caption,
+                                color = colors.muted,
+                            )
+                        }
+                    }
                 }
 
                 moment.exif?.let { exif ->
-                    val summary = listOfNotNull(
-                        exif.focalLengthMm,
-                        exif.aperture,
-                        exif.exposureTime,
-                        exif.iso?.let { "ISO $it" },
-                    ).joinToString(" · ")
-                    if (summary.isNotEmpty()) {
-                        ArchiveSection(
-                            eyebrow = "OPTICS / 光学参数",
-                            title = summary,
-                            detail = exif.deviceModel ?: "本机相机",
-                        )
+                    val items = listOfNotNull(
+                        exif.focalLengthMm?.let { "焦距" to it },
+                        exif.aperture?.let { "光圈" to it },
+                        exif.exposureTime?.let { "快门" to it },
+                        exif.iso?.let { "ISO" to it.toString() },
+                    )
+                    if (items.isNotEmpty() || exif.deviceModel != null) {
+                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                        LuminousDivider(subtle = true)
+                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                        LuminousSectionHeader(number = "04", englishTitle = "OPTICS")
+                        if (items.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                            ) {
+                                items.forEach { (label, value) ->
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(text = label, style = LuminousTypography.eyebrow, color = colors.muted)
+                                        Text(text = value, style = LuminousTypography.control, color = colors.ink)
+                                    }
+                                }
+                            }
+                        }
+                        exif.deviceModel?.let { model ->
+                            Spacer(modifier = Modifier.height(LuminousSpacing.small))
+                            Text(text = model, style = LuminousTypography.caption, color = colors.muted)
+                        }
                     }
                 }
             } else {
-                Text(
-                    text = "该作品暂无瞬间档案记录。",
-                    style = LuminousTypography.supporting,
-                    color = colors.muted,
-                )
+                Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                Text(text = "该作品暂无瞬间档案记录。", style = LuminousTypography.supporting, color = colors.muted)
             }
         }
 
         state.errorMessage?.let { msg ->
+            Spacer(modifier = Modifier.height(LuminousSpacing.medium))
             Text(text = msg, style = LuminousTypography.supporting, color = colors.danger)
+        }
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+    }
+}
+
+@Composable
+private fun LunarVectorGlyph(phase: LunarPhaseType) {
+    val colors = LuminousTheme.colors
+    Canvas(modifier = Modifier.size(32.dp)) {
+        val r = size.minDimension * 0.42f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(color = colors.divider, radius = r, center = center, style = Stroke(width = 2f))
+        if (phase != LunarPhaseType.NEW_MOON) {
+            val fillAlpha = when (phase) {
+                LunarPhaseType.FULL_MOON -> 0.85f
+                LunarPhaseType.WAXING_GIBBOUS, LunarPhaseType.WANING_GIBBOUS -> 0.6f
+                LunarPhaseType.FIRST_QUARTER, LunarPhaseType.LAST_QUARTER -> 0.4f
+                else -> 0.22f
+            }
+            drawCircle(color = colors.forest.copy(alpha = fillAlpha), radius = r * 0.78f, center = center)
         }
     }
 }
 
 @Composable
-private fun ArchiveSection(
-    eyebrow: String,
-    title: String,
-    detail: String,
-) {
+private fun CompassVectorGlyph(azimuthDegrees: Double?) {
     val colors = LuminousTheme.colors
-    Surface(
-        shape = RoundedCornerShape(LuminousRadius.small),
-        color = colors.moss,
-        border = BorderStroke(1.dp, colors.divider),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(LuminousSpacing.medium),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(text = eyebrow, style = LuminousTypography.eyebrow, color = colors.muted)
-            Text(text = title, style = LuminousTypography.detailPrompt, color = colors.ink)
-            Text(text = detail, style = LuminousTypography.supporting, color = colors.muted)
-        }
+    Canvas(modifier = Modifier.size(32.dp)) {
+        val r = size.minDimension * 0.42f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(color = colors.divider, radius = r, center = center, style = Stroke(width = 2f))
+        val angleRad = ((azimuthDegrees ?: 0.0) - 90.0) * PI / 180.0
+        val tip = Offset(
+            center.x + (cos(angleRad) * r * 0.75f).toFloat(),
+            center.y + (sin(angleRad) * r * 0.75f).toFloat(),
+        )
+        drawLine(color = LuminousArchiveColors.champagneGold, start = center, end = tip, strokeWidth = 2.5f, cap = StrokeCap.Round)
     }
 }

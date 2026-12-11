@@ -1,7 +1,6 @@
 package app.luminous.core.imaging
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -27,7 +26,7 @@ object FilmEngine {
         adjustments: ImageAdjustments = ImageAdjustments(),
         quality: FilmRenderQuality = FilmRenderQuality.Preview(),
     ): Bitmap? = withContext(Dispatchers.Default) {
-        val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size) ?: return@withContext null
+        val decoded = ImageOrientationHelper.decodeOrientedBitmap(imageBytes) ?: return@withContext null
         try {
             val (targetWidth, targetHeight, includePaper, isFullRes) = when (quality) {
                 is FilmRenderQuality.Preview -> {

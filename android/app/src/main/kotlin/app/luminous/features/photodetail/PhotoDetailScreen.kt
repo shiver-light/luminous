@@ -2,31 +2,28 @@ package app.luminous.features.photodetail
 
 import android.content.Intent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,13 +35,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
+import app.luminous.designsystem.LuminousIcons
 import app.luminous.designsystem.LuminousSpacing
+import app.luminous.designsystem.LuminousTextButton
 import app.luminous.designsystem.LuminousTheme
+import app.luminous.designsystem.LuminousTopBar
 import app.luminous.designsystem.LuminousTypography
 import app.luminous.models.InspirationMode
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun PhotoDetailScreen(
@@ -77,40 +82,25 @@ fun PhotoDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(LuminousSpacing.large),
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
         verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = colors.ink,
-                )
-            }
-            Text(
-                text = state.dayKey.replace("-", "."),
-                style = LuminousTypography.eyebrow,
-                color = colors.muted,
-            )
-            Row {
+        LuminousTopBar(
+            onBack = onBack,
+            trailing = {
                 if (state.artwork != null && !state.isEditing) {
                     IconButton(onClick = { viewModel.startEditing() }) {
-                        Icon(Icons.Outlined.Tune, contentDescription = "调整画质", tint = colors.ink)
+                        Icon(LuminousIcons.Tune, contentDescription = "调整画质", tint = colors.ink, modifier = Modifier.size(LuminousIcons.iconSize))
                     }
                     IconButton(onClick = { viewModel.exportPhoto() }) {
-                        Icon(Icons.Outlined.Share, contentDescription = "导出分享", tint = colors.ink)
+                        Icon(LuminousIcons.Share, contentDescription = "导出分享", tint = colors.ink, modifier = Modifier.size(LuminousIcons.iconSize))
                     }
                     IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "删除", tint = colors.danger)
+                        Icon(LuminousIcons.Delete, contentDescription = "删除", tint = colors.danger, modifier = Modifier.size(LuminousIcons.iconSize))
                     }
                 }
-            }
-        }
+            },
+        )
 
         if (state.isLoading) {
             Box(
@@ -127,7 +117,7 @@ fun PhotoDetailScreen(
                 Image(
                     bitmap = bitmap.asImageBitmap(),
                     contentDescription = state.prompt?.prompt?.title ?: "今日作品",
-                    contentScale = ContentScale.FillWidth,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
@@ -139,7 +129,7 @@ fun PhotoDetailScreen(
             }
 
             if (state.isEditing) {
-                LuminousDivider()
+                LuminousDivider(subtle = true)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -154,12 +144,8 @@ fun PhotoDetailScreen(
                         }
                     }
                     Row {
-                        TextButton(onClick = { viewModel.cancelEditing() }) {
-                            Text("取消", color = colors.muted)
-                        }
-                        TextButton(onClick = { viewModel.saveEditing() }) {
-                            Text("保存", color = colors.forest)
-                        }
+                        LuminousTextButton(text = "取消", color = colors.muted, onClick = { viewModel.cancelEditing() })
+                        LuminousTextButton(text = "保存", color = colors.forest, onClick = { viewModel.saveEditing() })
                     }
                 }
 
@@ -188,22 +174,59 @@ fun PhotoDetailScreen(
                     onChange = { viewModel.updateAdjustments(state.adjustments.copy(warmth = it)) },
                 )
             } else if (state.artwork != null) {
-                LuminousDivider()
                 val title = if (state.prompt?.mode == InspirationMode.FREESTYLE) {
                     "无题"
                 } else {
                     state.prompt?.prompt?.title ?: "今日作品"
                 }
-                Text(text = title, style = LuminousTypography.detailPrompt, color = colors.ink)
-                state.filmProfile?.let { profile ->
-                    Text(
-                        text = "${profile.name} · ISO ${profile.virtualISO}",
-                        style = LuminousTypography.eyebrow,
-                        color = colors.muted,
-                    )
+                val captureTime = Instant.ofEpochMilli(state.artwork!!.capturedAtEpochMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalTime()
+                    .format(DateTimeFormatter.ofPattern("HH:mm"))
+
+                Text(
+                    text = "${state.dayKey.replace("-", ".")} · $captureTime",
+                    style = LuminousTypography.mono,
+                    color = colors.muted,
+                )
+                Text(text = title, style = LuminousTypography.pageTitle, color = colors.ink)
+
+                val summaryItems = buildList {
+                    state.filmProfile?.let { add("FILM" to it.name) }
+                    state.filmProfile?.let { add("ISO" to it.virtualISO.toString()) }
+                    state.artwork?.archiveNumber?.let { add("ARCHIVE" to String.format("NO.%03d", it)) }
                 }
-                OutlinedButton(onClick = onOpenArchive) {
-                    Text("查看瞬间档案", style = LuminousTypography.control, color = colors.ink)
+                if (summaryItems.isNotEmpty()) {
+                    LuminousDivider(subtle = true)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                    ) {
+                        summaryItems.forEach { (label, value) ->
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(text = label, style = LuminousTypography.eyebrow, color = colors.muted)
+                                Text(text = value, style = LuminousTypography.control, color = colors.ink)
+                            }
+                        }
+                    }
+                }
+
+                LuminousDivider(subtle = true)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenArchive)
+                        .padding(vertical = LuminousSpacing.small),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = "瞬间档案", style = LuminousTypography.control, color = colors.ink)
+                    Icon(
+                        imageVector = LuminousIcons.ArrowUpRight,
+                        contentDescription = null,
+                        tint = colors.muted,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -211,31 +234,20 @@ fun PhotoDetailScreen(
         state.errorMessage?.let { msg ->
             Text(text = msg, style = LuminousTypography.supporting, color = colors.danger)
         }
+        Spacer(modifier = Modifier.height(LuminousSpacing.large))
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("删除作品", style = LuminousTypography.section) },
-            text = {
-                Text(
-                    "删除后无法在 App 内恢复，且不会恢复当日快门拍摄资格。",
-                    style = LuminousTypography.supporting,
-                )
+        LuminousConfirmationDialog(
+            title = "删除作品",
+            message = "删除后无法在 App 内恢复，且不会恢复当日快门拍摄资格。",
+            confirmText = "删除",
+            isDestructive = true,
+            onConfirm = {
+                confirmDelete = false
+                viewModel.deletePhoto()
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.deletePhoto()
-                }) {
-                    Text("删除", color = colors.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text("取消")
-                }
-            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }
@@ -254,7 +266,7 @@ private fun AdjustmentSlider(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(text = label, style = LuminousTypography.supporting, color = colors.ink)
-            Text(text = String.format("%.2f", value), style = LuminousTypography.eyebrow, color = colors.muted)
+            Text(text = String.format("%.2f", value), style = LuminousTypography.mono, color = colors.muted)
         }
         Slider(
             value = value,

@@ -7,7 +7,8 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +24,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,6 +71,7 @@ import app.luminous.core.camera.FlashMode
 import app.luminous.core.camera.FocusState
 import app.luminous.core.sensors.MotionLevelMonitor
 import app.luminous.designsystem.LuminousCameraColors
+import app.luminous.designsystem.LuminousMotion
 import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTypography
@@ -198,7 +202,7 @@ fun CameraScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(vertical = LuminousSpacing.small)
-                .clip(RoundedCornerShape(LuminousRadius.medium))
+                .clip(RoundedCornerShape(4.dp))
                 .background(LuminousCameraColors.divider.copy(alpha = 0.25f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -301,21 +305,15 @@ fun CameraScreen(
                         onUnlock = { controller.unlockFocusAndExposure() },
                     )
 
-                    // Level badge
-                    Surface(
-                        color = LuminousCameraColors.background.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(LuminousRadius.pill),
+                    // Lightweight level indicator
+                    Text(
+                        text = if (levelReading.isLevel) "— 水平 —" else String.format("%.1f°", levelReading.rollDegrees),
+                        style = LuminousTypography.eyebrow,
+                        color = if (levelReading.isLevel) LuminousCameraColors.accent else LuminousCameraColors.primaryText.copy(alpha = 0.75f),
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = LuminousSpacing.small),
-                    ) {
-                        Text(
-                            text = if (levelReading.isLevel) "水平" else String.format("%.1f°", levelReading.rollDegrees),
-                            style = LuminousTypography.eyebrow,
-                            color = if (levelReading.isLevel) LuminousCameraColors.accent else LuminousCameraColors.secondaryText,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        )
-                    }
+                            .padding(top = LuminousSpacing.compact),
+                    )
                 }
             }
         }
@@ -335,22 +333,36 @@ fun CameraScreen(
             }
 
             if (state.filmPresets.isNotEmpty()) {
+                val listState = rememberLazyListState()
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.large),
+                    contentPadding = PaddingValues(horizontal = LuminousSpacing.medium),
                 ) {
                     items(state.filmPresets) { preset ->
                         val selected = preset.id == state.selectedFilmId
-                        Surface(
-                            shape = RoundedCornerShape(LuminousRadius.pill),
-                            color = if (selected) LuminousCameraColors.accent else LuminousCameraColors.background,
-                            border = BorderStroke(1.dp, if (selected) LuminousCameraColors.accent else LuminousCameraColors.divider),
-                            modifier = Modifier.clickable { viewModel.selectFilm(preset.id) },
+                        val textColor by animateColorAsState(
+                            targetValue = if (selected) LuminousCameraColors.accent else LuminousCameraColors.secondaryText,
+                            animationSpec = tween(durationMillis = LuminousMotion.FILM_SWITCH_MS),
+                            label = "filmColor",
+                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clickable { viewModel.selectFilm(preset.id) }
+                                .padding(vertical = 4.dp),
                         ) {
                             Text(
                                 text = preset.name,
                                 style = LuminousTypography.eyebrow,
-                                color = if (selected) LuminousCameraColors.background else LuminousCameraColors.primaryText,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                color = textColor,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(20.dp)
+                                    .height(1.5.dp)
+                                    .background(if (selected) LuminousCameraColors.accent else androidx.compose.ui.graphics.Color.Transparent),
                             )
                         }
                     }
@@ -395,7 +407,7 @@ fun CameraScreen(
                     }
                 } else {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.large),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val closestPreset = presets.minByOrNull { abs(it - cameraState.zoomRatio) }
@@ -406,28 +418,23 @@ fun CameraScreen(
                             } else {
                                 "${targetZoom.roundToInt()}×"
                             }
-                            Surface(
-                                shape = CircleShape,
-                                color = if (active) LuminousCameraColors.divider else LuminousCameraColors.background,
-                                border = BorderStroke(1.dp, LuminousCameraColors.divider),
-                                modifier = Modifier.combinedClickable(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        controller.setZoom(targetZoom, fromPinch = false)
-                                    },
-                                    onLongClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showContinuousZoom = true
-                                    },
-                                ),
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = LuminousTypography.eyebrow,
-                                    color = if (active) LuminousCameraColors.accent else LuminousCameraColors.primaryText,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                            }
+                            Text(
+                                text = label,
+                                style = LuminousTypography.eyebrow,
+                                color = if (active) LuminousCameraColors.accent else LuminousCameraColors.unselected,
+                                modifier = Modifier
+                                    .combinedClickable(
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            controller.setZoom(targetZoom, fromPinch = false)
+                                        },
+                                        onLongClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            showContinuousZoom = true
+                                        },
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                            )
                         }
                     }
                 }
@@ -442,7 +449,7 @@ fun CameraScreen(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .border(3.dp, LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f), CircleShape)
+                    .border(2.5.dp, LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f), CircleShape)
                     .padding(6.dp)
                     .clip(CircleShape)
                     .background(LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f))
@@ -450,7 +457,11 @@ fun CameraScreen(
                         viewModel.takePhoto(controller)
                     },
             )
-            Spacer(modifier = Modifier.height(LuminousSpacing.small))
+            Text(
+                text = state.shutterHintText,
+                style = LuminousTypography.eyebrow,
+                color = LuminousCameraColors.secondaryText,
+            )
         }
     }
 

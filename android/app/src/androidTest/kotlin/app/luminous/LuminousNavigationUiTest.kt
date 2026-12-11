@@ -21,7 +21,7 @@ class LuminousNavigationUiTest {
         composeRule.onNodeWithText("本月尚无已显影作品。").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("设置").performClick()
-        composeRule.onNodeWithText("INSPIRATION / 灵感模式").assertIsDisplayed()
+        composeRule.onNodeWithText("01 / CREATION").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("返回").performClick()
         composeRule.onNodeWithContentDescription("灵光").performClick()
