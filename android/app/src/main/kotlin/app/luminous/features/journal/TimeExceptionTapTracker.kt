@@ -1,5 +1,10 @@
 package app.luminous.features.journal
 
+data class TimeExceptionTapResult(
+    val tapCount: Int,
+    val triggered: Boolean,
+)
+
 class TimeExceptionTapTracker(
     private val nowMillisProvider: () -> Long = { System.currentTimeMillis() },
 ) {
@@ -7,10 +12,12 @@ class TimeExceptionTapTracker(
     private var lastDayKey: String? = null
     private var lastTapMillis: Long = 0L
 
-    fun register(dayKey: String): Boolean {
+    fun register(dayKey: String): Boolean = registerTap(dayKey).triggered
+
+    fun registerTap(dayKey: String): TimeExceptionTapResult {
         if (dayKey !in TRIGGER_KEYS) {
             reset()
-            return false
+            return TimeExceptionTapResult(tapCount = 0, triggered = false)
         }
         val now = nowMillisProvider()
         val timedOut = lastTapMillis > 0L && (now - lastTapMillis) > MAX_INTERVAL_MILLIS
@@ -22,9 +29,9 @@ class TimeExceptionTapTracker(
         count += 1
         if (count >= REQUIRED_TAPS) {
             reset()
-            return true
+            return TimeExceptionTapResult(tapCount = REQUIRED_TAPS, triggered = true)
         }
-        return false
+        return TimeExceptionTapResult(tapCount = count, triggered = false)
     }
 
     fun reset() {
