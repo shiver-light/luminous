@@ -512,3 +512,16 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 瞬间档案页与长图导出：`MomentArchiveViewModel`、`MomentArchiveScreen`、`MomentShareCardRenderer`（渲染 1080×1640 杂志式瞬间档案长图，无 GPS 并通过 `FileProvider` 分享）。
 - [x] 验证通过：`./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`（BUILD SUCCESSFUL，18 项单元测试全部通过：新增 `MomentArchiveTest` 3 项）与 `python3 scripts/sync_shared.py --check`（双端一致）。
 - [ ] **待真机验证与发布准备**：在真实 Android 手机上验证 CameraX 实拍成片、OpenGL ES 胶片成像与 iOS 样片一致性、瞬间档案长图分享、延迟显影通知及确定正式 `applicationId` / 签名 Keystore。
+
+## 27. iOS「时间的例外」彩蛋交互与信笺文案
+
+状态：已完成构建、全量模拟器回归及真机定向 UI 验证（2026-12-11）。
+
+- [x] 保留五个 Debug 触发日期、连续十次点击及原有重新曝光／重选主题二次确认和数据范围；彩蛋仍不进入 Release 运行路径。
+- [x] 加入本地原创机械时钟音效、7–9 次渐进式日期晃动及 7–10 次触觉反馈；反馈参数集中配置，动画只作用于单元格内部。
+- [x] 将信笺弹窗移至 App 顶层，在整屏安全区域居中，遮罩覆盖导航及底部栏；参照 Android 结构，缩短留白、改用轻字重标题、细线右箭头与自适应操作行。
+- [x] 四句电影感文案按首次固定、后续随机且不连续重复的规则选取；上次文案 ID 保存到本地偏好，一次展示期间保持固定。
+- [x] iPhone 15 模拟器三主题弹窗、四句文案及长句旋转 UI 测试通过；三主题截图保存于 `docs/ios/screenshots/`。
+- [x] iPhone 13 Pro Max（iOS 26.3）签名构建、十次触发及关闭 UI 测试通过；真机截图已保存。测试中未执行实际重置，以保护今日照片。
+- [x] `xcodebuild test` iPhone 15 模拟器全量回归通过（含原有核心业务、四句文案及三主题 UI 测试）；Debug 与 Release 模拟器构建通过。
+- [ ] 真机人工听感、静音开关、触觉幅度、Reduce Motion、VoiceOver 和大字号体验仍需按 `docs/ios/DEVICE_VALIDATION.md` 核对。

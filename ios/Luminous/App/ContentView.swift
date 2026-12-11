@@ -11,6 +11,12 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = 0
     @State private var calendarNavigation = CalendarMonthNavigation()
+    @State private var showingDebugMenu = false
+    #if DEBUG
+    @State private var timeExceptionQuote = ""
+    @State private var showingDebugConfirmation = false
+    @State private var debugAction: DebugEasterEggAction = .shutter
+    #endif
     private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -30,13 +36,12 @@ struct ContentView: View {
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
                 .toolbar(.hidden, for: .tabBar)
             NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation,
-                                             onDebugReset: {
+                                             showingDebugMenu: $showingDebugMenu,
+                                             onTimeExceptionUnlocked: {
                                                  #if DEBUG
-                                                 CameraDebugTrace.record("content debug reset callback")
-                                                 cameraViewModel?.invalidateAfterDebugReset()
+                                                 timeExceptionQuote = TimeExceptionQuoteStore.nextForPresentation()
+                                                 withAnimation(.easeOut(duration: 0.25)) { showingDebugMenu = true }
                                                  #endif
-                                                 await refreshStatus()
-                                                 if selection == 1 { await cameraViewModel?.prepare() }
                                              })
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0))
@@ -46,6 +51,41 @@ struct ContentView: View {
         }
         .tint(LuminousTheme.forest)
         .toolbar(.hidden, for: .tabBar)
+        #if DEBUG
+        .overlay {
+            if showingDebugMenu {
+                TimeExceptionLetter(reduceMotion: UIAccessibility.isReduceMotionEnabled,
+                                    quote: timeExceptionQuote) {
+                    chooseDebugAction(.shutter)
+                } onReselect: {
+                    chooseDebugAction(.inspiration)
+                } onDismiss: {
+                    dismissDebugMenu()
+                }
+                .zIndex(100)
+            }
+        }
+        .alert(debugAction.title, isPresented: $showingDebugConfirmation) {
+            Button(debugAction == .shutter ? "确认重置今日快门" : "确认重抽今日灵感", role: .destructive) {
+                Task {
+                    let succeeded: Bool
+                    switch debugAction {
+                    case .shutter: succeeded = await libraryViewModel?.resetTodayForDebug() == true
+                    case .inspiration: succeeded = await libraryViewModel?.resetTodayThemeForDebug() == true
+                    }
+                    if succeeded {
+                        CameraDebugTrace.record("content debug reset callback")
+                        cameraViewModel?.invalidateAfterDebugReset()
+                        await refreshStatus()
+                        if selection == 1 { await cameraViewModel?.prepare() }
+                    }
+                }
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text(debugAction.message)
+        }
+        #endif
         .onChange(of: selection) { _, newSelection in
             #if DEBUG
             CameraDebugTrace.record("tab selected=\(newSelection)")
@@ -53,6 +93,9 @@ struct ContentView: View {
             Task { await refreshStatus() }
         }
         .onChange(of: scenePhase) { _, phase in
+            #if DEBUG
+            if phase != .active { showingDebugMenu = false }
+            #endif
             if phase == .active {
                 Task {
                     await refreshStatus()
@@ -85,6 +128,18 @@ struct ContentView: View {
         await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
         await viewModel?.refresh()
     }
+
+    #if DEBUG
+    @MainActor private func dismissDebugMenu() {
+        withAnimation(.easeOut(duration: 0.22)) { showingDebugMenu = false }
+    }
+
+    @MainActor private func chooseDebugAction(_ action: DebugEasterEggAction) {
+        dismissDebugMenu()
+        debugAction = action
+        showingDebugConfirmation = true
+    }
+    #endif
 }
 
 @MainActor
@@ -622,15 +677,18 @@ struct CalendarGridMetrics: Equatable {
 private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
     @Binding var navigation: CalendarMonthNavigation
-    var onDebugReset: (() async -> Void)? = nil
+    @Binding var showingDebugMenu: Bool
+    var onTimeExceptionUnlocked: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isPickerOpen = false
     @State private var isYearGridOpen = false
     #if DEBUG
     @State private var debugTaps = DebugEasterEggTapTracker()
-    @State private var showingDebugMenu = false
-    @State private var showingDebugConfirmation = false
-    @State private var debugAction: DebugEasterEggAction = .shutter
+    @State private var shakeKey: String?
+    @State private var shakeFeedback: TimeExceptionFeedback?
+    @State private var shakeTrigger = 0
+    @State private var soundSequence = 0
     #endif
     private let pickerColumns = Array(repeating: GridItem(.flexible(), spacing: LuminousSpacing.small), count: 3)
     private var layout: MonthLayout { MonthLayout(containing: navigation.selectedDate, calendar: navigation.calendar) }
@@ -710,29 +768,15 @@ private struct CalendarScreen: View {
         }
         .task(id: navigation.selected) { await viewModel?.refresh(visibleMonth: navigation.selectedDate) }
         #if DEBUG
-        .onChange(of: navigation.selected) { _, _ in debugTaps.reset() }
-        .confirmationDialog("调试彩蛋", isPresented: $showingDebugMenu) {
-            Button("重置今日快门与作品", role: .destructive) { debugAction = .shutter; showingDebugConfirmation = true }
-            Button("重置今日灵感主题") { debugAction = .inspiration; showingDebugConfirmation = true }
-            Button("取消", role: .cancel) { }
-        } message: {
-            Text("仅 Debug 版本可用。选择一项调试操作。")
+        .task { await TimeExceptionSoundPlayer.shared.prepare() }
+        .onChange(of: navigation.selected) { _, _ in debugTaps.reset(); clearTimeExceptionFeedback() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { clearTimeExceptionFeedback() }
         }
-        .alert(debugAction.title, isPresented: $showingDebugConfirmation) {
-            Button(debugAction == .shutter ? "确认重置今日快门" : "确认重抽今日灵感", role: .destructive) {
-                Task {
-                    let succeeded: Bool
-                    switch debugAction {
-                    case .shutter: succeeded = await viewModel?.resetTodayForDebug() == true
-                    case .inspiration: succeeded = await viewModel?.resetTodayThemeForDebug() == true
-                    }
-                    if succeeded { await onDebugReset?() }
-                }
-            }
-            Button("取消", role: .cancel) { }
-        } message: {
-            Text(debugAction.message)
+        .onChange(of: showingDebugMenu) { _, isShowing in
+            if !isShowing { clearTimeExceptionFeedback() }
         }
+        .onDisappear { clearTimeExceptionFeedback() }
         #endif
     }
 
@@ -809,9 +853,17 @@ private struct CalendarScreen: View {
         #if DEBUG
         if DebugEasterEggTapTracker.triggerKeys.contains(key) {
             Button {
-                if debugTaps.register(dayKey: key) { showingDebugMenu = true }
-            } label: { cell }
+                registerTimeExceptionTap(dayKey: key)
+            } label: {
+                cell.modifier(TimeExceptionShake(
+                    feedback: shakeKey == key ? shakeFeedback : nil,
+                    trigger: shakeKey == key ? shakeTrigger : 0,
+                    reduceMotion: reduceMotion
+                ))
+            }
                 .buttonStyle(.plain)
+                .frame(width: metrics.cellWidth, height: metrics.cellHeight)
+                .contentShape(Rectangle())
                 .accessibilityLabel(Text(verbatim: "\(navigation.calendar.component(.year, from: date))年\(navigation.calendar.component(.month, from: date))月\(day)日"))
                 .accessibilityValue("已点击\(debugTaps.count)次")
         } else {
@@ -833,6 +885,37 @@ private struct CalendarScreen: View {
             .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
         #endif
     }
+
+    #if DEBUG
+    @MainActor private func registerTimeExceptionTap(dayKey: String) {
+        guard !showingDebugMenu else { return }
+        let unlocked = debugTaps.register(dayKey: dayKey)
+        let count = unlocked ? 10 : debugTaps.count
+        guard let feedback = TimeExceptionFeedback.forTap(count) else { return }
+        soundSequence += 1
+        let sequence = soundSequence
+        Task { await TimeExceptionSoundPlayer.shared.play(feedback.sound, sequence: sequence) }
+        TimeExceptionHaptics.play(feedback.haptic)
+        if unlocked {
+            shakeKey = nil
+            shakeFeedback = nil
+            shakeTrigger += 1
+            onTimeExceptionUnlocked()
+        } else if count >= 7 {
+            shakeKey = dayKey
+            shakeFeedback = feedback
+            shakeTrigger += 1
+        }
+    }
+
+    @MainActor private func clearTimeExceptionFeedback() {
+        shakeKey = nil
+        shakeFeedback = nil
+        shakeTrigger += 1
+        Task { await TimeExceptionSoundPlayer.shared.stop() }
+    }
+
+    #endif
 
     private var monthPicker: some View {
         VStack(spacing: LuminousSpacing.medium) {
@@ -1177,5 +1260,5 @@ struct PhotoEditorScreen: View {
 
 #Preview("相机状态") { NavigationStack { CameraView(viewModel: nil, theme: nil) } }
 #Preview("日历空状态") {
-    NavigationStack { CalendarScreen(viewModel: nil, navigation: .constant(CalendarMonthNavigation())) }
+    NavigationStack { CalendarScreen(viewModel: nil, navigation: .constant(CalendarMonthNavigation()), showingDebugMenu: .constant(false)) }
 }

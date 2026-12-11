@@ -307,6 +307,55 @@ final class LuminousTests: XCTestCase {
         XCTAssertEqual(tracker.count, 0)
     }
 
+    func testTimeExceptionFeedbackStagesAndNoExtraUnlockFeedback() {
+        for count in 1...5 {
+            let stage = TimeExceptionFeedback.forTap(count)
+            XCTAssertEqual(stage?.sound, .tick)
+            XCTAssertEqual(stage?.rotation, 0)
+            XCTAssertEqual(stage?.haptic, TimeExceptionHaptic.none)
+        }
+        XCTAssertEqual(TimeExceptionFeedback.forTap(6)?.sound, .deepTick)
+        XCTAssertEqual(TimeExceptionFeedback.forTap(6)?.haptic, TimeExceptionHaptic.none)
+        XCTAssertEqual(TimeExceptionFeedback.forTap(7)?.rotation, 1.5)
+        XCTAssertEqual(TimeExceptionFeedback.forTap(8)?.offset, 2.5)
+        XCTAssertEqual(TimeExceptionFeedback.forTap(9)?.haptic, .medium)
+        XCTAssertEqual(TimeExceptionFeedback.forTap(10)?.sound, .release)
+        XCTAssertEqual(TimeExceptionFeedback.forTap(10)?.rotation, 0)
+        XCTAssertNil(TimeExceptionFeedback.forTap(11))
+    }
+
+    func testTimeExceptionSoundResourcesArePackaged() throws {
+        for sound in TimeExceptionSound.allCases {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"))
+            XCTAssertGreaterThan(try Data(contentsOf: url).count, 100)
+        }
+    }
+
+    func testTimeExceptionQuotesStartWithSpecifiedLineThenCycleWithoutAdjacentRepeat() {
+        let suite = "TimeExceptionQuotes-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TimeExceptionQuoteStore(defaults: defaults, randomIndex: { _ in 0 })
+        XCTAssertEqual(store.next(), "你偶尔也能改变时间。")
+        var previous = TimeExceptionQuoteStore.quotes[3]
+        for _ in 0..<30 {
+            let quote = store.next()
+            XCTAssertTrue(TimeExceptionQuoteStore.quotes.contains(quote))
+            XCTAssertNotEqual(quote, previous)
+            previous = quote
+        }
+        XCTAssertNotEqual(TimeExceptionQuoteStore(defaults: defaults, randomIndex: { _ in 0 }).next(), previous)
+    }
+
+    func testTimeExceptionQuotePoolContainsFourExactLines() {
+        XCTAssertEqual(TimeExceptionQuoteStore.quotes, [
+            "你有一次重新来过的机会。",
+            "让我们从头来过。",
+            "如果多一张船票的话，你会不会和我一起走？",
+            "你偶尔也能改变时间。"
+        ])
+    }
+
     @MainActor func testDebugThemeRerollKeepsModeAndReplacesRandomTheme() throws {
         let container = try ModelContainer(for: DailyPrompt.self, ShutterRecord.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
