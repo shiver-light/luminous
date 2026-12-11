@@ -11,7 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,38 +29,51 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.luminous.BuildConfig
+import app.luminous.core.camera.CameraSessionStatus
 import app.luminous.core.camera.CameraXController
+import app.luminous.core.camera.FlashMode
+import app.luminous.core.camera.FocusState
 import app.luminous.core.sensors.MotionLevelMonitor
 import app.luminous.designsystem.LuminousCameraColors
 import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTypography
 import app.luminous.models.InspirationMode
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun CameraScreen(
@@ -69,14 +82,13 @@ fun CameraScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val haptics = LocalHapticFeedback.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     val controller = remember { CameraXController(context) }
+    val cameraState by controller.cameraState.collectAsStateWithLifecycle()
     val levelMonitor = remember { MotionLevelMonitor(context) }
     val levelReading by levelMonitor.reading.collectAsStateWithLifecycle()
-    val flashEnabled by controller.flashEnabled.collectAsStateWithLifecycle()
-    val zoomRatio by controller.zoomRatio.collectAsStateWithLifecycle()
-    val isReady by controller.isReady.collectAsStateWithLifecycle()
 
     var hasPermission by remember { mutableStateOf(controller.hasCameraPermission()) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -84,6 +96,10 @@ fun CameraScreen(
     ) { granted ->
         hasPermission = granted
     }
+
+    var showContinuousZoom by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
+    var evDragAccumulator by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -138,13 +154,33 @@ fun CameraScreen(
                 maxLines = 1,
             )
 
-            Row {
-                IconButton(onClick = { controller.toggleFlash() }) {
-                    Icon(
-                        imageVector = if (flashEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
-                        contentDescription = "闪光灯",
-                        tint = if (flashEnabled) LuminousCameraColors.accent else LuminousCameraColors.primaryText,
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (BuildConfig.DEBUG) {
+                    IconButton(onClick = { showDiagnostics = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.BugReport,
+                            contentDescription = "相机诊断",
+                            tint = LuminousCameraColors.secondaryText,
+                        )
+                    }
+                }
+                if (cameraState.capabilities.hasFlash) {
+                    IconButton(onClick = { controller.cycleFlashMode() }) {
+                        Icon(
+                            imageVector = when (cameraState.flashMode) {
+                                FlashMode.OFF -> Icons.Rounded.FlashOff
+                                FlashMode.ON -> Icons.Rounded.FlashOn
+                                FlashMode.AUTO -> Icons.Rounded.FlashAuto
+                                FlashMode.TORCH -> Icons.Rounded.FlashlightOn
+                            },
+                            contentDescription = "闪光灯：${cameraState.flashMode.title}",
+                            tint = if (cameraState.flashMode == FlashMode.OFF) {
+                                LuminousCameraColors.primaryText
+                            } else {
+                                LuminousCameraColors.accent
+                            },
+                        )
+                    }
                 }
                 IconButton(onClick = { controller.switchCamera() }) {
                     Icon(
@@ -221,17 +257,48 @@ fun CameraScreen(
                 else -> {
                     AndroidView(
                         factory = { ctx ->
-                            PreviewView(ctx).also { previewView ->
-                                controller.bind(lifecycleOwner, previewView)
+                            PreviewView(ctx).apply {
+                                scaleType = PreviewView.ScaleType.FILL_CENTER
                             }
                         },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTapGestures { offset ->
-                                    controller.focusAt(offset.x, offset.y)
-                                }
-                            },
+                        update = { previewView ->
+                            controller.bind(lifecycleOwner, previewView)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    CameraPreviewGestureOverlay(
+                        isFocusReticleVisible = cameraState.focusState != FocusState.IDLE,
+                        isExposureSupported = cameraState.capabilities.isExposureCompensationSupported,
+                        onTapFocus = { x, y ->
+                            evDragAccumulator = 0f
+                            controller.tapToFocus(x, y, lock = false)
+                        },
+                        onLongPressLock = { x, y ->
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            evDragAccumulator = 0f
+                            controller.tapToFocus(x, y, lock = true)
+                        },
+                        onPinchZoomDelta = { scale ->
+                            controller.setZoom(cameraState.zoomRatio * scale, fromPinch = true)
+                        },
+                        onPinchZoomEnd = {
+                            controller.endPinchZoom()
+                        },
+                        onExposureDragDelta = { deltaY ->
+                            evDragAccumulator -= deltaY
+                            val stepPx = 36f
+                            val steps = (evDragAccumulator / stepPx).toInt()
+                            if (steps != 0) {
+                                evDragAccumulator -= steps * stepPx
+                                controller.setExposureIndex(cameraState.exposureIndex + steps)
+                            }
+                        },
+                    )
+
+                    FocusReticleOverlay(
+                        cameraState = cameraState,
+                        onUnlock = { controller.unlockFocusAndExposure() },
                     )
 
                     // Level badge
@@ -253,13 +320,13 @@ fun CameraScreen(
             }
         }
 
-        // Film stock selector + Zoom + Shutter
+        // Film stock selector + Capability-driven Zoom + Shutter
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            state.statusMessage?.let { msg ->
+            (state.statusMessage ?: cameraState.lastError)?.let { msg ->
                 Text(
                     text = msg,
                     style = LuminousTypography.supporting,
@@ -290,29 +357,87 @@ fun CameraScreen(
                 }
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf(1f, 2f).forEach { targetZoom ->
-                    val active = kotlin.math.abs(zoomRatio - targetZoom) < 0.15f
-                    Surface(
-                        shape = CircleShape,
-                        color = if (active) LuminousCameraColors.divider else LuminousCameraColors.background,
-                        border = BorderStroke(1.dp, LuminousCameraColors.divider),
-                        modifier = Modifier.clickable { controller.setZoom(targetZoom) },
+            if (cameraState.capabilities.supportsZoomPresets) {
+                val presets = cameraState.capabilities.zoomPresets
+                if (showContinuousZoom) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = LuminousSpacing.medium),
                     ) {
                         Text(
-                            text = "${targetZoom.toInt()}×",
+                            text = String.format("%.1f×", cameraState.zoomRatio),
                             style = LuminousTypography.eyebrow,
-                            color = if (active) LuminousCameraColors.accent else LuminousCameraColors.primaryText,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            color = LuminousCameraColors.accent,
                         )
+                        Slider(
+                            value = cameraState.zoomRatio.coerceIn(
+                                cameraState.capabilities.minZoom,
+                                cameraState.capabilities.maxZoom,
+                            ),
+                            onValueChange = { controller.setZoom(it, fromPinch = true) },
+                            onValueChangeFinished = { controller.endPinchZoom() },
+                            valueRange = cameraState.capabilities.minZoom..cameraState.capabilities.maxZoom,
+                            colors = SliderDefaults.colors(
+                                thumbColor = LuminousCameraColors.accent,
+                                activeTrackColor = LuminousCameraColors.accent,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "收起",
+                            style = LuminousTypography.eyebrow,
+                            color = LuminousCameraColors.secondaryText,
+                            modifier = Modifier.clickable { showContinuousZoom = false },
+                        )
+                    }
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val closestPreset = presets.minByOrNull { abs(it - cameraState.zoomRatio) }
+                        presets.forEach { targetZoom ->
+                            val active = closestPreset == targetZoom
+                            val label = if (targetZoom < 1f || abs(targetZoom - targetZoom.roundToInt()) > 0.05f) {
+                                String.format("%.1f×", targetZoom)
+                            } else {
+                                "${targetZoom.roundToInt()}×"
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (active) LuminousCameraColors.divider else LuminousCameraColors.background,
+                                border = BorderStroke(1.dp, LuminousCameraColors.divider),
+                                modifier = Modifier.combinedClickable(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        controller.setZoom(targetZoom, fromPinch = false)
+                                    },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showContinuousZoom = true
+                                    },
+                                ),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = LuminousTypography.eyebrow,
+                                    color = if (active) LuminousCameraColors.accent else LuminousCameraColors.primaryText,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            val shutterEnabled = hasPermission && isReady && state.todayShutterState == null && !state.isCapturing
+            val shutterEnabled = hasPermission &&
+                cameraState.sessionStatus == CameraSessionStatus.READY &&
+                state.todayShutterState == null &&
+                !state.isCapturing
+
             Box(
                 modifier = Modifier
                     .size(72.dp)
@@ -327,5 +452,12 @@ fun CameraScreen(
             )
             Spacer(modifier = Modifier.height(LuminousSpacing.small))
         }
+    }
+
+    if (showDiagnostics && BuildConfig.DEBUG) {
+        CameraDiagnosticDialog(
+            cameraState = cameraState,
+            onDismiss = { showDiagnostics = false },
+        )
     }
 }
