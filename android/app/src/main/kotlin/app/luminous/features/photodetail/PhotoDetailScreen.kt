@@ -199,7 +199,7 @@ fun PhotoDetailScreen(
                         add("DIRECTION" to "$dir ${kotlin.math.round(az).toInt()}°".trim())
                     }
                     orientation?.let {
-                        add("ORIENTATION" to "${it.detailedPerspectiveTitle} ${kotlin.math.round(kotlin.math.abs(it.elevationDegrees)).toInt()}°")
+                        add("ORIENTATION" to "${it.perspectiveCategory.chineseTitle} ${kotlin.math.round(kotlin.math.abs(it.elevationDegrees)).toInt()}°")
                     }
                     moment?.lightPeriod?.let { period ->
                         add("LIGHT" to period.chineseName)

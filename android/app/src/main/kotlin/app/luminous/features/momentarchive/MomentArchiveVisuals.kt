@@ -153,15 +153,9 @@ fun DirectionCompassBlock(
                     color = accentColor,
                 )
             }
-            val subParts = buildList {
-                orientation.clockLabel?.let { add(it) }
-                if (orientation.referenceFrame == DirectionReferenceFrame.MAGNETIC_NORTH) {
-                    add("磁北")
-                }
-            }
-            if (subParts.isNotEmpty()) {
+            orientation.clockLabel?.let { clock ->
                 Text(
-                    text = subParts.joinToString(" · "),
+                    text = clock,
                     style = LuminousTypography.caption,
                     color = colors.muted,
                 )
@@ -242,7 +236,7 @@ fun CameraPerspectiveBlock(
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                text = "${orientation.detailedPerspectiveTitle} ${String.format("%.1f", abs(elev))}°",
+                text = "${orientation.perspectiveCategory.chineseTitle} ${String.format("%.1f", abs(elev))}°",
                 style = if (variant == LuminousLayoutVariant.DARKROOM && !compact) {
                     LuminousTypography.section
                 } else {
@@ -291,11 +285,11 @@ fun LightAndHorizonBlock(moment: MomentMetadata) {
                 val sub = if (solar != null && moment.lightPeriodSource == LightPeriodSource.SOLAR_ELEVATION) {
                     period.englishName
                 } else {
-                    "${period.englishName} · 按拍摄地时间估算"
+                    "${period.englishName} · 按照拍摄地时间估算"
                 }
                 Text(text = sub, style = LuminousTypography.eyebrow, color = colors.muted)
             }
-            moment.ambientLight?.let { luxMeta ->
+            moment.ambientLight?.takeIf { it.source == "TYPE_LIGHT" }?.let { luxMeta ->
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(text = "环境照度", style = LuminousTypography.eyebrow, color = colors.muted)
                     Text(
