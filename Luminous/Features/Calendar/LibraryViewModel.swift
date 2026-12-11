@@ -192,11 +192,20 @@ final class LibraryViewModel {
     private let clock: any Clock
     private let context: ModelContext
     private let inspiration: PromptService
+    private struct ThumbnailCacheKey: Hashable {
+        let cacheVersion: Int = 2
+        let dayKey: String
+        let originalName: String
+        let adjustmentsData: Data?
+        let maxPixelSize: Int
+    }
+
     private var visibleMonthPrefix: String
     private var previewSource: Data?
     private var previewVersion = 0
     private var refreshVersion = 0
     private var editHistory: PhotoEditHistory?
+    private var thumbnailCache: [ThumbnailCacheKey: Data] = [:]
 
     var entries: [String: CalendarEntry] = [:]
     var selectedImage: Data?
@@ -240,13 +249,31 @@ final class LibraryViewModel {
                             state = .revealed
                         }
                         if state == .revealed && record.dayKey.hasPrefix(visibleMonthPrefix) {
-                            if let source = try? await storage.image(named: artwork.thumbnailName, thumbnail: true) {
-                                let savedAdjustments = artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }
-                                if let savedAdjustments, savedAdjustments != ImageAdjustments() {
-                                    thumbnail = (try? await processing.render(original: source, adjustments: savedAdjustments)) ?? source
+                            let targetPixelSize = 240
+                            let cacheKey = ThumbnailCacheKey(
+                                dayKey: record.dayKey,
+                                originalName: artwork.originalName,
+                                adjustmentsData: artwork.adjustmentsData,
+                                maxPixelSize: targetPixelSize
+                            )
+                            if let cached = thumbnailCache[cacheKey] {
+                                thumbnail = cached
+                            } else if let source = try? await storage.image(named: artwork.thumbnailName, thumbnail: true) {
+                                let savedAdjustments = artwork.adjustmentsData.flatMap {
+                                    try? JSONDecoder().decode(ImageAdjustments.self, from: $0)
+                                } ?? ImageAdjustments()
+                                let rendered: Data
+                                if savedAdjustments != ImageAdjustments() {
+                                    rendered = (try? await processing.renderCalendarThumbnail(
+                                        original: source,
+                                        adjustments: savedAdjustments,
+                                        maxPixelSize: CGFloat(targetPixelSize)
+                                    )) ?? source
                                 } else {
-                                    thumbnail = source
+                                    rendered = source
                                 }
+                                thumbnailCache[cacheKey] = rendered
+                                thumbnail = rendered
                             }
                         }
                     } else {
@@ -461,6 +488,7 @@ final class LibraryViewModel {
         guard let artwork = selectedArtwork else { return }
         do {
             try artworks.markDeleted(artwork, at: clock.now)
+            thumbnailCache = thumbnailCache.filter { $0.key.dayKey != artwork.dayKey }
             try gate.markDeleted(dayKey: artwork.dayKey)
             try await storage.delete(SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             selectedArtwork = nil

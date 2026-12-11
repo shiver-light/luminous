@@ -1727,6 +1727,110 @@ final class LuminousTests: XCTestCase {
         XCTAssertNotEqual(renderedCustom, renderedDefault)
     }
 
+    @MainActor func testCalendarGridMetricsAndThumbnailGeneration() async throws {
+        // Verify 7-column layout metrics across small, medium, and large iPhone widths
+        for width in [CGFloat(375), CGFloat(393), CGFloat(430)] {
+            let m = CalendarGridMetrics.compute(containerWidth: width)
+            let totalGridWidth = m.cellWidth * 7 + m.columnSpacing * 6
+            XCTAssertLessThanOrEqual(totalGridWidth, width - LuminousSpacing.large * 2 + 0.01)
+            XCTAssertGreaterThan(m.thumbnailSize, 20)
+            XCTAssertLessThanOrEqual(m.thumbnailSize, m.cellWidth - 6 + 0.01)
+            XCTAssertLessThanOrEqual(m.thumbnailSize, m.cellHeight - m.dateHeaderHeight - 6 + 0.01)
+        }
+
+        let source = FilmLabView.makeSamplePhotoData()
+        let service = ImageProcessingService()
+        for preset in [CameraFilmPreset.original, .polaroidSX70, .polaroid600, .polaroidSpectra, .polaroidType669] {
+            let thumbData = try await service.renderCalendarThumbnail(
+                original: source,
+                adjustments: preset.adjustments,
+                maxPixelSize: 240
+            )
+            let img = try XCTUnwrap(UIImage(data: thumbData))
+            XCTAssertLessThanOrEqual(max(img.size.width, img.size.height), 241)
+            if let template = preset.filmProfile?.paperTemplate {
+                // Must be borderless imaging area, NOT full paper output dimensions
+                XCTAssertNotEqual(Int(img.size.width), template.outputWidth)
+                XCTAssertEqual(img.size.width / img.size.height, template.imageAspectRatio, accuracy: 0.03)
+            }
+        }
+
+        // Verify fallback imaging extraction from pre-composited paper
+        let fullPaper = try FilmEngine.shared.render(
+            data: source,
+            profile: FilmProfileCatalog.polaroid600,
+            seed: 42,
+            quality: .fullResolution(includePaper: true)
+        )
+        let extracted = ImageProcessingService.extractImagingArea(
+            from: fullPaper,
+            template: FilmProfileCatalog.classicPaper600
+        )
+        let extractedImg = try XCTUnwrap(extracted.flatMap(UIImage.init(data:)))
+        XCTAssertEqual(Int(extractedImg.size.width), FilmProfileCatalog.classicPaper600.imageWidth)
+        XCTAssertEqual(Int(extractedImg.size.height), FilmProfileCatalog.classicPaper600.imageHeight)
+    }
+
+    @MainActor func testCalendarMixedTypesOffscreenRendering() async throws {
+        let outDir = URL(fileURLWithPath: "/tmp/luminous-calendar-previews")
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+        let service = ImageProcessingService()
+        let baseData = FilmLabView.makeSamplePhotoData()
+        let presets: [CameraFilmPreset] = [.original, .polaroidSX70, .polaroid600, .polaroidSpectra, .polaroidType669]
+        var thumbs: [UIImage] = []
+        for p in presets {
+            let data = try await service.renderCalendarThumbnail(original: baseData, adjustments: p.adjustments, maxPixelSize: 240)
+            thumbs.append(try XCTUnwrap(UIImage(data: data)))
+        }
+
+        for (label, width) in [("se", CGFloat(375)), ("promax", CGFloat(430))] {
+            let metrics = CalendarGridMetrics.compute(containerWidth: width)
+            let row1 = HStack(spacing: metrics.columnSpacing) {
+                ForEach(0..<7, id: \.self) { col in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(col + 10)")
+                            .font(LuminousTypography.eyebrow.monospacedDigit())
+                            .foregroundStyle(LuminousTheme.ink)
+                            .frame(height: metrics.dateHeaderHeight, alignment: .leading)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 2)
+
+                        Group {
+                            if col < thumbs.count {
+                                Image(uiImage: thumbs[col])
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: metrics.thumbnailSize, height: metrics.thumbnailSize)
+                                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                            } else if col == 5 {
+                                Image(systemName: "film")
+                                    .font(.system(size: 13, weight: .light))
+                                    .foregroundStyle(LuminousTheme.muted)
+                            } else {
+                                Color.clear
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .padding(.bottom, 2)
+                    }
+                    .frame(width: metrics.cellWidth, height: metrics.cellHeight)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.vertical, 16)
+            .frame(width: width)
+            .background(LuminousTheme.paper)
+
+            let renderer = ImageRenderer(content: row1)
+            renderer.scale = 2.0
+            let rendered = try XCTUnwrap(renderer.uiImage)
+            try XCTUnwrap(rendered.pngData()).write(to: outDir.appendingPathComponent("calendar-mixed-\(label).png"))
+        }
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {

@@ -10,7 +10,6 @@ struct ContentView: View {
     var settingsViewModel: SettingsViewModel?
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = 0
-    @State private var cameraResetVersion = 0
     @State private var calendarNavigation = CalendarMonthNavigation()
     private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -26,15 +25,18 @@ struct ContentView: View {
             NavigationStack { CameraView(viewModel: cameraViewModel, theme: viewModel?.prompt,
                                        mode: viewModel?.mode ?? .serendipity,
                                        onReturn: { selection = 0 })
-                .id(cameraResetVersion)
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0)) }
                 .tabItem { Label("快门", systemImage: "camera") }.tag(1)
                 .toolbar(.hidden, for: .tabBar)
             NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation,
                                              onDebugReset: {
-                                                 cameraResetVersion += 1
+                                                 #if DEBUG
+                                                 CameraDebugTrace.record("content debug reset callback")
+                                                 cameraViewModel?.invalidateAfterDebugReset()
+                                                 #endif
                                                  await refreshStatus()
+                                                 if selection == 1 { await cameraViewModel?.prepare() }
                                              })
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0))
@@ -44,7 +46,12 @@ struct ContentView: View {
         }
         .tint(LuminousTheme.forest)
         .toolbar(.hidden, for: .tabBar)
-        .onChange(of: selection) { _, _ in Task { await refreshStatus() } }
+        .onChange(of: selection) { _, newSelection in
+            #if DEBUG
+            CameraDebugTrace.record("tab selected=\(newSelection)")
+            #endif
+            Task { await refreshStatus() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {
@@ -54,7 +61,14 @@ struct ContentView: View {
             }
             if phase == .background { cameraViewModel?.camera.stop() }
         }
-        .onReceive(refreshTimer) { _ in Task { await refreshStatus() } }
+        .onReceive(refreshTimer) { _ in
+            Task {
+                await refreshStatus()
+                if selection == 1, cameraViewModel?.todayState == .pendingReveal {
+                    await cameraViewModel?.prepare()
+                }
+            }
+        }
     }
 
     private var floatingBar: some View {
@@ -70,9 +84,6 @@ struct ContentView: View {
         calendarNavigation.syncWithClock()
         await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
         await viewModel?.refresh()
-        if selection == 1, cameraViewModel?.todayState == .pendingReveal {
-            await cameraViewModel?.prepare()
-        }
     }
 }
 
@@ -505,6 +516,37 @@ private enum DebugEasterEggAction: Equatable {
 }
 #endif
 
+struct CalendarGridMetrics: Equatable {
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
+    let columnSpacing: CGFloat
+    let dateHeaderHeight: CGFloat
+    let thumbnailSize: CGFloat
+
+    static func compute(
+        containerWidth: CGFloat,
+        horizontalPadding: CGFloat = LuminousSpacing.large * 2,
+        columnSpacing: CGFloat = LuminousSpacing.unit
+    ) -> CalendarGridMetrics {
+        let availableWidth = max(containerWidth - horizontalPadding, 200)
+        let totalSpacing = columnSpacing * 6
+        let cellWidth = floor((availableWidth - totalSpacing) / 7.0)
+        let dateHeaderHeight: CGFloat = 15
+        let innerPadding: CGFloat = 3
+        let cellHeight = max(56, floor(cellWidth * 1.28))
+        let maxThumbW = max(20, cellWidth - innerPadding * 2)
+        let maxThumbH = max(20, cellHeight - dateHeaderHeight - innerPadding * 2)
+        let thumbnailSize = floor(min(maxThumbW, maxThumbH))
+        return CalendarGridMetrics(
+            cellWidth: cellWidth,
+            cellHeight: cellHeight,
+            columnSpacing: columnSpacing,
+            dateHeaderHeight: dateHeaderHeight,
+            thumbnailSize: thumbnailSize
+        )
+    }
+}
+
 private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
     @Binding var navigation: CalendarMonthNavigation
@@ -522,8 +564,10 @@ private struct CalendarScreen: View {
     private var layout: MonthLayout { MonthLayout(containing: navigation.selectedDate, calendar: navigation.calendar) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: LuminousSpacing.medium) {
+        GeometryReader { geometry in
+            let metrics = CalendarGridMetrics.compute(containerWidth: geometry.size.width)
+            ScrollView {
+                VStack(spacing: LuminousSpacing.medium) {
             HStack(spacing: 0) {
                 Button { shiftMonth(-1) } label: {
                     Image(systemName: "chevron.left").frame(width: 44, height: 44)
@@ -556,7 +600,7 @@ private struct CalendarScreen: View {
             .foregroundStyle(LuminousTheme.ink)
 
             ZStack(alignment: .top) {
-                calendarGrid
+                calendarGrid(metrics: metrics)
                     .id(navigation.selected)
                 if isPickerOpen {
                     Color.black.opacity(0.001)
@@ -574,6 +618,7 @@ private struct CalendarScreen: View {
             .padding(.top, LuminousSpacing.small)
             .padding(.bottom, LuminousSpacing.extraLarge)
             .frame(maxWidth: .infinity)
+            }
         }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
             guard !isPickerOpen, abs(value.translation.width) > abs(value.translation.height) * 1.2 else { return }
@@ -619,24 +664,24 @@ private struct CalendarScreen: View {
         #endif
     }
 
-    @MainActor private var calendarGrid: some View {
+    @MainActor private func calendarGrid(metrics: CalendarGridMetrics) -> some View {
         VStack(spacing: LuminousSpacing.small) {
-            HStack(spacing: LuminousSpacing.unit) {
+            HStack(spacing: metrics.columnSpacing) {
                 ForEach(0..<7) { index in
                     Text(layout.weekdaySymbols[index])
                         .font(LuminousTypography.eyebrow)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: metrics.cellWidth)
                 }
             }
             ForEach(0..<((layout.leadingBlankCount + layout.dayCount + 6) / 7), id: \.self) { week in
-                HStack(spacing: LuminousSpacing.unit) {
+                HStack(spacing: metrics.columnSpacing) {
                     ForEach(0..<7, id: \.self) { column in
                         let day = week * 7 + column - layout.leadingBlankCount + 1
                         if (1...layout.dayCount).contains(day) {
-                            dayCell(day).frame(maxWidth: .infinity)
+                            dayCell(day, metrics: metrics)
                         } else {
-                            Color.clear.frame(maxWidth: .infinity).frame(height: 56)
+                            Color.clear.frame(width: metrics.cellWidth, height: metrics.cellHeight)
                         }
                     }
                 }
@@ -644,33 +689,50 @@ private struct CalendarScreen: View {
         }
     }
 
-    @MainActor @ViewBuilder private func dayCell(_ day: Int) -> some View {
+    @MainActor @ViewBuilder private func dayCell(_ day: Int, metrics: CalendarGridMetrics) -> some View {
         let date = layout.date(for: day)!
         let key = DayKeyProvider().key(for: date)
         let entry = viewModel?.entries[key]
-        let cell = ZStack(alignment: .topLeading) {
+        let cell = VStack(alignment: .leading, spacing: 2) {
+            Text("\(day)")
+                .font(LuminousTypography.eyebrow.monospacedDigit())
+                .foregroundStyle(LuminousTheme.ink)
+                .frame(height: metrics.dateHeaderHeight, alignment: .leading)
+                .padding(.horizontal, 4)
+                .padding(.top, 2)
+
+            Group {
                 if let data = entry?.thumbnail, let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else {
-                    RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss)
-                }
-                Text("\(day)")
-                    .font(LuminousTypography.eyebrow)
-                    .foregroundStyle(LuminousTheme.ink)
-                    .padding(4)
-                    .background(LuminousTheme.paper.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
-                if entry?.state == .pendingReveal {
-                    Image(systemName: "film").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: metrics.thumbnailSize, height: metrics.thumbnailSize)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                } else if entry?.state == .pendingReveal {
+                    Image(systemName: "film")
+                        .font(.system(size: 13, weight: .light))
+                        .foregroundStyle(LuminousTheme.muted)
                 } else if entry?.state == .deleted {
-                    Image(systemName: "trash").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Image(systemName: "trash")
+                        .font(.system(size: 13, weight: .light))
+                        .foregroundStyle(LuminousTheme.muted)
                 } else if entry?.state == .failedConsumed {
-                    Image(systemName: "exclamationmark.triangle").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 13, weight: .light))
+                        .foregroundStyle(LuminousTheme.muted)
                 } else if entry == nil && navigation.calendar.isDate(date, inSameDayAs: navigation.now) {
-                    Image(systemName: "camera").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Image(systemName: "camera")
+                        .font(.system(size: 13, weight: .light))
+                        .foregroundStyle(LuminousTheme.muted)
+                } else {
+                    Color.clear
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .padding(.bottom, 2)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 56)
+        .frame(width: metrics.cellWidth, height: metrics.cellHeight)
+        .background(RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         #if DEBUG
         if DebugEasterEggTapTracker.triggerKeys.contains(key) {
@@ -678,7 +740,7 @@ private struct CalendarScreen: View {
                 if debugTaps.register(dayKey: key) { showingDebugMenu = true }
             } label: { cell }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(navigation.calendar.component(.year, from: date))年\(navigation.calendar.component(.month, from: date))月\(day)日")
+                .accessibilityLabel(Text(verbatim: "\(navigation.calendar.component(.year, from: date))年\(navigation.calendar.component(.month, from: date))月\(day)日"))
                 .accessibilityValue("已点击\(debugTaps.count)次")
         } else {
             NavigationLink {
