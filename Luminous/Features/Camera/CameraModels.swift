@@ -62,8 +62,11 @@ enum CameraTimerOption: Int, CaseIterable, Sendable {
 }
 
 enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
+    case polaroidSX70
+    case polaroid600
+    case polaroidSpectra
+    case polaroidType669
     case original
-    case classic600
     case warmFilm
     case coolFilm
     case monochrome
@@ -71,12 +74,27 @@ enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
     case vintage
     case highContrast
 
+    private static let defaultsKey = "selectedFilmStockPreset"
+
+    static func loadSaved(defaults: UserDefaults = .standard) -> CameraFilmPreset {
+        guard let raw = defaults.string(forKey: defaultsKey) else { return .polaroid600 }
+        if raw == "classic600" { return .polaroid600 }
+        return CameraFilmPreset(rawValue: raw) ?? .polaroid600
+    }
+
+    static func save(_ preset: CameraFilmPreset, defaults: UserDefaults = .standard) {
+        defaults.set(preset.rawValue, forKey: defaultsKey)
+    }
+
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .polaroidSX70: "SX-70"
+        case .polaroid600: "600"
+        case .polaroidSpectra: "Spectra"
+        case .polaroidType669: "Type 669"
         case .original: "原色"
-        case .classic600: "Classic 600"
         case .warmFilm: "暖调胶片"
         case .coolFilm: "冷调胶片"
         case .monochrome: "黑白"
@@ -86,31 +104,66 @@ enum CameraFilmPreset: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var subtitle: String {
+        switch self {
+        case .polaroidSX70: "Soft & Timeless"
+        case .polaroid600: "Warm & Classic"
+        case .polaroidSpectra: "Wide & Cinematic"
+        case .polaroidType669: "Soft & Organic"
+        case .original: "Natural"
+        case .warmFilm: "Warm"
+        case .coolFilm: "Cool"
+        case .monochrome: "B&W"
+        case .muted: "Muted"
+        case .vintage: "Vintage"
+        case .highContrast: "Contrast"
+        }
+    }
+
+    var stockBadgeText: String {
+        if let profile = filmProfile {
+            return profile.stockBadgeText
+        }
+        return title
+    }
+
     var filmProfile: FilmProfile? {
         switch self {
-        case .classic600: FilmProfileCatalog.classic600
+        case .polaroidSX70: FilmProfileCatalog.sx70
+        case .polaroid600: FilmProfileCatalog.polaroid600
+        case .polaroidSpectra: FilmProfileCatalog.spectra
+        case .polaroidType669: FilmProfileCatalog.type669
         default: nil
         }
     }
 
     var adjustments: ImageAdjustments {
         switch self {
+        case .polaroidSX70, .polaroid600, .polaroidSpectra, .polaroidType669:
+            let profile = filmProfile!
+            return ImageAdjustments(
+                filmProfileID: profile.id,
+                filmProfileVersion: profile.version,
+                paperProfileID: profile.paperTemplate?.id,
+                paperProfileVersion: profile.version,
+                filmSeed: nil,
+                developmentDurationSeconds: profile.paperTemplate?.simulatedDevelopmentSeconds,
+                renderedParametersSnapshot: profile
+            )
         case .original:
-            ImageAdjustments()
-        case .classic600:
-            ImageAdjustments(filmProfileID: FilmProfileCatalog.classic600.id, filmSeed: nil)
+            return ImageAdjustments()
         case .warmFilm:
-            ImageAdjustments(film: true, exposure: 0.05, contrast: 1.05, saturation: 1.08, warmth: 0.35, highlights: 0.92, shadows: 0.06)
+            return ImageAdjustments(film: true, exposure: 0.05, contrast: 1.05, saturation: 1.08, warmth: 0.35, highlights: 0.92, shadows: 0.06)
         case .coolFilm:
-            ImageAdjustments(film: true, exposure: 0.0, contrast: 1.06, saturation: 0.92, warmth: -0.35, highlights: 0.95, shadows: 0.04)
+            return ImageAdjustments(film: true, exposure: 0.0, contrast: 1.06, saturation: 0.92, warmth: -0.35, highlights: 0.95, shadows: 0.04)
         case .monochrome:
-            ImageAdjustments(film: false, exposure: 0.0, contrast: 1.18, saturation: 0.0, warmth: 0.0, sharpness: 0.15, highlights: 0.95, shadows: 0.05)
+            return ImageAdjustments(film: false, exposure: 0.0, contrast: 1.18, saturation: 0.0, warmth: 0.0, sharpness: 0.15, highlights: 0.95, shadows: 0.05)
         case .muted:
-            ImageAdjustments(film: false, exposure: 0.04, contrast: 0.94, saturation: 0.72, warmth: 0.05, highlights: 0.9, shadows: 0.1)
+            return ImageAdjustments(film: false, exposure: 0.04, contrast: 0.94, saturation: 0.72, warmth: 0.05, highlights: 0.9, shadows: 0.1)
         case .vintage:
-            ImageAdjustments(film: true, exposure: -0.05, contrast: 0.96, saturation: 0.85, warmth: 0.25, highlights: 0.85, shadows: 0.12)
+            return ImageAdjustments(film: true, exposure: -0.05, contrast: 0.96, saturation: 0.85, warmth: 0.25, highlights: 0.85, shadows: 0.12)
         case .highContrast:
-            ImageAdjustments(film: false, exposure: 0.0, contrast: 1.28, saturation: 1.05, warmth: 0.0, sharpness: 0.2, highlights: 1.0, shadows: -0.1)
+            return ImageAdjustments(film: false, exposure: 0.0, contrast: 1.28, saturation: 1.05, warmth: 0.0, sharpness: 0.2, highlights: 1.0, shadows: -0.1)
         }
     }
 }
@@ -240,7 +293,7 @@ struct CameraControlState: Equatable, Sendable {
     var zoomDisplayFactor: CGFloat = 1.0
     var evBias: Float = 0.0
     var aeAfLocked = false
-    var filmPreset: CameraFilmPreset = .original
+    var filmPreset: CameraFilmPreset = CameraFilmPreset.loadSaved()
 
     var isAutoWhiteBalance = true
     var whiteBalanceKelvin: Float = 5500

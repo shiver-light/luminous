@@ -1692,6 +1692,41 @@ final class LuminousTests: XCTestCase {
         )
     }
 
+    func testFilmStockPersistenceAndHistoricalSnapshotPreservation() async throws {
+        let suite = "luminous.filmstock.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertEqual(CameraFilmPreset.loadSaved(defaults: defaults), .polaroid600)
+        defaults.set("classic600", forKey: "selectedFilmStockPreset")
+        XCTAssertEqual(CameraFilmPreset.loadSaved(defaults: defaults), .polaroid600)
+
+        CameraFilmPreset.save(.polaroidSpectra, defaults: defaults)
+        XCTAssertEqual(CameraFilmPreset.loadSaved(defaults: defaults), .polaroidSpectra)
+
+        // Verify historical adjustments snapshot preserves exact parameters independent of catalog
+        var customSnapshot = FilmProfileCatalog.sx70
+        customSnapshot.saturation = 0.55
+        let adj = ImageAdjustments(
+            filmProfileID: customSnapshot.id,
+            filmProfileVersion: customSnapshot.version,
+            paperProfileID: customSnapshot.paperTemplate?.id,
+            paperProfileVersion: customSnapshot.version,
+            filmSeed: 777,
+            developmentDurationSeconds: 60,
+            renderedParametersSnapshot: customSnapshot
+        )
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 180)).jpegData(withCompressionQuality: 0.9) { ctx in
+            UIColor(red: 0.25, green: 0.65, blue: 0.45, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 240, height: 180))
+        }
+        let service = ImageProcessingService()
+        let renderedCustom = try await service.render(original: source, adjustments: adj)
+        let defaultAdj = CameraFilmPreset.polaroidSX70.adjustments
+        let renderedDefault = try await service.render(original: source, adjustments: defaultAdj)
+        XCTAssertNotEqual(renderedCustom, renderedDefault)
+    }
+
     func testPerformanceExample() throws {
         // This is an example of a performance test case.
         self.measure {

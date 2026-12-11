@@ -228,6 +228,11 @@ struct CameraView: View {
                             showFocusReticle(at: layerPoint, persistent: true)
                         }
                     )
+                    LuminousCameraTheme.background
+                        .opacity(viewModel.isSwitchingCamera ? 1 : 0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: viewModel.isSwitchingCamera)
 
                     CameraOverlayView(
                         gridEnabled: viewModel.controls.gridEnabled,
@@ -249,9 +254,14 @@ struct CameraView: View {
                 .aspectRatio(viewModel.controls.filmPreset.filmProfile?.paperTemplate?.imageAspectRatio, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(LuminousCameraTheme.divider.opacity(0.65), lineWidth: 0.8)
+                }
             } else if let data = viewModel?.imageData, let image = UIImage(data: data) {
                 InstantRevealPhotoView(
                     image: image,
+                    profile: viewModel?.controls.filmPreset.filmProfile,
                     developStartAt: instantDevelopAnimation && !reduceMotion ? viewModel?.instantDevelopStartAt : nil
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -368,7 +378,7 @@ struct CameraView: View {
 
             parameterEntryButton(
                 title: "FILM",
-                value: viewModel.controls.filmPreset.title,
+                value: viewModel.controls.filmPreset.stockBadgeText,
                 highlighted: viewModel.controls.activePanel == .film || viewModel.controls.filmPreset != .original
             ) {
                 viewModel.togglePanel(.film)
@@ -447,39 +457,13 @@ struct CameraView: View {
             )
 
         case .film:
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(CameraFilmPreset.allCases) { preset in
-                        let selected = viewModel.controls.filmPreset == preset
-                        Button {
-                            selectionFeedback.selectionChanged()
-                            viewModel.setFilmPreset(preset)
-                        } label: {
-                            VStack(spacing: 6) {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(filmSwatchColor(preset))
-                                    .frame(width: 48, height: 48)
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .strokeBorder(
-                                                selected ? LuminousCameraTheme.accent : LuminousCameraTheme.divider,
-                                                lineWidth: selected ? 1.5 : 0.8
-                                            )
-                                    }
-                                Text(preset.title)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(selected ? LuminousCameraTheme.accent : LuminousCameraTheme.secondaryText)
-                            }
-                            .frame(minWidth: 52, minHeight: 68)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("胶片滤镜：\(preset.title)")
-                        .accessibilityAddTraits(selected ? [.isSelected] : [])
-                    }
+            FilmStockSelectorPanel(
+                selectedPreset: viewModel.controls.filmPreset,
+                onSelect: { preset in
+                    selectionFeedback.selectionChanged()
+                    viewModel.setFilmPreset(preset)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-            }
+            )
             .background(LuminousCameraTheme.background)
 
         case .advanced:
@@ -785,36 +769,227 @@ struct CameraView: View {
         let maxLabel = String(format: "%.1f", Double(caps.maxDisplayZoom))
         return [minLabel, midLabel, maxLabel]
     }
+}
 
-    private func filmSwatchColor(_ preset: CameraFilmPreset) -> Color {
-        switch preset {
-        case .original: Color(red: 46 / 255, green: 49 / 255, blue: 46 / 255)
-        case .classic600: Color(red: 246 / 255, green: 243 / 255, blue: 235 / 255)
-        case .warmFilm: Color(red: 140 / 255, green: 108 / 255, blue: 74 / 255)
-        case .coolFilm: Color(red: 76 / 255, green: 98 / 255, blue: 116 / 255)
-        case .monochrome: Color(red: 72 / 255, green: 72 / 255, blue: 72 / 255)
-        case .muted: Color(red: 104 / 255, green: 108 / 255, blue: 100 / 255)
-        case .vintage: Color(red: 118 / 255, green: 98 / 255, blue: 76 / 255)
-        case .highContrast: Color(red: 28 / 255, green: 28 / 255, blue: 28 / 255)
+@MainActor
+private final class FilmStockPreviewCache {
+    static let shared = FilmStockPreviewCache()
+    private var cache: [CameraFilmPreset: UIImage] = [:]
+    private let sampleData: Data = {
+        let size = CGSize(width: 300, height: 240)
+        return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.9) { ctx in
+            let cg = ctx.cgContext
+            let skyColors = [UIColor(red: 0.28, green: 0.50, blue: 0.76, alpha: 1).cgColor,
+                             UIColor(red: 0.80, green: 0.87, blue: 0.93, alpha: 1).cgColor] as CFArray
+            if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: skyColors, locations: [0, 1]) {
+                cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 0, y: 125), options: [])
+            }
+            UIColor(red: 0.22, green: 0.36, blue: 0.24, alpha: 1).setFill()
+            cg.fill(CGRect(x: 0, y: 125, width: 300, height: 115))
+            UIColor(red: 0.84, green: 0.65, blue: 0.54, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: 115, y: 65, width: 70, height: 70))
+        }
+    }()
+
+    func image(for preset: CameraFilmPreset) -> UIImage? {
+        cache[preset]
+    }
+
+    func preloadAllIfNeeded() async {
+        for preset in CameraFilmPreset.allCases where cache[preset] == nil {
+            let data = sampleData
+            let rendered: UIImage? = await Task.detached(priority: .utility) {
+                if let profile = preset.filmProfile {
+                    if let out = try? FilmEngine.shared.render(
+                        data: data,
+                        profile: profile,
+                        seed: 1981,
+                        quality: .preview(maxDimension: 180, includePaper: true)
+                    ) {
+                        return UIImage(data: out)
+                    }
+                } else {
+                    let processor = ImageProcessingService()
+                    let adj = preset.adjustments
+                    if adj == ImageAdjustments() {
+                        return UIImage(data: data)
+                    }
+                    if let out = try? await processor.render(original: data, adjustments: adj) {
+                        return UIImage(data: out)
+                    }
+                }
+                return nil
+            }.value
+            if let rendered {
+                cache[preset] = rendered
+            }
         }
     }
 }
 
+@MainActor
+private struct FilmStockSelectorPanel: View {
+    let selectedPreset: CameraFilmPreset
+    let onSelect: (CameraFilmPreset) -> Void
+    @State private var loadedCount = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("FILM STOCK")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .tracking(1.2)
+                    .foregroundStyle(LuminousCameraTheme.primaryText)
+                Spacer()
+                Text("Polaroid Classics")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(LuminousCameraTheme.secondaryText)
+            }
+            .padding(.horizontal, 14)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .bottom, spacing: 14) {
+                    ForEach(CameraFilmPreset.allCases) { preset in
+                        let selected = selectedPreset == preset
+                        Button {
+                            onSelect(preset)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Group {
+                                    if let img = FilmStockPreviewCache.shared.image(for: preset) {
+                                        Image(uiImage: img)
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(height: 62)
+                                    } else {
+                                        Rectangle()
+                                            .fill(LuminousCameraTheme.divider.opacity(0.35))
+                                            .frame(width: 54, height: 62)
+                                    }
+                                }
+                                .overlay(alignment: .bottom) {
+                                    Rectangle()
+                                        .fill(selected ? LuminousCameraTheme.accent : Color.clear)
+                                        .frame(height: 1.5)
+                                }
+
+                                Text(preset.title)
+                                    .font(.system(size: 11, weight: selected ? .medium : .regular))
+                                    .foregroundStyle(selected ? LuminousCameraTheme.accent : LuminousCameraTheme.primaryText)
+                                    .lineLimit(1)
+
+                                Text(preset.subtitle)
+                                    .font(.system(size: 9.5))
+                                    .foregroundStyle(LuminousCameraTheme.secondaryText)
+                                    .lineLimit(1)
+                            }
+                            .frame(minWidth: 56, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("胶片滤镜：\(preset.title)")
+                        .accessibilityAddTraits(selected ? [.isSelected] : [])
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+            }
+            .id(loadedCount)
+        }
+        .padding(.top, 8)
+        .task {
+            await FilmStockPreviewCache.shared.preloadAllIfNeeded()
+            loadedCount += 1
+        }
+    }
+}
+
+@MainActor
 private struct InstantRevealPhotoView: View {
     let image: UIImage
+    let profile: FilmProfile?
     let developStartAt: Date?
     @State private var skipped = false
+    @State private var peeled = false
+    @State private var peelOffset: CGFloat = 0
+
+    private var durationSeconds: Double {
+        Double(profile?.paperTemplate?.simulatedDevelopmentSeconds ?? 45)
+    }
+
+    private var isPeelApart: Bool {
+        profile?.paperTemplate?.templateKind == .peelApart
+    }
 
     var body: some View {
         if let developStartAt, !skipped {
             TimelineView(.animation(minimumInterval: 0.25)) { context in
                 let elapsed = max(0, context.date.timeIntervalSince(developStartAt))
-                let progress = min(1.0, elapsed / 60.0)
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .opacity(0.15 + 0.85 * progress)
-                    .saturation(0.2 + 0.8 * progress)
+                let progress = min(1.0, elapsed / max(durationSeconds, 1))
+
+                if isPeelApart && !peeled {
+                    ZStack {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color(red: 0.24, green: 0.24, blue: 0.22))
+                            .overlay {
+                                VStack(spacing: 10) {
+                                    Image(systemName: progress >= 1.0 ? "hand.draw" : "hourglass")
+                                        .font(.system(size: 24, weight: .light))
+                                        .foregroundStyle(LuminousCameraTheme.accent)
+                                    Text(progress >= 1.0 ? "滑动或轻点揭开相纸" : "Type 669 显影中 · \(max(0, Int((durationSeconds - elapsed).rounded())))s")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(LuminousCameraTheme.primaryText)
+                                    Button("跳过显影动画") {
+                                        skipped = true
+                                        peeled = true
+                                    }
+                                    .font(.caption2)
+                                    .foregroundStyle(LuminousCameraTheme.secondaryText)
+                                    .padding(.top, 4)
+                                }
+                            }
+                            .offset(x: peelOffset)
+                            .opacity(Double(max(0.2, 1.0 - abs(peelOffset) / 260.0)))
+                            .gesture(
+                                DragGesture(minimumDistance: 12)
+                                    .onChanged { val in
+                                        peelOffset = min(0, val.translation.width)
+                                    }
+                                    .onEnded { val in
+                                        if val.translation.width < -70 || val.translation.height < -60 {
+                                            withAnimation(.easeOut(duration: 0.25)) {
+                                                peeled = true
+                                            }
+                                        } else {
+                                            withAnimation(.easeOut(duration: 0.2)) {
+                                                peelOffset = 0
+                                            }
+                                        }
+                                    }
+                            )
+                            .onTapGesture {
+                                if progress >= 1.0 {
+                                    withAnimation(.easeOut(duration: 0.25)) {
+                                        peeled = true
+                                    }
+                                }
+                            }
+                    }
+                } else {
+                    ZStack {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .opacity(0.18 + 0.82 * progress)
+                            .saturation(0.25 + 0.75 * progress)
+                            .overlay {
+                                Color(red: 0.92, green: 0.91, blue: 0.88)
+                                    .opacity(max(0, 0.72 * (1.0 - progress)))
+                            }
+                    }
                     .overlay(alignment: .bottom) {
                         if progress < 1.0 {
                             Button("跳过显影动画") {
@@ -825,6 +1000,7 @@ private struct InstantRevealPhotoView: View {
                             .padding(.vertical, 6)
                         }
                     }
+                }
             }
         } else {
             Image(uiImage: image)

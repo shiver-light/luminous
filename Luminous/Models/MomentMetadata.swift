@@ -237,6 +237,7 @@ struct CameraEXIFMetadata: Codable, Equatable, Sendable {
 struct FilmArchiveMetadata: Codable, Equatable, Sendable {
     var capturedFilmName: String?
     var currentFilmName: String?
+    var paperTemplateName: String? = nil
 }
 
 struct LocationMetadata: Codable, Equatable, Sendable {

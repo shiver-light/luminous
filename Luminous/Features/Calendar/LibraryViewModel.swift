@@ -485,6 +485,9 @@ final class LibraryViewModel {
     }
 
     private func resolvedFilmName(from adj: ImageAdjustments) -> String? {
+        if let snapshot = adj.renderedParametersSnapshot {
+            return snapshot.name
+        }
         if let profileID = adj.filmProfileID, let profile = FilmProfileCatalog.profile(id: profileID) {
             return profile.name
         }
@@ -506,23 +509,32 @@ final class LibraryViewModel {
     }
 
     @discardableResult func resetTodayForDebug() async -> Bool {
+        CameraDebugTrace.record("debug reset begin")
         let key = DayKeyProvider().key(for: clock.now)
         do {
             let artwork = try artworks.record(for: key)
             let record = try context.fetch(FetchDescriptor<ShutterRecord>(predicate: #Predicate { $0.dayKey == key })).first
+            if record?.state == .capturing || record?.state == .processing {
+                errorMessage = "今日照片仍在处理，请稍后重试。"
+                return false
+            }
             if let artwork { context.delete(artwork) }
             if let record { context.delete(record) }
             do { try context.save() }
             catch { context.rollback(); throw error }
+            CameraDebugTrace.record("debug reset database saved")
             if let artwork {
                 try await storage.deleteIfPresentForDebug(
                     SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             }
+            CameraDebugTrace.record("debug reset files removed")
             selectedArtwork = nil
             selectedImage = nil
             await refresh(visibleMonth: clock.now)
+            CameraDebugTrace.record("debug reset completed")
             return true
         } catch {
+            CameraDebugTrace.record("debug reset failed type=\(String(describing: type(of: error)))")
             errorMessage = "今日调试重置未完成，请检查作品与快门状态。"
             return false
         }

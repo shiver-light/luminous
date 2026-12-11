@@ -498,6 +498,9 @@ struct MomentArchiveView: View {
         if let film = currentFilmTitle {
             cells.append(("FILM", film))
         }
+        if let paper = moment.filmMetadata?.paperTemplateName {
+            cells.append(("PAPER", paper))
+        }
 
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), alignment: .leading)], alignment: .leading, spacing: 14) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, item in

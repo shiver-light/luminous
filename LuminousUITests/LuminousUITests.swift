@@ -192,8 +192,12 @@ final class LuminousUITests: XCTestCase {
 
         // Expand Film Presets
         filmButton.tap()
-        XCTAssertTrue(app.buttons["胶片滤镜：暖调胶片"].waitForExistence(timeout: 3))
-        app.buttons["胶片滤镜：暖调胶片"].tap()
+        XCTAssertTrue(app.staticTexts["FILM STOCK"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["胶片滤镜：SX-70"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["胶片滤镜：600"].exists)
+        XCTAssertTrue(app.buttons["胶片滤镜：Spectra"].exists)
+        XCTAssertTrue(app.buttons["胶片滤镜：Type 669"].exists)
+        app.buttons["胶片滤镜：SX-70"].tap()
         attachScreenshot(app, name: "camera-film-panel")
 
         // Expand Advanced Controls: WB -> ISO -> SHUTTER -> MF
@@ -324,13 +328,18 @@ final class LuminousUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         app.buttons["设置"].tap()
-        app.staticTexts["灵感模式"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["灵感模式"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "今日 · ")).firstMatch.exists)
-        let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "自选灵感，")).firstMatch
-        XCTAssertTrue(choice.waitForExistence(timeout: 5))
-        choice.tap()
-        XCTAssertTrue(app.staticTexts["明日生效 · 自选灵感"].exists)
+        let modeRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "灵感模式，当前为")).firstMatch
+        XCTAssertTrue(modeRow.waitForExistence(timeout: 5))
+        modeRow.tap()
+        XCTAssertTrue(app.staticTexts["灵感模式"].waitForExistence(timeout: 5))
+        let today = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "今日 · ")).firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        let targetTitle = today.label.contains("自选灵感") ? "随机灵感" : "自选灵感"
+        let target = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(targetTitle)，")).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        target.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "明日生效 · \(targetTitle)"))
+            .firstMatch.waitForExistence(timeout: 5))
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -348,11 +357,13 @@ final class LuminousUITests: XCTestCase {
         XCTAssertTrue(monthPicker.waitForExistence(timeout: 5))
         monthPicker.tap()
         app.buttons["选择年份"].tap()
-        for _ in 0..<3 { app.buttons["更早年份"].tap() }
-        app.buttons["1991"].tap()
+        let year = app.buttons["2023"]
+        XCTAssertTrue(year.waitForExistence(timeout: 5))
+        year.tap()
+        XCTAssertTrue(app.buttons["11月"].waitForExistence(timeout: 5))
         app.buttons["11月"].tap()
-        let trigger = app.buttons["1991年11月1日"]
-        XCTAssertTrue(trigger.waitForExistence(timeout: 5))
+        let trigger = app.buttons["2023年11月5日"]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 5), app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         for count in 1...9 {
             trigger.tap()
             XCTAssertEqual(trigger.value as? String, "已点击\(count)次")

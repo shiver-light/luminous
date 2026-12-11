@@ -18,6 +18,12 @@ final class CameraViewModel {
     private let inspiration: PromptService?
     private var didRecover = false
     private var countdownTask: Task<Void, Never>?
+    private var isPreparing = false
+    private var prepareRequested = false
+    private var cameraLifecycleVersion = 0
+    #if DEBUG
+    var previewOnlyForTests = false
+    #endif
 
     var isReady = false
     var isCapturing = false
@@ -55,6 +61,24 @@ final class CameraViewModel {
     }
 
     func prepare() async {
+        if isPreparing {
+            prepareRequested = true
+            return
+        }
+        isPreparing = true
+        repeat {
+            prepareRequested = false
+            await performPrepare()
+        } while prepareRequested
+        isPreparing = false
+    }
+
+    private func performPrepare() async {
+        let lifecycleVersion = cameraLifecycleVersion
+        #if DEBUG
+        CameraDebugTrace.record("prepare begin ready=\(isReady) state=\(todayState?.rawValue ?? "none")")
+        #endif
+        isReady = false
         do {
             imageData = nil
             todayState = nil
@@ -64,6 +88,9 @@ final class CameraViewModel {
             }
             let key = DayKeyProvider().key(for: clock.now)
             if let record = try gate.record(for: key) {
+                #if DEBUG
+                CameraDebugTrace.record("prepare existing shutter=\(record.state.rawValue)")
+                #endif
                 isReady = false
                 camera.stop()
                 motionLevel.stop()
@@ -98,7 +125,10 @@ final class CameraViewModel {
                 return
             }
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-debugCameraPreview") {
+            CameraDebugTrace.record("prepare no shutter; preflight next")
+            #endif
+            #if DEBUG
+            if previewOnlyForTests || ProcessInfo.processInfo.arguments.contains("-debugCameraPreview") {
                 let caps = CameraCapabilities(
                     position: .back,
                     minDisplayZoom: 0.5,
@@ -133,7 +163,18 @@ final class CameraViewModel {
             }
             #endif
             try await camera.preflight()
+            guard lifecycleVersion == cameraLifecycleVersion else {
+                camera.stop()
+                return
+            }
+            #if DEBUG
+            CameraDebugTrace.record("preflight completed")
+            #endif
             let caps = await camera.capabilities()
+            guard lifecycleVersion == cameraLifecycleVersion else {
+                camera.stop()
+                return
+            }
             capabilities = caps
             controls.resetForCameraSwitch(capabilities: caps)
             zoomFactor = controls.zoomDisplayFactor
@@ -150,10 +191,16 @@ final class CameraViewModel {
             }
             momentService.startSamplingIfNeeded()
         } catch CameraError.permissionDenied {
+            #if DEBUG
+            CameraDebugTrace.record("prepare permission denied")
+            #endif
             isReady = false
             permissionDenied = true
             status = "请在设置中允许使用相机。"
         } catch {
+            #if DEBUG
+            CameraDebugTrace.record("prepare failed type=\(String(describing: type(of: error)))")
+            #endif
             isReady = false
             status = "暂时无法确认今日快门状态，无法拍摄。"
         }
@@ -197,13 +244,35 @@ final class CameraViewModel {
     }
 
     func handleDisappearOrBackground() {
+        #if DEBUG
+        CameraDebugTrace.record("camera view disappeared or backgrounded")
+        #endif
         cancelCountdown()
+        cameraLifecycleVersion += 1
+        isReady = false
         motionLevel.stop()
         momentService.stopSampling()
         camera.stop()
     }
 
+    #if DEBUG
+    func invalidateAfterDebugReset() {
+        cancelCountdown()
+        cameraLifecycleVersion += 1
+        isReady = false
+        todayState = nil
+        imageData = nil
+        instantDevelopStartAt = nil
+        status = "正在重新配置相机…"
+        camera.stop()
+        CameraDebugTrace.record("camera state invalidated after debug reset")
+    }
+    #endif
+
     func capture() async {
+        #if DEBUG
+        CameraDebugTrace.record("capture begin ready=\(isReady) state=\(todayState?.rawValue ?? "none")")
+        #endif
         guard !isCapturing, !isSwitchingCamera else { return }
         isCapturing = true
         status = "正在收藏这一刻…"
@@ -215,6 +284,9 @@ final class CameraViewModel {
                 return
             }
             let (claim, data) = try await gate.capture(using: camera)
+            #if DEBUG
+            CameraDebugTrace.record("capture received day=\(claim.dayKey)")
+            #endif
             claimedDayKey = claim.dayKey
             let saved = try await storage.save(data: data)
             let revealAt = revealDate(after: claim.consumedAt)
@@ -230,7 +302,13 @@ final class CameraViewModel {
             let artwork = Artwork(dayKey: claim.dayKey, originalName: saved.originalName,
                                   thumbnailName: saved.thumbnailName, capturedAt: claim.consumedAt,
                                   revealAt: revealAt, archiveNumber: archiveNumber)
-            artwork.momentData = try? JSONEncoder().encode(snapshot.metadata)
+            var snapshotMetadata = snapshot.metadata
+            if let paperName = controls.filmPreset.filmProfile?.paperTemplate?.templateKind.displayName {
+                var filmMeta = snapshotMetadata.filmMetadata ?? FilmArchiveMetadata()
+                filmMeta.paperTemplateName = paperName
+                snapshotMetadata.filmMetadata = filmMeta
+            }
+            artwork.momentData = try? JSONEncoder().encode(snapshotMetadata)
             var selectedAdjustments = controls.filmPreset.adjustments
             if selectedAdjustments.filmProfileID != nil {
                 selectedAdjustments.filmSeed = UInt64.random(in: 1...UInt64.max)
@@ -281,6 +359,9 @@ final class CameraViewModel {
             motionLevel.stop()
             camera.stop()
         } catch {
+            #if DEBUG
+            CameraDebugTrace.record("capture failed type=\(String(describing: type(of: error)))")
+            #endif
             status = (error as? LocalizedError)?.errorDescription ?? "快门已按下，但作品未能成功保存。"
             let key = claimedDayKey ?? DayKeyProvider().key(for: clock.now)
             if (try? gate.record(for: key)) != nil {
@@ -375,6 +456,7 @@ final class CameraViewModel {
 
     func setFilmPreset(_ preset: CameraFilmPreset) {
         controls.filmPreset = preset
+        CameraFilmPreset.save(preset)
         camera.setLiveFilmPreset(preset)
     }
 
@@ -444,6 +526,8 @@ final class CameraViewModel {
             flashEnabled = controls.flashMode == .on
             camera.setZoom(displayFactor: zoomFactor)
             camera.setFlash(controls.flashMode.avMode)
+            // Keep the transition cover until the new input replaces the last preview frame.
+            try? await Task.sleep(for: .milliseconds(180))
         } catch {
             // Keep existing camera state if switch fails
         }
@@ -498,3 +582,22 @@ final class CameraViewModel {
         }
     }
 }
+
+#if DEBUG
+enum CameraDebugTrace {
+    private static let queue = DispatchQueue(label: "luminous.debug.camera.trace")
+
+    static func record(_ event: String) {
+        queue.async {
+            guard let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+            let url = directory.appendingPathComponent("camera-debug-trace.txt")
+            let timestamp = String(format: "%.3f", ProcessInfo.processInfo.systemUptime)
+            let line = Data("\(timestamp) \(event)\n".utf8)
+            var data = (try? Data(contentsOf: url)) ?? Data()
+            if data.count > 64 * 1_024 { data = Data() }
+            data.append(line)
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+}
+#endif

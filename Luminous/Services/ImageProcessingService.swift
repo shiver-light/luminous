@@ -13,7 +13,12 @@ struct ImageAdjustments: Codable, Equatable, Sendable {
     var highlights = 1.0
     var shadows = 0.0
     var filmProfileID: String? = nil
+    var filmProfileVersion: Int? = nil
+    var paperProfileID: String? = nil
+    var paperProfileVersion: Int? = nil
     var filmSeed: UInt64? = nil
+    var developmentDurationSeconds: Int? = nil
+    var renderedParametersSnapshot: FilmProfile? = nil
 }
 
 enum ImageProcessingError: Error { case invalidImage, renderingFailed }
@@ -36,7 +41,8 @@ actor ImageProcessingService {
 
     func render(original: Data, adjustments: ImageAdjustments) throws -> Data {
         try Task.checkCancellation()
-        if let profileID = adjustments.filmProfileID, let profile = FilmProfileCatalog.profile(id: profileID) {
+        if let profile = adjustments.renderedParametersSnapshot
+            ?? adjustments.filmProfileID.flatMap({ FilmProfileCatalog.profile(id: $0) }) {
             let rendered = try FilmEngine.shared.render(
                 data: original,
                 profile: profile,
