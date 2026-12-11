@@ -202,21 +202,23 @@ class CameraXController(private val context: Context) : CameraCapturing {
     fun setZoom(ratio: Float, fromPinch: Boolean = false) {
         val state = _cameraState.value
         if (!state.capabilities.supportsPinchZoom && !state.capabilities.supportsZoomPresets) return
-        val clamped = zoomController.clampZoom(ratio, state.capabilities)
-        _cameraState.update { it.copy(zoomRatio = clamped, isZooming = fromPinch) }
-        val gen = sessionGeneration.get()
-        zoomController.applyZoom(
+        val clamped = zoomController.applyZoom(
             cameraControl = camera?.cameraControl,
-            requestedRatio = clamped,
+            requestedRatio = ratio,
             capabilities = state.capabilities,
-        ) { applied ->
-            if (gen == sessionGeneration.get()) {
-                _cameraState.update { it.copy(zoomRatio = applied) }
-            }
-        }
+            forceImmediate = !fromPinch,
+        )
+        _cameraState.update { it.copy(zoomRatio = clamped, isZooming = fromPinch) }
     }
 
     fun endPinchZoom() {
+        val state = _cameraState.value
+        zoomController.applyZoom(
+            cameraControl = camera?.cameraControl,
+            requestedRatio = state.zoomRatio,
+            capabilities = state.capabilities,
+            forceImmediate = true,
+        )
         _cameraState.update { it.copy(isZooming = false) }
     }
 

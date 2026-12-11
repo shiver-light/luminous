@@ -40,6 +40,7 @@ class FilmPreviewView(context: Context) : GLSurfaceView(context) {
     }
 
     fun setFilmProfile(profile: FilmProfile?) {
+        if (renderer.filmProfile?.id == profile?.id) return
         renderer.filmProfile = profile
         requestRender()
     }

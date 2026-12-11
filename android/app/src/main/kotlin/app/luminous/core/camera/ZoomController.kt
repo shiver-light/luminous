@@ -1,11 +1,11 @@
 package app.luminous.core.camera
 
+import android.os.SystemClock
 import androidx.camera.core.CameraControl
-import kotlin.math.abs
 
 class ZoomController {
-    private var inFlight: Boolean = false
-    private var pendingRatio: Float? = null
+    private var lastDispatchElapsedMs: Long = 0L
+    private var lastDispatchedRatio: Float = -1f
 
     fun clampZoom(ratio: Float, capabilities: CameraCapabilities): Float =
         ratio.coerceIn(capabilities.minZoom, capabilities.maxZoom)
@@ -14,41 +14,31 @@ class ZoomController {
         cameraControl: CameraControl?,
         requestedRatio: Float,
         capabilities: CameraCapabilities,
-        onApplied: (Float) -> Unit,
+        forceImmediate: Boolean = false,
     ): Float {
         val clamped = clampZoom(requestedRatio, capabilities)
         if (cameraControl == null) return clamped
 
-        if (inFlight) {
-            pendingRatio = clamped
-            return clamped
+        val now = SystemClock.elapsedRealtime()
+        if (!forceImmediate && lastDispatchedRatio > 0f) {
+            val deltaTime = now - lastDispatchElapsedMs
+            if (deltaTime < MIN_DISPATCH_INTERVAL_MS && kotlin.math.abs(clamped - lastDispatchedRatio) < 0.02f) {
+                return clamped
+            }
         }
 
-        dispatchZoom(cameraControl, clamped, capabilities, onApplied)
+        lastDispatchElapsedMs = now
+        lastDispatchedRatio = clamped
+        cameraControl.setZoomRatio(clamped)
         return clamped
     }
 
-    private fun dispatchZoom(
-        cameraControl: CameraControl,
-        ratio: Float,
-        capabilities: CameraCapabilities,
-        onApplied: (Float) -> Unit,
-    ) {
-        inFlight = true
-        val future = cameraControl.setZoomRatio(ratio)
-        future.addListener({
-            inFlight = false
-            onApplied(ratio)
-            val next = pendingRatio
-            pendingRatio = null
-            if (next != null && abs(next - ratio) > 0.005f) {
-                dispatchZoom(cameraControl, clampZoom(next, capabilities), capabilities, onApplied)
-            }
-        }, { it.run() })
+    fun reset() {
+        lastDispatchElapsedMs = 0L
+        lastDispatchedRatio = -1f
     }
 
-    fun reset() {
-        inFlight = false
-        pendingRatio = null
+    private companion object {
+        const val MIN_DISPATCH_INTERVAL_MS = 16L
     }
 }
