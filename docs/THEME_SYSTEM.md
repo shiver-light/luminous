@@ -15,3 +15,13 @@
 ## 验证
 
 校验 14 类数量、ID 与标题唯一、颜色格式、资源可解析、权重和特别概率配置。以可注入随机源测试去重、候选多样性及资源不足回退。14 类截图位于 `docs/screenshots/themes/`；`actual-home.png` 与 `actual-choice-home.png` 是实际模拟器首页，`special.png` 与分类截图由 Debug 主题预览入口呈现同一套真实主题组件。iPhone SE 辅助字号布局见 `choice-se-accessibility.png`。真机拍摄仍沿用现有 `ShutterGate` 原子核销；主题视图不调用相机或存储服务。真机实拍与显影截图需要用户授权消耗一次当日快门，或改用专用测试设备。
+
+## 多主题视觉系统 V1（Appearance）
+
+除上述每日摄影灵感内容外，应用支持三套跨平台视觉外观（SSOT 定义位于 `shared/design/themes/`）：
+
+- **`editorial`（经典杂志，默认）**：沿用暖白纸张 `#F8F7F4`、深森绿 `#222C25` 与无边框编辑式排版。
+- **`botanical`（苔绿）**：自然浅绿 `#E9EDE5` / `#F5F6F0` / `#CFD9CA` 配色与轻量 Bento 圆角模块布局，相机页采用深墨绿控制底色 `#18231D`。
+- **`darkroom`（暗房）**：炭黑 `#151716` / `#1E211F` 背景搭配低饱和香槟金 `#B49A73` 强调色与摄影展厅式排版，相机页采用 `#0E100F` 控制底色。
+
+用户可在 **设置 → 外观与布局（`00 / APPEARANCE`）** 实时预览首页、日历与档案示例并即时切换生效（iOS 通过 `UserDefaults` `"appAppearance"` 持久化，Android 通过 DataStore `"appearance_id"` 持久化；未知 ID 自动回退为 `editorial`）。主题切换不修改快门资格、灵感抽取、延迟显影、胶片/相纸渲染参数或历史作品记录。
