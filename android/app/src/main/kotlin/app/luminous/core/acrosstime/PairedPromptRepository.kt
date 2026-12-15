@@ -99,8 +99,15 @@ class PairedPromptRepository(private val context: Context) {
 
     fun rerollForDebug(dayKey: String, format: CaptureFormat, mode: InspirationMode): PairedDailySelection {
         val key = "sel_${dayKey}_${format.id}_${mode.rawValue}"
-        prefs.edit().remove(key).apply()
+        prefs.edit().remove(key).commit()
         return selection(dayKey, format, mode)
+    }
+
+    fun clearAllSelectionsForDay(dayKey: String) {
+        val prefix = "sel_${dayKey}_"
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(prefix) }.forEach { editor.remove(it) }
+        editor.commit()
     }
 
     private fun pickDistinct(pool: List<PairedPrompt>, count: Int): List<PairedPrompt> {

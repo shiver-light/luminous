@@ -92,6 +92,13 @@ final class PairedPromptRepository {
         return selection(for: dayKey, format: format, mode: mode)
     }
 
+    func clearAllSelections(for dayKey: String) {
+        let prefix = "\(cacheKeyPrefix)\(dayKey)_"
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     private func pickDistinct(from pool: [PairedPrompt], count: Int) -> [PairedPrompt] {
         var remaining = pool.shuffled()
         var chosen: [PairedPrompt] = []

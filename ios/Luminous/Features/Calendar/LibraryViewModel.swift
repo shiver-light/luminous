@@ -582,6 +582,7 @@ final class LibraryViewModel {
                 return false
             }
             let regenerated = try inspiration.regenerateTodayForDebug()
+            PairedPromptRepository.shared.clearAllSelections(for: key)
             let format = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
             if format.isAcrossTime {
                 _ = PairedPromptRepository.shared.rerollForDebug(dayKey: key, format: format, mode: regenerated.mode)

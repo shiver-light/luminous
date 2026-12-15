@@ -161,6 +161,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                     throw IllegalStateException("已拍下第一张跨日作品，请先保留为单幅或重置后再重选主题。")
                 }
                 val regenerated = container.promptService.regenerateToday(isShutterConsumed = shutterUsed)
+                container.pairedPromptRepository.clearAllSelectionsForDay(todayKey)
                 val format = container.preferences.settingsFlow.first().captureFormat
                 if (format.isAcrossTime) {
                     container.pairedPromptRepository.rerollForDebug(todayKey, format, regenerated.mode)
