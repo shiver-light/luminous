@@ -31,6 +31,10 @@ IOS_SYNC_MAP = [
     (SHARED / "film/profiles/polaroid600.json", IOS_RESOURCES / "Profiles/polaroid600.json"),
     (SHARED / "film/profiles/spectra.json", IOS_RESOURCES / "Profiles/spectra.json"),
     (SHARED / "film/profiles/type669.json", IOS_RESOURCES / "Profiles/type669.json"),
+    (SHARED / "config/seasonal_development.json", IOS_RESOURCES / "seasonal_development.json"),
+    (SHARED / "config/across_time.json", IOS_RESOURCES / "across_time.json"),
+    (SHARED / "inspiration/themes/half_frame.json", IOS_RESOURCES / "half_frame.json"),
+    (SHARED / "inspiration/themes/double_exposure.json", IOS_RESOURCES / "double_exposure.json"),
 ]
 
 ANDROID_SYNC_DIRS = [
@@ -38,6 +42,7 @@ ANDROID_SYNC_DIRS = [
     SHARED / "film",
     SHARED / "paper",
     SHARED / "design",
+    SHARED / "config",
 ]
 
 
@@ -52,14 +57,28 @@ def sha256_file(path: Path) -> str:
 def validate_shared() -> None:
     prompts_path = SHARED / "inspiration/prompts.json"
     prompts = json.loads(prompts_path.read_text(encoding="utf-8"))
-    if not isinstance(prompts, list) or len(prompts) != 880:
-        raise ValueError(f"Expected 880 prompts in {prompts_path}, got {len(prompts) if isinstance(prompts, list) else 'non-list'}")
+    if not isinstance(prompts, list) or len(prompts) != 980:
+        raise ValueError(f"Expected 980 prompts in {prompts_path}, got {len(prompts) if isinstance(prompts, list) else 'non-list'}")
 
     for json_path in sorted((SHARED / "film/profiles").glob("*.json")):
         profile = json.loads(json_path.read_text(encoding="utf-8"))
         for key in ("id", "version", "name", "toneCurvePoints", "paperTemplate"):
             if key not in profile:
                 raise ValueError(f"Missing required key '{key}' in {json_path}")
+
+    seasonal_path = SHARED / "config/seasonal_development.json"
+    seasonal = json.loads(seasonal_path.read_text(encoding="utf-8"))
+    for key in ("schemaVersion", "algorithmVersion", "coldProfile", "heatProfile", "filmResponses"):
+        if key not in seasonal:
+            raise ValueError(f"Missing required key '{key}' in {seasonal_path}")
+
+    for filename in ("half_frame.json", "double_exposure.json"):
+        p = SHARED / "inspiration/themes" / filename
+        items = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(items, list) or len(items) != 100:
+            raise ValueError(f"Expected 100 paired prompts in {p}")
+        if len({x["id"] for x in items}) != 100:
+            raise ValueError(f"Duplicate paired prompt IDs in {p}")
 
 
 def build_manifest() -> dict:

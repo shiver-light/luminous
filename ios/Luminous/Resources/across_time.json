@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "algorithmVersion": 1,
+  "formats": ["single", "halfFrame", "doubleExposure"],
+  "defaultFormat": "single",
+  "intervals": ["nextDay", "sevenDays", "oneMonth", "oneYear", "customDate"],
+  "enabledIntervalsV1": ["nextDay"],
+  "halfFrame": {
+    "frameAspectRatio": 0.75,
+    "finalContentAspectRatio": 1.5,
+    "gapRatio": 0.008,
+    "sideBorderRatio": 0.016,
+    "topBorderRatio": 0.036,
+    "bottomBorderRatio": 0.072,
+    "frameColorHex": "#171816",
+    "labelColorHex": "#B8A890"
+  },
+  "doubleExposure": {
+    "defaultBlendMode": "screen",
+    "supportedBlendModes": ["screen", "lighten", "exposureBlend"],
+    "firstExposureEV": -0.45,
+    "secondExposureEV": -0.55,
+    "highlightKnee": 0.78,
+    "highlightShoulder": 0.22,
+    "ghostOpacity": 0.30
+  }
+}

@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "sharedVersion": "1.0.0",
   "files": {
+    "config/across_time.json": {
+      "sha256": "46055b6ae50034a27ac934a5f1caec9e4105083629cb8f20cc6fac6054574224",
+      "bytes": 787
+    },
+    "config/seasonal_development.json": {
+      "sha256": "dbe41f01f2773e9e6f0357da56f75cc71d04451234ffe6d9d7a6169c3176123a",
+      "bytes": 5394
+    },
     "design/colors.json": {
       "sha256": "1f9daa0cbd8c20547b9973ccb8da105d33a92ff9d38fe7622713dc150d594276",
       "bytes": 1082
@@ -55,8 +63,8 @@
       "bytes": 1200
     },
     "inspiration/prompts.json": {
-      "sha256": "6f302ca3c29bd1cd78b4b5e2e315aa5f0addd34197f6b02b3909d9ed7aa2b7b5",
-      "bytes": 181561
+      "sha256": "a75e6230e4c87c7eb9429ad47c30208f0d77491831400e256c35a805e8b523b3",
+      "bytes": 215920
     },
     "inspiration/themes/character.json": {
       "sha256": "9911d6388e2ec8debe1d3ddf3dda9018d306313fda4031e1495b5f1fd9bb9e8b",
@@ -78,6 +86,10 @@
       "sha256": "33472fbb7d093b2b48ea34c28a896460b96437b89ee2457b4ccb33da42392dcb",
       "bytes": 15873
     },
+    "inspiration/themes/double_exposure.json": {
+      "sha256": "5a43e459ab01eab990f4f3aa8e4e18bd643cc172fbb874dc886aa81ab21db599",
+      "bytes": 32554
+    },
     "inspiration/themes/emotion.json": {
       "sha256": "71f0e01b8ac7de1856ee49c3fcca9ba4585bc2d623e8c76546b01e394aa4ef05",
       "bytes": 15993
@@ -85,6 +97,10 @@
     "inspiration/themes/geometry.json": {
       "sha256": "b41712b2c106f9b07e05e68f1fde05c2a259e6f88763bc50684681fb20bee8b9",
       "bytes": 7773
+    },
+    "inspiration/themes/half_frame.json": {
+      "sha256": "e7704c3906706bd0744e40c867ceb12455aa8d8ebca51d9b4017a83e14f786c4",
+      "bytes": 29944
     },
     "inspiration/themes/light.json": {
       "sha256": "8074ac7029e0e1f3b6ac882aecb62632a52ae5f9dd8efb0b05548c6da3d51338",
@@ -118,9 +134,13 @@
       "sha256": "4a887c513191196d455215f888eb1a5af3d3785c709943129539a38eb2103ed3",
       "bytes": 10073
     },
+    "inspiration/themes/walk.json": {
+      "sha256": "960fbfc587059af38fc50ed63905dd6abc68856165bba1b6f5f56ab3683bfdb4",
+      "bytes": 46198
+    },
     "inspiration/weights.json": {
-      "sha256": "df04573eb05cb9b4b66f931e6204c99d17c05ec165dd3f475b72a4724d3b7937",
-      "bytes": 2090
+      "sha256": "cfc553a7fc930bfba91359f430fd93e1dc8f5510737adfa74d7d64db2b52ba72",
+      "bytes": 2250
     },
     "paper/templates.json": {
       "sha256": "4e4907299ab99edf2b39c095f9c55dac06fbe43a2129d2351679fa0d3d12e1c2",
@@ -157,6 +177,10 @@
     "testdata/calendar-cases.json": {
       "sha256": "ab6ae40175838e262f4b71f2c903158ebfaacfb72eae1acd8b888a1aba614ff9",
       "bytes": 1570
+    },
+    "testdata/seasonal-development-cases.json": {
+      "sha256": "714adcdb16a9c0325ccba01468f0db4fd308fe3d3f9653e2ee13db5ed7745edf",
+      "bytes": 1561
     },
     "testdata/shutter-cases.json": {
       "sha256": "c1c2bffd2692c782dc157b1059d53a431b04876d7a62ed9b2cfb800954dba9ef",
