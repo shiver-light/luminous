@@ -44,6 +44,7 @@ data class UserSettings(
     val recordOrientation: Boolean = true,
     val recordLight: Boolean = false,
     val recordLunar: Boolean = true,
+    val timelineChromaView: Boolean = false,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -63,6 +64,7 @@ class UserPreferencesRepository(private val context: Context) {
         val RECORD_ORIENTATION = booleanPreferencesKey("record_orientation")
         val RECORD_LIGHT = booleanPreferencesKey("record_light")
         val RECORD_LUNAR = booleanPreferencesKey("record_lunar")
+        val TIMELINE_CHROMA_VIEW = booleanPreferencesKey("timeline_chroma_view")
     }
 
     val settingsFlow: Flow<UserSettings> = context.luminousDataStore.data.map { prefs ->
@@ -82,6 +84,7 @@ class UserPreferencesRepository(private val context: Context) {
             recordOrientation = prefs[Keys.RECORD_ORIENTATION] ?: true,
             recordLight = prefs[Keys.RECORD_LIGHT] ?: false,
             recordLunar = prefs[Keys.RECORD_LUNAR] ?: true,
+            timelineChromaView = prefs[Keys.TIMELINE_CHROMA_VIEW] ?: false,
         )
     }
 
@@ -144,5 +147,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setCaptureFormat(format: CaptureFormat) {
         context.luminousDataStore.edit { it[Keys.CAPTURE_FORMAT] = format.id }
+    }
+
+    suspend fun setTimelineChromaView(enabled: Boolean) {
+        context.luminousDataStore.edit { it[Keys.TIMELINE_CHROMA_VIEW] = enabled }
     }
 }

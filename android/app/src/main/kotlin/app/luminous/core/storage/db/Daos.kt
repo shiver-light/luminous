@@ -57,6 +57,9 @@ interface ArtworkDao {
     @Query("SELECT * FROM artworks WHERE deletedAtEpochMillis IS NULL ORDER BY dayKey DESC")
     fun observeActive(): Flow<List<ArtworkEntity>>
 
+    @Query("SELECT * FROM artworks WHERE deletedAtEpochMillis IS NULL ORDER BY dayKey DESC")
+    suspend fun getAllActive(): List<ArtworkEntity>
+
     @Query("SELECT * FROM artworks WHERE deletedAtEpochMillis IS NULL AND dayKey BETWEEN :startDayKey AND :endDayKey ORDER BY dayKey ASC")
     suspend fun getActiveInRange(startDayKey: String, endDayKey: String): List<ArtworkEntity>
 
@@ -68,6 +71,9 @@ interface ArtworkDao {
 
     @Query("UPDATE artworks SET adjustmentsJson = :adjustmentsJson WHERE dayKey = :dayKey")
     suspend fun updateAdjustments(dayKey: String, adjustmentsJson: String)
+
+    @Query("UPDATE artworks SET chromaJson = :chromaJson WHERE dayKey = :dayKey")
+    suspend fun updateChromaJson(dayKey: String, chromaJson: String?)
 
     @Query("SELECT MAX(archiveNumber) FROM artworks")
     suspend fun maxArchiveNumber(): Int?

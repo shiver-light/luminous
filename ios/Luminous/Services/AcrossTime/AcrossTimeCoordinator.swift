@@ -3,7 +3,7 @@ import SwiftData
 
 @MainActor
 final class AcrossTimeCoordinator {
-    private let context: ModelContext
+    let context: ModelContext
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 

@@ -424,6 +424,9 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     todayShutterState = if (isPendingReveal) ShutterState.PENDING_REVEAL else ShutterState.REVEALED,
                     captureCompleted = true,
                 )
+                viewModelScope.launch {
+                    container.chromaCoordinator.analyzeArtworkIfNeeded(snapshot.dayKey)
+                }
             } catch (e: ShutterException.CameraUnavailable) {
                 _uiState.value = _uiState.value.copy(isCapturing = false, statusMessage = e.message)
             } catch (e: ShutterException.PromptNotSelected) {

@@ -3,6 +3,8 @@ package app.luminous.app
 import android.content.Context
 import app.luminous.core.acrosstime.AcrossTimeCoordinator
 import app.luminous.core.acrosstime.PairedPromptRepository
+import app.luminous.core.chroma.ChromaCoordinator
+import app.luminous.core.chroma.ChromaPalette
 import app.luminous.core.development.RevealNotificationScheduler
 import app.luminous.core.inspiration.PromptService
 import app.luminous.core.inspiration.RoomPromptStore
@@ -81,5 +83,21 @@ class LuminousAppContainer(context: Context) {
 
     val acrossTimeCoordinator: AcrossTimeCoordinator by lazy {
         AcrossTimeCoordinator(database.acrossTimeWorkDao())
+    }
+
+    val chromaPalette: ChromaPalette by lazy {
+        ChromaPalette.fromAssets(appContext)
+    }
+
+    val chromaCoordinator: ChromaCoordinator by lazy {
+        ChromaCoordinator(
+            artworkDao = database.artworkDao(),
+            photoStorage = photoStorage,
+            acrossTimeCoordinator = acrossTimeCoordinator,
+            palette = chromaPalette,
+            config = ChromaPalette.loadConfig(appContext),
+            catalogProvider = { catalogSnapshot },
+            todayKeyProvider = { dayKeys.key(clock.now()) },
+        )
     }
 }

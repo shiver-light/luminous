@@ -1,5 +1,6 @@
 package app.luminous.core.acrosstime
 
+import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.seasonal.DevelopmentSnapshot
 import kotlinx.serialization.Serializable
 
@@ -120,6 +121,7 @@ data class CaptureRecordSnapshot(
     val filmProfileID: String? = null,
     val paperProfileID: String? = null,
     val filmSeed: Long? = null,
+    val chromaSignature: ChromaSignature? = null,
 )
 
 @Serializable
@@ -145,6 +147,7 @@ data class AcrossTimeWork(
     val finalImageName: String? = null,
     val finalThumbnailName: String? = null,
     val finalRevealAtEpochMillis: Long? = null,
+    val finalChromaSignature: ChromaSignature? = null,
     val recoveryStage: String? = null,
     val schemaVersion: Int = 1,
 ) {

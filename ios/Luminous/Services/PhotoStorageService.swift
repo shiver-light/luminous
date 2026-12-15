@@ -17,6 +17,7 @@ final class Artwork {
     var momentData: Data?
     var workID: String?
     var frameIndex: Int?
+    var chromaData: Data?
 
     init(
         dayKey: String,

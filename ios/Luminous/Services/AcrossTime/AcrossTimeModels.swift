@@ -128,6 +128,7 @@ struct CaptureRecordSnapshot: Codable, Equatable, Sendable {
     var filmProfileID: String?
     var paperProfileID: String?
     var filmSeed: UInt64?
+    var chromaSignature: ChromaSignature? = nil
 }
 
 struct AcrossTimeWork: Codable, Equatable, Identifiable, Sendable {
@@ -152,6 +153,7 @@ struct AcrossTimeWork: Codable, Equatable, Identifiable, Sendable {
     var finalImageName: String?
     var finalThumbnailName: String?
     var finalRevealAt: Date?
+    var finalChromaSignature: ChromaSignature? = nil
     var recoveryStage: String?
     var schemaVersion: Int = 1
 

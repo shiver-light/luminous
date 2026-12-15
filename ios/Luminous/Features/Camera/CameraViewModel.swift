@@ -592,6 +592,14 @@ final class CameraViewModel {
                 }
                 status = "今日灵光已收藏。"
             }
+            Task { [ctx = acrossTime.context, storage, processing] in
+                _ = await ChromaCoordinator.shared.analyzeArtworkIfNeeded(
+                    dayKey: claim.dayKey,
+                    context: ctx,
+                    storage: storage,
+                    processing: processing
+                )
+            }
             isReady = false
             motionLevel.stop()
             camera.stop()
