@@ -40,6 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.designsystem.LuminousArchiveColors
+import app.luminous.core.acrosstime.AcrossTimeWorkState
+import app.luminous.core.acrosstime.CaptureFormat
+import app.luminous.designsystem.ChromaArchiveCard
+import app.luminous.designsystem.ChromaColorEchoSection
+import app.luminous.designsystem.ChromaDoubleExposureSection
 import app.luminous.designsystem.LuminousDivider
 import app.luminous.designsystem.LuminousIcons
 import app.luminous.designsystem.LuminousLayoutVariant
@@ -509,6 +514,60 @@ fun MomentArchiveScreen(
                         } else {
                             devBlock()
                         }
+                    }
+                }
+                state.chromaSignature?.let { sig ->
+                    val promptTheme = state.promptTheme
+                    val colorList = promptTheme?.visual?.colors.orEmpty()
+                    val resolvedType = app.luminous.models.ThemeType.fromRaw(promptTheme?.type)
+                    val isColorPrompt = (resolvedType == app.luminous.models.ThemeType.COLOR ||
+                        resolvedType == app.luminous.models.ThemeType.COLOR_PAIR) && colorList.isNotEmpty()
+                    val chromaNo = nextSectionNumber()
+                    val headerTitle = if (isColorPrompt) "COLOR ECHO" else "CHROMA"
+                    Spacer(
+                        modifier = Modifier.height(
+                            if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.compact else LuminousSpacing.large,
+                        ),
+                    )
+                    if (variant != LuminousLayoutVariant.BENTO) {
+                        LuminousDivider(subtle = true)
+                        Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    }
+                    val chromaBlock: @Composable () -> Unit = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            LuminousSectionHeader(number = chromaNo, englishTitle = headerTitle)
+                            val work = state.acrossTimeWork
+                            when {
+                                work != null && work.format == CaptureFormat.DOUBLE_EXPOSURE && work.state == AcrossTimeWorkState.COMPLETED -> {
+                                    ChromaDoubleExposureSection(
+                                        first = work.firstCapture?.chromaSignature,
+                                        second = work.secondCapture?.chromaSignature,
+                                        final = work.finalChromaSignature ?: sig,
+                                    )
+                                }
+                                isColorPrompt -> {
+                                    ChromaColorEchoSection(
+                                        inspirationHexes = colorList,
+                                        inspirationTitle = promptTheme?.title,
+                                        captureSignature = sig,
+                                    )
+                                }
+                                else -> {
+                                    ChromaArchiveCard(signature = sig)
+                                }
+                            }
+                        }
+                    }
+                    if (variant == LuminousLayoutVariant.BENTO) {
+                        Surface(
+                            color = colors.surface,
+                            shape = RoundedCornerShape(metrics.cornerMedium),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.padding(LuminousSpacing.medium)) { chromaBlock() }
+                        }
+                    } else {
+                        chromaBlock()
                     }
                 }
             } else {

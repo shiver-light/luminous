@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
 import app.luminous.core.acrosstime.AcrossTimeWork
 import app.luminous.core.archive.LightPeriodClassifier
+import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.archive.LunarPhaseCalculator
 import app.luminous.core.imaging.FilmEngine
 import app.luminous.core.imaging.FilmRenderQuality
@@ -36,6 +37,7 @@ data class MomentArchiveUiState(
     val thumbnailBitmap: Bitmap? = null,
     val moment: MomentMetadata? = null,
     val acrossTimeWork: AcrossTimeWork? = null,
+    val chromaSignature: ChromaSignature? = null,
     val shareFile: File? = null,
     val errorMessage: String? = null,
 )
@@ -104,6 +106,7 @@ class MomentArchiveViewModel(
 
                 val linkedWork = artwork?.workId?.let { container.acrossTimeCoordinator.workForId(it) }
                     ?: container.acrossTimeCoordinator.workForDayKey(dayKey)
+                val chromaSig = container.chromaCoordinator.decode(artwork?.chromaJson)
                 MomentArchiveUiState(
                     isLoading = false,
                     dayKey = dayKey,
@@ -114,9 +117,18 @@ class MomentArchiveViewModel(
                     thumbnailBitmap = thumbBitmap,
                     moment = moment,
                     acrossTimeWork = linkedWork,
+                    chromaSignature = chromaSig,
                 )
             }.onSuccess { state ->
                 _uiState.value = state
+                if (state.artwork != null && state.chromaSignature == null) {
+                    viewModelScope.launch {
+                        val analyzed = container.chromaCoordinator.analyzeArtworkIfNeeded(dayKey)
+                        if (analyzed != null) {
+                            _uiState.value = _uiState.value.copy(chromaSignature = analyzed)
+                        }
+                    }
+                }
             }.onFailure { err ->
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,

@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
 import app.luminous.core.acrosstime.AcrossTimeWork
 import app.luminous.core.acrosstime.AcrossTimeWorkState
+import app.luminous.core.acrosstime.CaptureFormat
+import app.luminous.core.chroma.ChromaAnalyzer
+import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.imaging.FilmEngine
 import app.luminous.core.imaging.FilmRenderQuality
 import app.luminous.core.imaging.ImageAdjustments
@@ -38,6 +41,7 @@ data class JournalDayCell(
     val artwork: ArtworkEntity? = null,
     val thumbnailBitmap: Bitmap? = null,
     val isUnfinishedAcrossTime: Boolean = false,
+    val chroma: ChromaSignature? = null,
 )
 
 data class JournalUiState(
@@ -49,6 +53,13 @@ data class JournalUiState(
     val canAdvance: Boolean = false,
     val cells: List<JournalDayCell> = emptyList(),
     val revealedCountInMonth: Int = 0,
+    val isChromaMode: Boolean = false,
+    val isYearChromaMode: Boolean = false,
+    val monthlyChroma: ChromaSignature? = null,
+    val monthlyColorDaysCount: Int = 0,
+    val yearChromaEntries: Map<String, ChromaSignature> = emptyMap(),
+    val yearlyChroma: ChromaSignature? = null,
+    val yearlyColorDaysCount: Int = 0,
     val showEasterEgg: Boolean = false,
     val exceptionPresentation: ExceptionPresentation? = null,
     val shakeTapDayKey: String? = null,
@@ -101,6 +112,66 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         }
     }
 
+    fun toggleChromaMode() {
+        viewModelScope.launch {
+            val next = !_uiState.value.isChromaMode
+            container.preferences.setTimelineChromaView(next)
+            _uiState.value = _uiState.value.copy(
+                isChromaMode = next,
+                isYearChromaMode = if (!next) false else _uiState.value.isYearChromaMode,
+            )
+        }
+    }
+
+    fun setYearChromaMode(enabled: Boolean) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isYearChromaMode = enabled)
+            if (enabled) {
+                loadYearChroma(_uiState.value.year)
+            }
+        }
+    }
+
+    private suspend fun loadYearChroma(year: Int) {
+        val prefix = String.format("%04d-", year)
+        val todayKey = container.dayKeys.key(container.clock.now())
+        val nowMillis = container.clock.now().toEpochMilli()
+        val allArtworks = container.database.artworkDao().getAllActive()
+        val allWorks = container.acrossTimeCoordinator.allWorks()
+        val worksById = allWorks.associateBy { it.workID }
+        val mapped = buildMap {
+            for (art in allArtworks) {
+                if (!art.dayKey.startsWith(prefix) || art.dayKey > todayKey) continue
+                val linkedWork = art.workId?.let { worksById[it] }
+                val effectiveReveal = linkedWork?.finalRevealAtEpochMillis ?: art.revealAtEpochMillis
+                if (nowMillis < effectiveReveal) continue
+                val sig = if (linkedWork?.format == CaptureFormat.HALF_FRAME && linkedWork.state == AcrossTimeWorkState.COMPLETED) {
+                    if (art.dayKey == linkedWork.firstCaptureDate) {
+                        linkedWork.firstCapture?.chromaSignature ?: container.chromaCoordinator.decode(art.chromaJson)
+                    } else {
+                        linkedWork.secondCapture?.chromaSignature ?: container.chromaCoordinator.decode(art.chromaJson)
+                    }
+                } else {
+                    container.chromaCoordinator.decode(art.chromaJson)
+                }
+                if (sig != null && sig.analysisStatus == app.luminous.core.chroma.ChromaAnalysisStatus.COMPLETED) {
+                    put(art.dayKey, sig)
+                }
+            }
+        }
+        val agg = ChromaAnalyzer.aggregate(
+            signatures = mapped.values.toList(),
+            palette = container.chromaCoordinator.palette,
+            config = container.chromaCoordinator.config,
+            nowMillis = nowMillis,
+        )
+        _uiState.value = _uiState.value.copy(
+            yearChromaEntries = mapped,
+            yearlyColorDaysCount = mapped.size,
+            yearlyChroma = agg,
+        )
+    }
+
     fun registerDayTap(dayKey: String): TimeExceptionTapResult {
         val result = tapTracker.registerTap(dayKey)
         if (result.triggered) {
@@ -144,6 +215,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
             }
             container.database.artworkDao().deleteByDayKey(todayKey)
             container.database.shutterDao().deleteByDayKey(todayKey)
+            container.chromaCoordinator.invalidate(todayKey)
             container.acrossTimeCoordinator.handleDayReset(todayKey, container.clock.now().toEpochMilli())
             _uiState.value = _uiState.value.copy(showEasterEgg = false, exceptionPresentation = null)
             loadMonth()
@@ -261,6 +333,19 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                 } else {
                     null
                 }
+                val dayChroma = if (status == JournalDayStatus.REVEALED && artwork != null) {
+                    if (linkedWork?.format == CaptureFormat.HALF_FRAME && linkedWork.state == AcrossTimeWorkState.COMPLETED) {
+                        if (key == linkedWork.firstCaptureDate) {
+                            linkedWork.firstCapture?.chromaSignature ?: container.chromaCoordinator.decode(artwork.chromaJson)
+                        } else {
+                            linkedWork.secondCapture?.chromaSignature ?: container.chromaCoordinator.decode(artwork.chromaJson)
+                        }
+                    } else {
+                        container.chromaCoordinator.decode(artwork.chromaJson)
+                    }
+                } else {
+                    null
+                }
                 add(
                     JournalDayCell(
                         dayNumber = day,
@@ -271,10 +356,20 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                         artwork = artwork,
                         thumbnailBitmap = thumbBitmap,
                         isUnfinishedAcrossTime = isUnfinished,
+                        chroma = dayChroma,
                     ),
                 )
             }
         }
+
+        val savedChromaPref = container.preferences.settingsFlow.first().timelineChromaView
+        val monthSigs = cells.filter { it.status == JournalDayStatus.REVEALED }.mapNotNull { it.chroma }
+        val monthlyAgg = ChromaAnalyzer.aggregate(
+            signatures = monthSigs,
+            palette = container.chromaCoordinator.palette,
+            config = container.chromaCoordinator.config,
+            nowMillis = nowMillis,
+        )
 
         _uiState.value = _uiState.value.copy(
             year = selected.year,
@@ -285,7 +380,20 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
             canAdvance = navigation.canAdvance,
             cells = cells,
             revealedCountInMonth = cells.count { it.status == JournalDayStatus.REVEALED },
+            isChromaMode = savedChromaPref,
+            monthlyChroma = monthlyAgg,
+            monthlyColorDaysCount = monthSigs.size,
         )
+
+        val missingKeys = cells
+            .filter { it.status == JournalDayStatus.REVEALED && it.chroma == null && it.dayKey != null }
+            .mapNotNull { it.dayKey }
+        if (missingKeys.isNotEmpty()) {
+            container.chromaCoordinator.scheduleBackfill(missingKeys)
+        }
+        if (_uiState.value.isYearChromaMode) {
+            loadYearChroma(selected.year)
+        }
     }
 
     class Factory(private val container: LuminousAppContainer) : ViewModelProvider.Factory {

@@ -42,7 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.core.acrosstime.AcrossTimeWorkState
 import app.luminous.core.acrosstime.CaptureFormat
 import app.luminous.core.acrosstime.PairedPrompt
+import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.shutter.ShutterState
+import app.luminous.designsystem.ChromaMicroSwatch
 import app.luminous.designsystem.LuminousButton
 import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
@@ -201,6 +203,8 @@ fun HomeScreen(
                 RevealedStage(
                     dailyPrompt = state.dailyPrompt,
                     revealedBitmap = state.revealedBitmap,
+                    filmName = state.catalogSnapshot?.filmPresets?.firstOrNull { it.id == state.artwork?.filmPresetId }?.name,
+                    chromaSignature = state.chromaSignature,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
             }
@@ -856,6 +860,8 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
 private fun RevealedStage(
     dailyPrompt: DailyPromptRecord?,
     revealedBitmap: Bitmap?,
+    filmName: String?,
+    chromaSignature: ChromaSignature?,
     onOpenDetail: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
@@ -900,10 +906,16 @@ private fun RevealedStage(
                 modifier = Modifier.size(LuminousIcons.iconSize),
             )
         }
-        Text(
-            text = "今天的世界，已被收藏。",
-            style = LuminousTypography.supporting,
-            color = colors.muted,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = filmName ?: "今天的世界，已被收藏。",
+                style = LuminousTypography.supporting,
+                color = colors.muted,
+            )
+            ChromaMicroSwatch(signature = chromaSignature)
+        }
     }
 }

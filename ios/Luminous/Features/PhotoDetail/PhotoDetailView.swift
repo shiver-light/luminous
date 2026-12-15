@@ -124,6 +124,7 @@ struct PhotoDetailView<EditorDestination: View>: View {
                     promptTheme: viewModel?.selectedTheme,
                     developmentSnapshot: viewModel?.adjustments.developmentSnapshot,
                     acrossTimeWork: viewModel?.selectedAcrossTimeWork,
+                    chromaSignature: viewModel?.selectedChroma,
                     initialSection: selectedArchiveSection,
                     onShare: { showingShareTemplates = true }
                 )

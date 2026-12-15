@@ -11,6 +11,7 @@ import app.luminous.core.acrosstime.AcrossTimeWorkState
 import app.luminous.core.acrosstime.CaptureFormat
 import app.luminous.core.acrosstime.HalfFrameRenderer
 import app.luminous.core.acrosstime.PairedDailySelection
+import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.imaging.FilmEngine
 import app.luminous.core.imaging.FilmRenderQuality
 import app.luminous.core.imaging.ImageAdjustments
@@ -38,6 +39,7 @@ data class HomeUiState(
     val artwork: ArtworkEntity? = null,
     val moment: MomentMetadata? = null,
     val revealedBitmap: Bitmap? = null,
+    val chromaSignature: ChromaSignature? = null,
     val unfinishedHalfFrameBitmap: Bitmap? = null,
     val captureFormat: CaptureFormat = CaptureFormat.SINGLE,
     val activeAcrossTimeWork: AcrossTimeWork? = null,
@@ -197,6 +199,11 @@ class HomeViewModel(private val container: LuminousAppContainer) : ViewModel() {
                 } else {
                     null
                 }
+                val chromaSig = if (shutter?.state == ShutterState.REVEALED && artwork != null && artwork.deletedAtEpochMillis == null) {
+                    container.chromaCoordinator.decode(artwork.chromaJson)
+                } else {
+                    null
+                }
                 HomeUiState(
                     isLoading = false,
                     dayKey = key,
@@ -205,6 +212,7 @@ class HomeViewModel(private val container: LuminousAppContainer) : ViewModel() {
                     artwork = artwork,
                     moment = momentMeta,
                     revealedBitmap = revealedBitmap,
+                    chromaSignature = chromaSig,
                     unfinishedHalfFrameBitmap = unfinishedHalfFrameBitmap,
                     captureFormat = captureFormat,
                     activeAcrossTimeWork = pendingWork,
@@ -214,6 +222,14 @@ class HomeViewModel(private val container: LuminousAppContainer) : ViewModel() {
                 )
             }.onSuccess { state ->
                 _uiState.value = state
+                if (state.shutter?.state == ShutterState.REVEALED && state.chromaSignature == null && state.dayKey.isNotEmpty()) {
+                    viewModelScope.launch {
+                        val analyzed = container.chromaCoordinator.analyzeArtworkIfNeeded(state.dayKey)
+                        if (analyzed != null && _uiState.value.dayKey == state.dayKey) {
+                            _uiState.value = _uiState.value.copy(chromaSignature = analyzed)
+                        }
+                    }
+                }
             }.onFailure { err ->
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,

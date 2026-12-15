@@ -380,9 +380,12 @@ private struct InspirationScreen: View {
                             .foregroundStyle(LuminousTheme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(artworkAnnotation)
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(LuminousTheme.muted)
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(artworkAnnotation)
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(LuminousTheme.muted)
+                        ChromaMicroSwatch(signature: viewModel?.todayChroma)
+                    }
                 }
                 Spacer(minLength: LuminousSpacing.small)
                 Image(systemName: "arrow.up.right")
@@ -881,6 +884,9 @@ private struct CalendarScreen: View {
     @State private var shakeTrigger = 0
     @State private var soundSequence = 0
     #endif
+    @AppStorage("timelineChromaView") private var isChromaMode = false
+    @State private var isYearChromaMode = false
+    @State private var selectedYearDetailDayKey: String?
     private let pickerColumns = Array(repeating: GridItem(.flexible(), spacing: LuminousSpacing.small), count: 3)
     private var layout: MonthLayout { MonthLayout(containing: navigation.selectedDate, calendar: navigation.calendar) }
 
@@ -920,17 +926,73 @@ private struct CalendarScreen: View {
             }
             .foregroundStyle(LuminousTheme.ink)
 
-            ZStack(alignment: .top) {
-                calendarGrid(metrics: metrics)
-                    .id(navigation.selected)
-                if isPickerOpen {
-                    Color.black.opacity(0.001)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: closePicker)
-                        .zIndex(1)
-                    monthPicker
-                        .transition(.opacity)
-                        .zIndex(2)
+            if isChromaMode {
+                HStack(spacing: 16) {
+                    Button {
+                        isYearChromaMode = false
+                    } label: {
+                        Text("月度")
+                            .font(LuminousTypography.eyebrow)
+                            .foregroundStyle(!isYearChromaMode ? LuminousTheme.ink : LuminousTheme.muted)
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        isYearChromaMode = true
+                        Task { await viewModel?.loadYearChroma(year: navigation.selected.year) }
+                    } label: {
+                        Text("年度")
+                            .font(LuminousTypography.eyebrow)
+                            .foregroundStyle(isYearChromaMode ? LuminousTheme.ink : LuminousTheme.muted)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+            }
+
+            if isChromaMode && isYearChromaMode {
+                YearlyChromaView(
+                    year: navigation.selected.year,
+                    entries: viewModel?.yearChromaEntries ?? [:],
+                    yearlyChroma: viewModel?.yearlyRepresentativeChroma,
+                    daysCount: viewModel?.yearlyColorDaysCount ?? 0,
+                    todayKey: DayKeyProvider().key(for: navigation.now),
+                    onSelectDayKey: { key in
+                        selectedYearDetailDayKey = key
+                    }
+                )
+                .padding(.top, 4)
+            } else {
+                ZStack(alignment: .top) {
+                    calendarGrid(metrics: metrics)
+                        .id(navigation.selected)
+                    if isPickerOpen {
+                        Color.black.opacity(0.001)
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: closePicker)
+                            .zIndex(1)
+                        monthPicker
+                            .transition(.opacity)
+                            .zIndex(2)
+                    }
+                }
+                if isChromaMode, let monthlyChroma = viewModel?.monthlyRepresentativeChroma,
+                   (viewModel?.monthlyColorDaysCount ?? 0) > 0 {
+                    VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                        Rectangle()
+                            .fill(LuminousTheme.divider)
+                            .frame(height: 0.8)
+                            .padding(.top, 8)
+                        Text("THE COLOR OF \(navigation.selectedDate.formatted(Date.FormatStyle().month(.wide).locale(Locale(identifier: "en_US"))).uppercased())")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .tracking(1.3)
+                            .foregroundStyle(LuminousTheme.muted)
+                        ChromaArchiveCard(signature: monthlyChroma)
+                        Text("\(viewModel?.monthlyColorDaysCount ?? 0) DAYS IN COLOR")
+                            .font(.system(size: 10, design: .monospaced))
+                            .tracking(1.1)
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if let error = viewModel?.errorMessage { Text(error).foregroundStyle(.red) }
@@ -950,11 +1012,36 @@ private struct CalendarScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("今月") { goToCurrentMonth() }
-                    .foregroundStyle(navigation.isCurrentMonth ? LuminousTheme.muted : LuminousTheme.forest)
-                    .disabled(navigation.isCurrentMonth)
-                    .accessibilityIdentifier("returnToCurrentMonth")
-                    .accessibilityHint("返回系统当前年月")
+                HStack(spacing: 4) {
+                    Button {
+                        let action = {
+                            isChromaMode.toggle()
+                            if !isChromaMode { isYearChromaMode = false }
+                        }
+                        if reduceMotion {
+                            action()
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.35)) { action() }
+                        }
+                    } label: {
+                        chromaToggleIcon
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isChromaMode ? "切换至照片视图" : "切换至色彩视图")
+
+                    Button("今月") { goToCurrentMonth() }
+                        .foregroundStyle(navigation.isCurrentMonth ? LuminousTheme.muted : LuminousTheme.forest)
+                        .disabled(navigation.isCurrentMonth)
+                        .accessibilityIdentifier("returnToCurrentMonth")
+                        .accessibilityHint("返回系统当前年月")
+                }
+            }
+        }
+        .navigationDestination(item: $selectedYearDetailDayKey) { key in
+            PhotoDetailView(dayKey: key, viewModel: viewModel) {
+                PhotoEditorScreen(viewModel: viewModel)
             }
         }
         .task(id: navigation.selected) { await viewModel?.refresh(visibleMonth: navigation.selectedDate) }
@@ -1009,20 +1096,33 @@ private struct CalendarScreen: View {
                 .padding(.top, 2)
 
             Group {
-                if let data = entry?.thumbnail, let image = UIImage(data: data) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: metrics.thumbnailSize, height: metrics.thumbnailSize)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        .overlay(alignment: .topTrailing) {
-                            if entry?.isUnfinishedAcrossTime == true {
-                                Circle()
-                                    .fill(LuminousTheme.filmBrown)
-                                    .frame(width: 6, height: 6)
-                                    .padding(2)
-                            }
+                if entry?.state == .revealed, (entry?.thumbnail != nil || entry?.chroma != nil) {
+                    ZStack {
+                        if let data = entry?.thumbnail, let image = UIImage(data: data) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: metrics.thumbnailSize, height: metrics.thumbnailSize)
+                                .clipShape(RoundedRectangle(cornerRadius: 3))
+                                .blur(radius: isChromaMode && !reduceMotion ? 2 : 0)
+                                .opacity(isChromaMode ? 0 : 1)
                         }
+                        if let chroma = entry?.chroma {
+                            Rectangle()
+                                .fill(chroma.swiftUIColor)
+                                .frame(width: metrics.thumbnailSize, height: metrics.thumbnailSize)
+                                .opacity(isChromaMode ? 1 : 0)
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: isChromaMode)
+                    .overlay(alignment: .topTrailing) {
+                        if !isChromaMode && entry?.isUnfinishedAcrossTime == true {
+                            Circle()
+                                .fill(LuminousTheme.filmBrown)
+                                .frame(width: 6, height: 6)
+                                .padding(2)
+                        }
+                    }
                 } else if entry?.state == .pendingReveal {
                     Image(systemName: "film")
                         .font(.system(size: 13, weight: .light))
@@ -1115,6 +1215,31 @@ private struct CalendarScreen: View {
     }
 
     #endif
+
+    @ViewBuilder
+    private var chromaToggleIcon: some View {
+        if isChromaMode {
+            ZStack {
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(LuminousTheme.ink, lineWidth: 1.3)
+                    .frame(width: 18, height: 15)
+                Circle()
+                    .strokeBorder(LuminousTheme.ink, lineWidth: 1.1)
+                    .frame(width: 5, height: 5)
+            }
+        } else {
+            VStack(spacing: 2.5) {
+                HStack(spacing: 2.5) {
+                    Rectangle().fill(LuminousTheme.ink.opacity(1.0)).frame(width: 7.5, height: 7.5)
+                    Rectangle().fill(LuminousTheme.ink.opacity(0.6)).frame(width: 7.5, height: 7.5)
+                }
+                HStack(spacing: 2.5) {
+                    Rectangle().fill(LuminousTheme.ink.opacity(0.4)).frame(width: 7.5, height: 7.5)
+                    Rectangle().fill(LuminousTheme.ink.opacity(0.85)).frame(width: 7.5, height: 7.5)
+                }
+            }
+        }
+    }
 
     private var monthPicker: some View {
         VStack(spacing: LuminousSpacing.medium) {

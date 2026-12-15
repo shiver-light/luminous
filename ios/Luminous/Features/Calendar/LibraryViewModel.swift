@@ -127,6 +127,7 @@ struct CalendarEntry {
     let state: ShutterState
     let thumbnail: Data?
     var isUnfinishedAcrossTime: Bool = false
+    var chroma: ChromaSignature? = nil
 }
 
 private struct PhotoEditHistory {
@@ -211,7 +212,13 @@ final class LibraryViewModel {
 
     var entries: [String: CalendarEntry] = [:]
     var acrossTimeWorksByDay: [String: AcrossTimeWork] = [:]
+    var monthlyRepresentativeChroma: ChromaSignature?
+    var monthlyColorDaysCount: Int = 0
+    var yearChromaEntries: [String: ChromaSignature] = [:]
+    var yearlyRepresentativeChroma: ChromaSignature?
+    var yearlyColorDaysCount: Int = 0
     var selectedAcrossTimeWork: AcrossTimeWork?
+    var selectedChroma: ChromaSignature?
     var selectedImage: Data?
     var selectedPrompt = ""
     var selectedTheme: PhotoPrompt?
@@ -258,6 +265,7 @@ final class LibraryViewModel {
                 var state = record.state
                 var thumbnail: Data?
                 var isUnfinished = false
+                var dayChroma: ChromaSignature?
                 if let artwork = photos[record.dayKey], artwork.deletedAt == nil {
                     let linkedWork = artwork.workID.flatMap { worksByID[$0] } ?? worksByDay[record.dayKey]
                     let effectiveRevealAt = linkedWork?.finalRevealAt ?? artwork.revealAt
@@ -299,6 +307,17 @@ final class LibraryViewModel {
                                 thumbnail = rendered
                             }
                         }
+                        if state == .revealed {
+                            if linkedWork?.format == .halfFrame, linkedWork?.state == .completed {
+                                if record.dayKey == linkedWork?.firstCaptureDate {
+                                    dayChroma = linkedWork?.firstCapture?.chromaSignature ?? ChromaCoordinator.shared.signature(from: artwork.chromaData)
+                                } else {
+                                    dayChroma = linkedWork?.secondCapture?.chromaSignature ?? ChromaCoordinator.shared.signature(from: artwork.chromaData)
+                                }
+                            } else {
+                                dayChroma = ChromaCoordinator.shared.signature(from: artwork.chromaData)
+                            }
+                        }
                     } else {
                         state = .pendingReveal
                     }
@@ -307,16 +326,63 @@ final class LibraryViewModel {
                     dayKey: record.dayKey,
                     state: state,
                     thumbnail: thumbnail,
-                    isUnfinishedAcrossTime: isUnfinished
+                    isUnfinishedAcrossTime: isUnfinished,
+                    chroma: dayChroma
                 )
             }
             guard !Task.isCancelled, version == refreshVersion else { return }
             entries = mapped
             acrossTimeWorksByDay = worksByDay
+            let monthSigs = mapped.values
+                .filter { $0.dayKey.hasPrefix(visibleMonthPrefix) && $0.state == .revealed }
+                .compactMap(\.chroma)
+            monthlyColorDaysCount = monthSigs.count
+            monthlyRepresentativeChroma = ChromaAnalyzer.aggregate(signatures: monthSigs)
             errorMessage = nil
+
+            let visibleRevealedKeys = mapped.values
+                .filter { $0.dayKey.hasPrefix(visibleMonthPrefix) && $0.state == .revealed && $0.chroma == nil }
+                .map(\.dayKey)
+            if !visibleRevealedKeys.isEmpty {
+                ChromaCoordinator.shared.scheduleBackfill(
+                    context: context,
+                    storage: storage,
+                    processing: processing,
+                    priorityDayKeys: visibleRevealedKeys
+                )
+            }
         } catch {
             if version == refreshVersion { errorMessage = "摄影日历暂时无法读取。" }
         }
+    }
+
+    func loadYearChroma(year: Int) async {
+        let prefix = String(format: "%04d-", year)
+        let todayKey = DayKeyProvider().key(for: clock.now)
+        let allArtworks = (try? artworks.all()) ?? []
+        let allWorks = (try? coordinator.fetchAllWorks()) ?? []
+        let worksByID = Dictionary(uniqueKeysWithValues: allWorks.map { ($0.workID, $0) })
+
+        var mapped: [String: ChromaSignature] = [:]
+        for art in allArtworks where art.deletedAt == nil && art.dayKey.hasPrefix(prefix) && art.dayKey <= todayKey {
+            let linkedWork = art.workID.flatMap { worksByID[$0] }
+            let effectiveReveal = linkedWork?.finalRevealAt ?? art.revealAt
+            guard clock.now >= effectiveReveal else { continue }
+            let sig: ChromaSignature?
+            if linkedWork?.format == .halfFrame, linkedWork?.state == .completed {
+                sig = (art.dayKey == linkedWork?.firstCaptureDate)
+                    ? (linkedWork?.firstCapture?.chromaSignature ?? ChromaCoordinator.shared.signature(from: art.chromaData))
+                    : (linkedWork?.secondCapture?.chromaSignature ?? ChromaCoordinator.shared.signature(from: art.chromaData))
+            } else {
+                sig = ChromaCoordinator.shared.signature(from: art.chromaData)
+            }
+            if let sig, sig.analysisStatus == .completed {
+                mapped[art.dayKey] = sig
+            }
+        }
+        yearChromaEntries = mapped
+        yearlyColorDaysCount = mapped.count
+        yearlyRepresentativeChroma = ChromaAnalyzer.aggregate(signatures: Array(mapped.values))
     }
 
     func open(dayKey: String) async {
@@ -325,6 +391,7 @@ final class LibraryViewModel {
         selectedImage = nil
         selectedArtwork = nil
         selectedAcrossTimeWork = nil
+        selectedChroma = nil
         selectedTheme = nil
         selectedMoment = nil
         previewSource = nil
@@ -371,6 +438,16 @@ final class LibraryViewModel {
             previewSource = source
             let rendered = adjustments == ImageAdjustments() ? source : try await processing.render(original: source, adjustments: adjustments)
             if version == previewVersion { selectedImage = rendered }
+            if let existing = ChromaCoordinator.shared.signature(from: artwork.chromaData) {
+                if version == previewVersion { selectedChroma = existing }
+            } else if let analyzed = await ChromaCoordinator.shared.analyzeArtworkIfNeeded(
+                dayKey: dayKey,
+                context: context,
+                storage: storage,
+                processing: processing
+            ), version == previewVersion {
+                selectedChroma = analyzed
+            }
         } catch {
             errorMessage = "作品暂时无法读取，原图可能已丢失。"
         }
@@ -608,6 +685,7 @@ final class LibraryViewModel {
             }
             if let artwork { context.delete(artwork) }
             if let record { context.delete(record) }
+            ChromaCoordinator.shared.invalidate(dayKey: key)
             try coordinator.handleDayReset(dayKey: key, now: clock.now)
             do { try context.save() }
             catch { context.rollback(); throw error }

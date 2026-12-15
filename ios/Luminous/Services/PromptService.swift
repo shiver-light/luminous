@@ -474,6 +474,7 @@ final class InspirationViewModel {
     var activeAcrossTimeWork: AcrossTimeWork?
     var pairedSelection: PairedPromptRepository.DailySelection?
     var unfinishedHalfFrameImage: Data?
+    var todayChroma: ChromaSignature?
     var errorMessage: String?
     var shutterState: ShutterState?
     var todayDate: Date
@@ -625,6 +626,20 @@ final class InspirationViewModel {
                     )
                 }
             }
+            var resolvedChroma: ChromaSignature?
+            if state == .revealed, let artwork, artwork.deletedAt == nil {
+                resolvedChroma = ChromaCoordinator.shared.signature(from: artwork.chromaData)
+                if resolvedChroma == nil, let storage {
+                    Task { [context = service.context, storage, processing] in
+                        _ = await ChromaCoordinator.shared.analyzeArtworkIfNeeded(
+                            dayKey: key,
+                            context: context,
+                            storage: storage,
+                            processing: processing
+                        )
+                    }
+                }
+            }
             guard !Task.isCancelled, version == refreshVersion else { return }
             todayDate = now
             todayKey = key
@@ -636,6 +651,7 @@ final class InspirationViewModel {
             activeAcrossTimeWork = pendingWork
             pairedSelection = resolvedPairedSelection
             unfinishedHalfFrameImage = halfFrameUnfinishedPreview
+            todayChroma = resolvedChroma
             shutterState = state
             todayImage = preview
             revealAt = artwork?.revealAt

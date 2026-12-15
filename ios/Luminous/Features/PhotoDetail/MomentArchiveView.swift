@@ -9,6 +9,7 @@ enum ArchiveSectionKind: String, Hashable {
     case perspective
     case camera
     case development
+    case chroma
     case location
 }
 
@@ -230,6 +231,7 @@ struct MomentArchiveView: View {
     var promptTheme: PhotoPrompt? = nil
     var developmentSnapshot: DevelopmentSnapshot? = nil
     var acrossTimeWork: AcrossTimeWork? = nil
+    var chromaSignature: ChromaSignature? = nil
     var initialSection: ArchiveSectionKind? = nil
     var onShare: (() -> Void)? = nil
 
@@ -391,6 +393,9 @@ struct MomentArchiveView: View {
         if let dev = developmentSnapshot, TemperatureResponseProfile.isSupportedPolaroid(dev.filmStockID) {
             result.append(.development)
         }
+        if chromaSignature != nil {
+            result.append(.chroma)
+        }
         if moment.location?.city != nil || (moment.location?.latitude != nil && moment.location?.longitude != nil) {
             result.append(.location)
         }
@@ -408,6 +413,13 @@ struct MomentArchiveView: View {
         case .perspective: title = "PERSPECTIVE · 拍摄姿态"
         case .camera: title = "CAMERA · 摄影参数"
         case .development: title = "DEVELOPMENT · 显影记录"
+        case .chroma:
+            if let t = promptTheme, (t.themeType == .color || t.themeType == .colorPair),
+               !(t.visual?.colors ?? []).isEmpty {
+                title = "COLOR ECHO"
+            } else {
+                title = "CHROMA"
+            }
         case .location: title = "LOCATION · 拍摄位置"
         }
         return Text("\(prefix) / \(title)")
@@ -425,7 +437,13 @@ struct MomentArchiveView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(LuminousTheme.ink)
                     if let first = work.firstCapture {
-                        HStack {
+                        HStack(spacing: 10) {
+                            if work.format == .halfFrame, let c1 = first.chromaSignature {
+                                Rectangle()
+                                    .fill(c1.swiftUIColor)
+                                    .frame(width: 14, height: 14)
+                                    .overlay(Rectangle().strokeBorder(LuminousTheme.divider.opacity(0.6), lineWidth: 0.5))
+                            }
                             Text("01 · \(first.effectiveDayID)")
                                 .font(.footnote.monospacedDigit())
                                 .foregroundStyle(LuminousTheme.ink)
@@ -443,7 +461,13 @@ struct MomentArchiveView: View {
                         }
                     }
                     if let second = work.secondCapture {
-                        HStack {
+                        HStack(spacing: 10) {
+                            if work.format == .halfFrame, let c2 = second.chromaSignature {
+                                Rectangle()
+                                    .fill(c2.swiftUIColor)
+                                    .frame(width: 14, height: 14)
+                                    .overlay(Rectangle().strokeBorder(LuminousTheme.divider.opacity(0.6), lineWidth: 0.5))
+                            }
                             Text("02 · \(second.effectiveDayID)")
                                 .font(.footnote.monospacedDigit())
                                 .foregroundStyle(LuminousTheme.ink)
@@ -500,6 +524,27 @@ struct MomentArchiveView: View {
         case .development:
             if let dev = developmentSnapshot {
                 developmentSection(dev)
+            }
+
+        case .chroma:
+            if let sig = chromaSignature {
+                if let work = acrossTimeWork, work.format == .doubleExposure, work.state == .completed {
+                    ChromaDoubleExposureSection(
+                        first: work.firstCapture?.chromaSignature,
+                        second: work.secondCapture?.chromaSignature,
+                        final: work.finalChromaSignature ?? sig
+                    )
+                } else if let t = promptTheme,
+                          (t.themeType == .color || t.themeType == .colorPair),
+                          let hexes = t.visual?.colors, !hexes.isEmpty {
+                    ChromaColorEchoSection(
+                        inspirationHexes: hexes,
+                        inspirationTitle: t.title,
+                        captureSignature: sig
+                    )
+                } else {
+                    ChromaArchiveCard(signature: sig)
+                }
             }
 
         case .location:

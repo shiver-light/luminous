@@ -1,10 +1,14 @@
 package app.luminous.features.journal
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,12 +43,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import app.luminous.designsystem.ChromaArchiveCard
+import app.luminous.designsystem.LuminousDivider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -111,13 +125,41 @@ fun JournalScreen(
                     style = LuminousTypography.pageTitle,
                     color = colors.ink,
                 )
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = LuminousIcons.Settings,
-                        contentDescription = "设置",
-                        tint = colors.ink,
-                        modifier = Modifier.size(LuminousIcons.iconSize),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { viewModel.toggleChromaMode() }) {
+                        Canvas(modifier = Modifier.size(20.dp)) {
+                            if (state.isChromaMode) {
+                                val stroke = Stroke(width = 1.3f.dp.toPx())
+                                drawRoundRect(
+                                    color = colors.ink,
+                                    topLeft = Offset(size.width * 0.1f, size.height * 0.16f),
+                                    size = Size(size.width * 0.8f, size.height * 0.68f),
+                                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                                    style = stroke,
+                                )
+                                drawCircle(
+                                    color = colors.ink,
+                                    radius = size.minDimension * 0.14f,
+                                    style = stroke,
+                                )
+                            } else {
+                                val gap = 2.5.dp.toPx()
+                                val sq = (size.minDimension - gap) / 2f
+                                drawRect(colors.ink.copy(alpha = 1.0f), Offset(0f, 0f), Size(sq, sq))
+                                drawRect(colors.ink.copy(alpha = 0.6f), Offset(sq + gap, 0f), Size(sq, sq))
+                                drawRect(colors.ink.copy(alpha = 0.4f), Offset(0f, sq + gap), Size(sq, sq))
+                                drawRect(colors.ink.copy(alpha = 0.85f), Offset(sq + gap, sq + gap), Size(sq, sq))
+                            }
+                        }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = LuminousIcons.Settings,
+                            contentDescription = "设置",
+                            tint = colors.ink,
+                            modifier = Modifier.size(LuminousIcons.iconSize),
+                        )
+                    }
                 }
             }
 
@@ -164,6 +206,48 @@ fun JournalScreen(
                 }
             }
 
+            if (state.isChromaMode) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "月度",
+                        style = LuminousTypography.eyebrow,
+                        color = if (!state.isYearChromaMode) colors.ink else colors.muted,
+                        modifier = Modifier
+                            .clickable { viewModel.setYearChromaMode(false) }
+                            .padding(vertical = 4.dp),
+                    )
+                    Text(
+                        text = "年度",
+                        style = LuminousTypography.eyebrow,
+                        color = if (state.isYearChromaMode) colors.ink else colors.muted,
+                        modifier = Modifier
+                            .clickable { viewModel.setYearChromaMode(true) }
+                            .padding(vertical = 4.dp),
+                    )
+                }
+            }
+
+            if (state.isChromaMode && state.isYearChromaMode) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    YearlyChromaView(
+                        year = state.year,
+                        entries = state.yearChromaEntries,
+                        yearlyChroma = state.yearlyChroma,
+                        daysCount = state.yearlyColorDaysCount,
+                        todayDayKey = state.todayDayKey,
+                        onOpenDayKey = onOpenPhotoDetail,
+                    )
+                }
+            } else {
+
             LuminousDivider(subtle = true)
 
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -192,6 +276,7 @@ fun JournalScreen(
                             cell = cell,
                             shakeFeedback = if (state.shakeTapDayKey == cell.dayKey) state.shakeTapFeedback else null,
                             shakeTrigger = if (state.shakeTapDayKey == cell.dayKey) state.shakeTriggerToken else 0,
+                            isChromaMode = state.isChromaMode,
                             reduceMotion = reduceMotion,
                             onClick = {
                                 val tapResult = viewModel.registerDayTap(cell.dayKey)
@@ -208,15 +293,37 @@ fun JournalScreen(
                 }
             }
 
-            Text(
-                text = if (state.revealedCountInMonth == 0) {
-                    "本月尚无已显影作品。"
-                } else {
-                    "本月已收藏 ${state.revealedCountInMonth} 张作品。"
-                },
-                style = LuminousTypography.caption,
-                color = colors.muted,
-            )
+            if (state.isChromaMode) {
+                val monthlyChroma = state.monthlyChroma
+                if (monthlyChroma != null && state.monthlyColorDaysCount > 0) {
+                    val monthName = java.time.Month.of(state.month)
+                        .getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+                        .uppercase()
+                    LuminousDivider(subtle = true)
+                    Text(
+                        text = "THE COLOR OF $monthName",
+                        style = LuminousTypography.eyebrow.copy(letterSpacing = 1.3.sp),
+                        color = colors.muted,
+                    )
+                    ChromaArchiveCard(signature = monthlyChroma)
+                    Text(
+                        text = "${state.monthlyColorDaysCount} DAYS IN COLOR",
+                        style = LuminousTypography.mono.copy(fontSize = 10.sp),
+                        color = colors.muted,
+                    )
+                }
+            } else {
+                Text(
+                    text = if (state.revealedCountInMonth == 0) {
+                        "本月尚无已显影作品。"
+                    } else {
+                        "本月已收藏 ${state.revealedCountInMonth} 张作品。"
+                    },
+                    style = LuminousTypography.caption,
+                    color = colors.muted,
+                )
+            }
+            }
         }
 
         if (exposureFlashAlpha.value > 0.01f) {
@@ -397,6 +504,7 @@ private fun JournalDayTile(
     cell: JournalDayCell,
     shakeFeedback: TimeExceptionFeedback?,
     shakeTrigger: Int,
+    isChromaMode: Boolean,
     reduceMotion: Boolean,
     onClick: () -> Unit,
 ) {
@@ -475,16 +583,37 @@ private fun JournalDayTile(
         ) {
             when (cell.status) {
                 JournalDayStatus.REVEALED -> {
+                    val dissolveProgress by animateFloatAsState(
+                        targetValue = if (isChromaMode) 1f else 0f,
+                        animationSpec = tween(
+                            durationMillis = if (reduceMotion) 0 else 350,
+                            easing = EaseInOut,
+                        ),
+                        label = "chromaDissolve",
+                    )
                     val thumb = cell.thumbnailBitmap
-                    if (thumb != null) {
+                    val chroma = cell.chroma
+                    if (thumb != null || chroma != null) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            Image(
-                                bitmap = thumb.asImageBitmap(),
-                                contentDescription = cell.dayKey,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            if (cell.isUnfinishedAcrossTime) {
+                            if (thumb != null) {
+                                Image(
+                                    bitmap = thumb.asImageBitmap(),
+                                    contentDescription = cell.dayKey,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .alpha(1f - dissolveProgress),
+                                )
+                            }
+                            if (chroma != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .alpha(dissolveProgress)
+                                        .background(chroma.composeColor),
+                                )
+                            }
+                            if (!isChromaMode && cell.isUnfinishedAcrossTime) {
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
