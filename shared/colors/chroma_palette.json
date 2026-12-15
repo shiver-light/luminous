@@ -1,0 +1,2050 @@
+[
+  {
+    "id": "chroma_first_snow",
+    "hex": "#FAF9F6",
+    "nameZh": "初雪",
+    "nameEn": "First Snow",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_daylight",
+    "hex": "#F5F2E9",
+    "nameZh": "白昼",
+    "nameEn": "Daylight",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ivory",
+    "hex": "#EFE9DB",
+    "nameZh": "象牙",
+    "nameEn": "Ivory",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_paper_white",
+    "hex": "#E8E3D8",
+    "nameZh": "相纸白",
+    "nameEn": "Paper White",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_old_pages",
+    "hex": "#E7E1D4",
+    "nameZh": "旧书页",
+    "nameEn": "Old Pages",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pale_frost",
+    "hex": "#DCD9CF",
+    "nameZh": "淡霜",
+    "nameEn": "Pale Frost",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pure_white",
+    "hex": "#FFFFFF",
+    "nameZh": "纯白",
+    "nameEn": "Pure White",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rice_paper",
+    "hex": "#FBF8F1",
+    "nameZh": "宣纸",
+    "nameEn": "Rice Paper",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cotton_white",
+    "hex": "#F4EFE6",
+    "nameZh": "棉白",
+    "nameEn": "Cotton White",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_moonlight_white",
+    "hex": "#EDE7DC",
+    "nameZh": "月白",
+    "nameEn": "Moonlight White",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_parchment",
+    "hex": "#E5DFD2",
+    "nameZh": "羊皮纸",
+    "nameEn": "Parchment",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_morning_light",
+    "hex": "#F2ECE4",
+    "nameZh": "晨光",
+    "nameEn": "Morning Light",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_plaster_wall",
+    "hex": "#ECEAE4",
+    "nameZh": "粉墙",
+    "nameEn": "Plaster Wall",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_almond_milk",
+    "hex": "#F7F3EA",
+    "nameZh": "杏仁奶",
+    "nameEn": "Almond Milk",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_bisque",
+    "hex": "#E3DDD1",
+    "nameZh": "粗陶白",
+    "nameEn": "Bisque",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cold_porcelain",
+    "hex": "#DFE2E0",
+    "nameZh": "冷瓷",
+    "nameEn": "Cold Porcelain",
+    "family": "paperWhite",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_morning_mist",
+    "hex": "#D5DFE2",
+    "nameZh": "晨雾",
+    "nameEn": "Morning Mist",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_light_mist",
+    "hex": "#C3C7C6",
+    "nameZh": "薄雾",
+    "nameEn": "Light Mist",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_winter_mist",
+    "hex": "#A4ADB2",
+    "nameZh": "冬日薄雾",
+    "nameEn": "Winter Mist",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_concrete",
+    "hex": "#9EA4A3",
+    "nameZh": "水泥",
+    "nameEn": "Concrete",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_overcast",
+    "hex": "#85898A",
+    "nameZh": "阴天",
+    "nameEn": "Overcast",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_slate",
+    "hex": "#707577",
+    "nameZh": "石板",
+    "nameEn": "Slate",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_silver_grey",
+    "hex": "#D0D3D4",
+    "nameZh": "银灰",
+    "nameEn": "Silver Grey",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_reed_grey",
+    "hex": "#B8BDBB",
+    "nameZh": "芦苇灰",
+    "nameEn": "Reed Grey",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dove_grey",
+    "hex": "#AEB4B8",
+    "nameZh": "鸽羽",
+    "nameEn": "Dove Grey",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lead_cloud",
+    "hex": "#91979A",
+    "nameZh": "铅云",
+    "nameEn": "Lead Cloud",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rain_stone",
+    "hex": "#7C8285",
+    "nameZh": "雨石",
+    "nameEn": "Rain Stone",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_basalt",
+    "hex": "#666B6E",
+    "nameZh": "玄武岩",
+    "nameEn": "Basalt",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_iron_grey",
+    "hex": "#5A5F62",
+    "nameZh": "铁灰",
+    "nameEn": "Iron Grey",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sea_salt",
+    "hex": "#C7CBCA",
+    "nameZh": "海盐灰",
+    "nameEn": "Sea Salt",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_moss_stone",
+    "hex": "#8C928F",
+    "nameZh": "苔石",
+    "nameEn": "Moss Stone",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_weathered_rock",
+    "hex": "#B2B6B0",
+    "nameZh": "风化岩",
+    "nameEn": "Weathered Rock",
+    "family": "mistGrey",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_night",
+    "hex": "#111315",
+    "nameZh": "深夜",
+    "nameEn": "Deep Night",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ink",
+    "hex": "#181A1B",
+    "nameZh": "墨色",
+    "nameEn": "Ink",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_darkroom",
+    "hex": "#242424",
+    "nameZh": "暗房",
+    "nameEn": "Darkroom",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_charcoal",
+    "hex": "#303333",
+    "nameZh": "炭灰",
+    "nameEn": "Charcoal",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_negative",
+    "hex": "#3D3938",
+    "nameZh": "底片",
+    "nameEn": "Negative",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_graphite",
+    "hex": "#484746",
+    "nameZh": "铅灰",
+    "nameEn": "Graphite",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pure_black",
+    "hex": "#000000",
+    "nameZh": "纯黑",
+    "nameEn": "Pure Black",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_soot",
+    "hex": "#1C1D1F",
+    "nameZh": "煤烟",
+    "nameEn": "Soot",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_obsidian",
+    "hex": "#2A2D30",
+    "nameZh": "曜石",
+    "nameEn": "Obsidian",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_iron_anchor",
+    "hex": "#36383A",
+    "nameZh": "铁锚",
+    "nameEn": "Iron Anchor",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_asphalt",
+    "hex": "#434648",
+    "nameZh": "沥青",
+    "nameEn": "Asphalt",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ash_grey",
+    "hex": "#525456",
+    "nameZh": "烟灰",
+    "nameEn": "Ash Grey",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pine_soot",
+    "hex": "#211E1D",
+    "nameZh": "松烟",
+    "nameEn": "Pine Soot",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_charred_wood",
+    "hex": "#2F2B2A",
+    "nameZh": "焦木",
+    "nameEn": "Charred Wood",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_midnight_black",
+    "hex": "#14171A",
+    "nameZh": "子夜黑",
+    "nameEn": "Midnight Black",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dark_silver",
+    "hex": "#5D5E60",
+    "nameZh": "乌银",
+    "nameEn": "Dark Silver",
+    "family": "darkroom",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_bark",
+    "hex": "#503B30",
+    "nameZh": "树皮",
+    "nameEn": "Bark",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_chestnut",
+    "hex": "#6D4C39",
+    "nameZh": "栗木",
+    "nameEn": "Chestnut",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_faded",
+    "hex": "#81776A",
+    "nameZh": "褪色",
+    "nameEn": "Faded",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_clay",
+    "hex": "#98745A",
+    "nameZh": "陶土",
+    "nameEn": "Clay",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sandstone",
+    "hex": "#A88A6A",
+    "nameZh": "砂岩",
+    "nameEn": "Sandstone",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_old_letter",
+    "hex": "#B6AB98",
+    "nameZh": "旧信",
+    "nameEn": "Old Letter",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_walnut",
+    "hex": "#3E2B22",
+    "nameZh": "黑胡桃",
+    "nameEn": "Walnut",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_espresso",
+    "hex": "#5C4332",
+    "nameZh": "咖啡豆",
+    "nameEn": "Espresso",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_hickory",
+    "hex": "#7B5A44",
+    "nameZh": "胡桃木",
+    "nameEn": "Hickory",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cinnamon",
+    "hex": "#8C674E",
+    "nameZh": "肉桂",
+    "nameEn": "Cinnamon",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_camel",
+    "hex": "#A37E62",
+    "nameZh": "驼色",
+    "nameEn": "Camel",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_linen",
+    "hex": "#BA9D80",
+    "nameZh": "亚麻",
+    "nameEn": "Linen",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_oatmeal",
+    "hex": "#C9B79C",
+    "nameZh": "燕麦",
+    "nameEn": "Oatmeal",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_driftwood",
+    "hex": "#6E6254",
+    "nameZh": "朽木",
+    "nameEn": "Driftwood",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_peat",
+    "hex": "#4A3B31",
+    "nameZh": "泥炭",
+    "nameEn": "Peat",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_khaki",
+    "hex": "#917C67",
+    "nameZh": "卡其",
+    "nameEn": "Khaki",
+    "family": "earth",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_autumn_amber",
+    "hex": "#B87945",
+    "nameZh": "秋日琥珀",
+    "nameEn": "Autumn Amber",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sunset",
+    "hex": "#C98A62",
+    "nameZh": "落日",
+    "nameEn": "Sunset",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_persimmon",
+    "hex": "#D68B50",
+    "nameZh": "柿子",
+    "nameEn": "Persimmon",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pumpkin",
+    "hex": "#C47442",
+    "nameZh": "南瓜",
+    "nameEn": "Pumpkin",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_afterglow",
+    "hex": "#D7A78D",
+    "nameZh": "晚霞",
+    "nameEn": "Afterglow",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_burnt_sienna",
+    "hex": "#B85C38",
+    "nameZh": "赭红",
+    "nameEn": "Burnt Sienna",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pure_orange",
+    "hex": "#FF7A00",
+    "nameZh": "纯橙",
+    "nameEn": "Pure Orange",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_tangerine",
+    "hex": "#E67E22",
+    "nameZh": "柑橘",
+    "nameEn": "Tangerine",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_marigold",
+    "hex": "#F39C12",
+    "nameZh": "金盏",
+    "nameEn": "Marigold",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_caramel",
+    "hex": "#D9822B",
+    "nameZh": "焦糖",
+    "nameEn": "Caramel",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_apricot",
+    "hex": "#E89F65",
+    "nameZh": "杏子",
+    "nameEn": "Apricot",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_peach",
+    "hex": "#F0B88A",
+    "nameZh": "蜜桃",
+    "nameEn": "Peach",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rust",
+    "hex": "#9E5329",
+    "nameZh": "铁锈",
+    "nameEn": "Rust",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_copper",
+    "hex": "#C86D3B",
+    "nameZh": "铜光",
+    "nameEn": "Copper",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_coral_orange",
+    "hex": "#E07A47",
+    "nameZh": "珊瑚橙",
+    "nameEn": "Coral Orange",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_warm_apricot",
+    "hex": "#F5C396",
+    "nameZh": "暖杏",
+    "nameEn": "Warm Apricot",
+    "family": "amber",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_honey",
+    "hex": "#E8D2AE",
+    "nameZh": "蜂蜜",
+    "nameEn": "Honey",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_afternoon",
+    "hex": "#DBC49E",
+    "nameZh": "午后",
+    "nameEn": "Afternoon",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_wheat",
+    "hex": "#DAB568",
+    "nameZh": "麦穗",
+    "nameEn": "Wheat",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ginkgo",
+    "hex": "#E5B647",
+    "nameZh": "银杏",
+    "nameEn": "Ginkgo",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lemon",
+    "hex": "#F1D479",
+    "nameZh": "柠檬",
+    "nameEn": "Lemon",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dry_grass",
+    "hex": "#C2B890",
+    "nameZh": "枯草",
+    "nameEn": "Dry Grass",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_bright_yellow",
+    "hex": "#FFD60A",
+    "nameZh": "明黄",
+    "nameEn": "Bright Yellow",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sunflower",
+    "hex": "#F4D03F",
+    "nameZh": "向日葵",
+    "nameEn": "Sunflower",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_mustard",
+    "hex": "#E9C46A",
+    "nameZh": "芥末黄",
+    "nameEn": "Mustard",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_buttercream",
+    "hex": "#F7E5A3",
+    "nameZh": "奶油黄",
+    "nameEn": "Buttercream",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_saffron",
+    "hex": "#D4AC0D",
+    "nameZh": "藏红花",
+    "nameEn": "Saffron",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_antique_gold",
+    "hex": "#C5A059",
+    "nameZh": "古铜金",
+    "nameEn": "Antique Gold",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cream",
+    "hex": "#EFE0B9",
+    "nameZh": "象牙黄",
+    "nameEn": "Cream",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rice_field",
+    "hex": "#DFC883",
+    "nameZh": "稻浪",
+    "nameEn": "Rice Field",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_chrysanthemum",
+    "hex": "#B99748",
+    "nameZh": "秋菊",
+    "nameEn": "Chrysanthemum",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_canary",
+    "hex": "#F9E79F",
+    "nameZh": "淡鹅黄",
+    "nameEn": "Canary",
+    "family": "sunlight",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_spring_letter",
+    "hex": "#D4B6BB",
+    "nameZh": "春信",
+    "nameEn": "Spring Letter",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cherry_blossom",
+    "hex": "#E4C6C9",
+    "nameZh": "樱花",
+    "nameEn": "Cherry Blossom",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rose",
+    "hex": "#C9959E",
+    "nameZh": "玫瑰",
+    "nameEn": "Rose",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dried_rose",
+    "hex": "#A78E96",
+    "nameZh": "干枯玫瑰",
+    "nameEn": "Dried Rose",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_peach_blossom",
+    "hex": "#D49A91",
+    "nameZh": "桃花",
+    "nameEn": "Peach Blossom",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_blush",
+    "hex": "#E8CECE",
+    "nameZh": "淡粉",
+    "nameEn": "Blush",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_camellia",
+    "hex": "#F4A9B8",
+    "nameZh": "山茶粉",
+    "nameEn": "Camellia",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_flamingo",
+    "hex": "#E07A96",
+    "nameZh": "火烈鸟",
+    "nameEn": "Flamingo",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_begonia",
+    "hex": "#C96F82",
+    "nameZh": "海棠",
+    "nameEn": "Begonia",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dusty_rose",
+    "hex": "#B46B7A",
+    "nameZh": "豆沙粉",
+    "nameEn": "Dusty Rose",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pink_mist",
+    "hex": "#F2D7D9",
+    "nameZh": "粉雾",
+    "nameEn": "Pink Mist",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_coral_pink",
+    "hex": "#D88C8A",
+    "nameZh": "珊瑚粉",
+    "nameEn": "Coral Pink",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_late_sakura",
+    "hex": "#E5989B",
+    "nameZh": "晚樱",
+    "nameEn": "Late Sakura",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_plum_blush",
+    "hex": "#9D6B77",
+    "nameZh": "梅粉",
+    "nameEn": "Plum Blush",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ballet_pink",
+    "hex": "#F7C5CC",
+    "nameZh": "芭蕾粉",
+    "nameEn": "Ballet Pink",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_wild_rose",
+    "hex": "#C27D8B",
+    "nameZh": "蔷薇",
+    "nameEn": "Wild Rose",
+    "family": "rose",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_old_brick",
+    "hex": "#AD5545",
+    "nameZh": "旧砖",
+    "nameEn": "Old Brick",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_terracotta",
+    "hex": "#A4513E",
+    "nameZh": "赤陶",
+    "nameEn": "Terracotta",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_vermilion",
+    "hex": "#B43D36",
+    "nameZh": "朱砂",
+    "nameEn": "Vermilion",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_red_wine",
+    "hex": "#873E41",
+    "nameZh": "红酒",
+    "nameEn": "Red Wine",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pomegranate",
+    "hex": "#703337",
+    "nameZh": "石榴",
+    "nameEn": "Pomegranate",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_crimson",
+    "hex": "#642D35",
+    "nameZh": "深绯",
+    "nameEn": "Deep Crimson",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pure_red",
+    "hex": "#D92B2B",
+    "nameZh": "正红",
+    "nameEn": "Pure Red",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_maple_red",
+    "hex": "#C0392B",
+    "nameZh": "枫红",
+    "nameEn": "Maple Red",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_carmine",
+    "hex": "#992828",
+    "nameZh": "胭脂",
+    "nameEn": "Carmine",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_burgundy",
+    "hex": "#7A1F26",
+    "nameZh": "勃艮第",
+    "nameEn": "Burgundy",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_black_cherry",
+    "hex": "#541B22",
+    "nameZh": "黑樱桃",
+    "nameEn": "Black Cherry",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_hawthorn",
+    "hex": "#C84B4B",
+    "nameZh": "山楂",
+    "nameEn": "Hawthorn",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_persimmon_red",
+    "hex": "#E05A47",
+    "nameZh": "柿红",
+    "nameEn": "Persimmon Red",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_red_clay",
+    "hex": "#933A2E",
+    "nameZh": "红泥",
+    "nameEn": "Red Clay",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rosewood",
+    "hex": "#B84A52",
+    "nameZh": "玫瑰红",
+    "nameEn": "Rosewood",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_maroon",
+    "hex": "#4E2428",
+    "nameZh": "栗红",
+    "nameEn": "Maroon",
+    "family": "crimson",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_moss_green",
+    "hex": "#596447",
+    "nameZh": "苔绿",
+    "nameEn": "Moss Green",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_first_sprout",
+    "hex": "#8F9D76",
+    "nameZh": "初芽",
+    "nameEn": "First Sprout",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_meadow",
+    "hex": "#74865B",
+    "nameZh": "草地",
+    "nameEn": "Meadow",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_olive",
+    "hex": "#657B4E",
+    "nameZh": "橄榄",
+    "nameEn": "Olive",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_spring_field",
+    "hex": "#81905E",
+    "nameZh": "春野",
+    "nameEn": "Spring Field",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_young_leaf",
+    "hex": "#9EAA7A",
+    "nameZh": "嫩叶",
+    "nameEn": "Young Leaf",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_emerald",
+    "hex": "#2ECC71",
+    "nameZh": "翠绿",
+    "nameEn": "Emerald",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_leaf_green",
+    "hex": "#4CAF50",
+    "nameZh": "叶片绿",
+    "nameEn": "Leaf Green",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_tundra",
+    "hex": "#6B8E23",
+    "nameZh": "苔原",
+    "nameEn": "Tundra",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_green_apple",
+    "hex": "#88A65E",
+    "nameZh": "青苹果",
+    "nameEn": "Green Apple",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_new_shoot",
+    "hex": "#A7C957",
+    "nameZh": "新枝",
+    "nameEn": "New Shoot",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_fern",
+    "hex": "#4F772D",
+    "nameZh": "蕨叶",
+    "nameEn": "Fern",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_bamboo",
+    "hex": "#7B9E6B",
+    "nameZh": "竹叶",
+    "nameEn": "Bamboo",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_spring_tea",
+    "hex": "#B5C99A",
+    "nameZh": "春茶",
+    "nameEn": "Spring Tea",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_mugwort",
+    "hex": "#5D7343",
+    "nameZh": "艾草",
+    "nameEn": "Mugwort",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lime_leaf",
+    "hex": "#96B37C",
+    "nameZh": "青柠叶",
+    "nameEn": "Lime Leaf",
+    "family": "moss",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_forest",
+    "hex": "#394B40",
+    "nameZh": "深林",
+    "nameEn": "Deep Forest",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pine_needle",
+    "hex": "#263D35",
+    "nameZh": "松针",
+    "nameEn": "Pine Needle",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_woodland",
+    "hex": "#33473B",
+    "nameZh": "林荫",
+    "nameEn": "Woodland",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_mountain_forest",
+    "hex": "#465B46",
+    "nameZh": "山林",
+    "nameEn": "Mountain Forest",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_holly",
+    "hex": "#24443F",
+    "nameZh": "冬青",
+    "nameEn": "Holly",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rainforest",
+    "hex": "#35584B",
+    "nameZh": "雨林",
+    "nameEn": "Rainforest",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_fir",
+    "hex": "#1B3B2B",
+    "nameZh": "冷杉",
+    "nameEn": "Fir",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_spruce",
+    "hex": "#1D4D3E",
+    "nameZh": "云杉",
+    "nameEn": "Spruce",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dark_jade",
+    "hex": "#2D5A4C",
+    "nameZh": "墨玉",
+    "nameEn": "Dark Jade",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_valley",
+    "hex": "#1E352F",
+    "nameZh": "幽谷",
+    "nameEn": "Deep Valley",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dark_slate",
+    "hex": "#2F4F4F",
+    "nameZh": "暗岩绿",
+    "nameEn": "Dark Slate",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ivy",
+    "hex": "#3E6B5C",
+    "nameZh": "常春藤",
+    "nameEn": "Ivy",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_night_forest",
+    "hex": "#172A24",
+    "nameZh": "夜林",
+    "nameEn": "Night Forest",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cedar",
+    "hex": "#2A4B3C",
+    "nameZh": "雪松",
+    "nameEn": "Cedar",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pinewood",
+    "hex": "#416354",
+    "nameZh": "松林",
+    "nameEn": "Pinewood",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_emerald",
+    "hex": "#204E3A",
+    "nameZh": "翡翠深绿",
+    "nameEn": "Deep Emerald",
+    "family": "forest",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sage",
+    "hex": "#A7AD91",
+    "nameZh": "鼠尾草",
+    "nameEn": "Sage",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_eucalyptus",
+    "hex": "#B2BBA5",
+    "nameZh": "桉叶",
+    "nameEn": "Eucalyptus",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_rain_moss",
+    "hex": "#8F9D8A",
+    "nameZh": "雨苔",
+    "nameEn": "Rain Moss",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_green_stone",
+    "hex": "#98A58A",
+    "nameZh": "青石",
+    "nameEn": "Green Stone",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dusty_green",
+    "hex": "#87998B",
+    "nameZh": "灰绿",
+    "nameEn": "Dusty Green",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_early_morning",
+    "hex": "#A7B4A9",
+    "nameZh": "清晨",
+    "nameEn": "Early Morning",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_white_tea",
+    "hex": "#C1CBB8",
+    "nameZh": "白茶",
+    "nameEn": "White Tea",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_mint_mist",
+    "hex": "#B8C4B8",
+    "nameZh": "薄荷雾",
+    "nameEn": "Mint Mist",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_reed_sage",
+    "hex": "#94A89A",
+    "nameZh": "芦灰",
+    "nameEn": "Reed Sage",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_celadon",
+    "hex": "#7E8F81",
+    "nameZh": "青瓷",
+    "nameEn": "Celadon",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_stone_moss",
+    "hex": "#6E8072",
+    "nameZh": "石苔",
+    "nameEn": "Stone Moss",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pea_green",
+    "hex": "#C9D2C4",
+    "nameZh": "豆绿",
+    "nameEn": "Pea Green",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_tea_stem",
+    "hex": "#839480",
+    "nameZh": "茶梗",
+    "nameEn": "Tea Stem",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_bellflower",
+    "hex": "#AAB8A4",
+    "nameZh": "风铃草",
+    "nameEn": "Bellflower",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cold_moss",
+    "hex": "#758878",
+    "nameZh": "冷苔",
+    "nameEn": "Cold Moss",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_mountain_mist",
+    "hex": "#BEC8BC",
+    "nameZh": "山雾绿",
+    "nameEn": "Mountain Mist",
+    "family": "sage",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lake_water",
+    "hex": "#78A6A0",
+    "nameZh": "湖水",
+    "nameEn": "Lake Water",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_shallow_bay",
+    "hex": "#5E938E",
+    "nameZh": "浅湾",
+    "nameEn": "Shallow Bay",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sea_glass",
+    "hex": "#477F7C",
+    "nameZh": "海玻璃",
+    "nameEn": "Sea Glass",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_tide",
+    "hex": "#387978",
+    "nameZh": "潮汐",
+    "nameEn": "Tide",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ripple",
+    "hex": "#8EB8B6",
+    "nameZh": "涟漪",
+    "nameEn": "Ripple",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_water_vapor",
+    "hex": "#A8CFCB",
+    "nameZh": "水汽",
+    "nameEn": "Water Vapor",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_peacock_teal",
+    "hex": "#00A896",
+    "nameZh": "孔雀青",
+    "nameEn": "Peacock Teal",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_jade_pool",
+    "hex": "#2A9D8F",
+    "nameZh": "碧潭",
+    "nameEn": "Jade Pool",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_clear_spring",
+    "hex": "#48CAE4",
+    "nameZh": "清泉",
+    "nameEn": "Clear Spring",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_glacier_teal",
+    "hex": "#64DFDF",
+    "nameZh": "冰川青",
+    "nameEn": "Glacier Teal",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_pool",
+    "hex": "#287271",
+    "nameZh": "深潭",
+    "nameEn": "Deep Pool",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_turquoise",
+    "hex": "#4E9A96",
+    "nameZh": "松石",
+    "nameEn": "Turquoise",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_stream",
+    "hex": "#72B0AB",
+    "nameZh": "溪流",
+    "nameEn": "Stream",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_shoal",
+    "hex": "#99C7C2",
+    "nameZh": "浅滩",
+    "nameEn": "Shoal",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_malachite",
+    "hex": "#1E5F5E",
+    "nameZh": "孔雀石",
+    "nameEn": "Malachite",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_aqua",
+    "hex": "#5CA4A9",
+    "nameZh": "绿松石",
+    "nameEn": "Aqua",
+    "family": "water",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_after_rain",
+    "hex": "#8DA9BC",
+    "nameZh": "雨后",
+    "nameEn": "After Rain",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_mist_blue",
+    "hex": "#A4B8C4",
+    "nameZh": "雾蓝",
+    "nameEn": "Mist Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_thin_ice",
+    "hex": "#BBCDD2",
+    "nameZh": "薄冰",
+    "nameEn": "Thin Ice",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_clear_sky",
+    "hex": "#9DBED3",
+    "nameZh": "晴空",
+    "nameEn": "Clear Sky",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_distant_hills",
+    "hex": "#84A9C0",
+    "nameZh": "远山",
+    "nameEn": "Distant Hills",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cloudbreak",
+    "hex": "#CADDE8",
+    "nameZh": "云隙",
+    "nameEn": "Cloudbreak",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sky_blue",
+    "hex": "#5DADE2",
+    "nameZh": "天蓝",
+    "nameEn": "Sky Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_azure",
+    "hex": "#3498DB",
+    "nameZh": "蔚蓝",
+    "nameEn": "Azure",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ice_blue",
+    "hex": "#7FB3D5",
+    "nameZh": "冰蓝",
+    "nameEn": "Ice Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_baby_blue",
+    "hex": "#AED6F1",
+    "nameZh": "淡天蓝",
+    "nameEn": "Baby Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_kite_blue",
+    "hex": "#6CA6CD",
+    "nameZh": "风筝蓝",
+    "nameEn": "Kite Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pale_cornflower",
+    "hex": "#B3CDE0",
+    "nameZh": "矢车菊浅",
+    "nameEn": "Pale Cornflower",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_evening_sky",
+    "hex": "#729BB8",
+    "nameZh": "暮空",
+    "nameEn": "Evening Sky",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_breeze_blue",
+    "hex": "#93B7CE",
+    "nameZh": "微风蓝",
+    "nameEn": "Breeze Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_frost_blue",
+    "hex": "#D6E6F2",
+    "nameZh": "霜蓝",
+    "nameEn": "Frost Blue",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_high_altitude",
+    "hex": "#548AB5",
+    "nameZh": "高空蓝",
+    "nameEn": "High Altitude",
+    "family": "sky",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_distant_sea",
+    "hex": "#527E98",
+    "nameZh": "远海",
+    "nameEn": "Distant Sea",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_blue_hour",
+    "hex": "#394762",
+    "nameZh": "蓝调时刻",
+    "nameEn": "Blue Hour",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_night_voyage",
+    "hex": "#313747",
+    "nameZh": "夜航",
+    "nameEn": "Night Voyage",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_ocean",
+    "hex": "#25495E",
+    "nameZh": "深海",
+    "nameEn": "Deep Ocean",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_coast",
+    "hex": "#3E617A",
+    "nameZh": "海岸",
+    "nameEn": "Coast",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_nightfall",
+    "hex": "#253349",
+    "nameZh": "夜幕",
+    "nameEn": "Nightfall",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_cobalt_blue",
+    "hex": "#1D4ED8",
+    "nameZh": "钴蓝",
+    "nameEn": "Cobalt Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ultramarine",
+    "hex": "#1E3A8A",
+    "nameZh": "群青",
+    "nameEn": "Ultramarine",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_denim_blue",
+    "hex": "#274C77",
+    "nameZh": "丹宁蓝",
+    "nameEn": "Denim Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_ink_blue",
+    "hex": "#1B263B",
+    "nameZh": "墨蓝",
+    "nameEn": "Ink Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_midnight_blue",
+    "hex": "#0F2C59",
+    "nameZh": "午夜蓝",
+    "nameEn": "Midnight Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_prussian_blue",
+    "hex": "#2E5A88",
+    "nameZh": "普鲁士蓝",
+    "nameEn": "Prussian Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_steel_blue",
+    "hex": "#415A77",
+    "nameZh": "钢蓝",
+    "nameEn": "Steel Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_abyss_blue",
+    "hex": "#16324F",
+    "nameZh": "深渊蓝",
+    "nameEn": "Abyss Blue",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_harbor",
+    "hex": "#335C81",
+    "nameZh": "港湾",
+    "nameEn": "Harbor",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_fjord",
+    "hex": "#294D61",
+    "nameZh": "峡湾",
+    "nameEn": "Fjord",
+    "family": "ocean",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dusk_violet",
+    "hex": "#55475D",
+    "nameZh": "暮紫",
+    "nameEn": "Dusk Violet",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_midnight",
+    "hex": "#69586A",
+    "nameZh": "午夜",
+    "nameEn": "Midnight",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_old_dream",
+    "hex": "#957D8D",
+    "nameZh": "旧梦",
+    "nameEn": "Old Dream",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lavender",
+    "hex": "#82718E",
+    "nameZh": "薰衣草",
+    "nameEn": "Lavender",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_wisteria",
+    "hex": "#73617D",
+    "nameZh": "紫藤",
+    "nameEn": "Wisteria",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_twilight",
+    "hex": "#665575",
+    "nameZh": "暮光",
+    "nameEn": "Twilight",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_violet",
+    "hex": "#7D3C98",
+    "nameZh": "紫罗兰",
+    "nameEn": "Violet",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_iris",
+    "hex": "#8E44AD",
+    "nameZh": "鸢尾",
+    "nameEn": "Iris",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lilac",
+    "hex": "#A569BD",
+    "nameZh": "丁香",
+    "nameEn": "Lilac",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_pale_lilac",
+    "hex": "#BB8FCE",
+    "nameZh": "浅紫",
+    "nameEn": "Pale Lilac",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_deep_purple",
+    "hex": "#5B2C6F",
+    "nameZh": "深紫",
+    "nameEn": "Deep Purple",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_grape",
+    "hex": "#4A235A",
+    "nameZh": "葡萄紫",
+    "nameEn": "Grape",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_aster",
+    "hex": "#9B72AA",
+    "nameZh": "紫菀",
+    "nameEn": "Aster",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_soft_lavender",
+    "hex": "#C3B1E1",
+    "nameZh": "淡丁香",
+    "nameEn": "Soft Lavender",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_plum",
+    "hex": "#6C4F70",
+    "nameZh": "梅子",
+    "nameEn": "Plum",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_dark_violet",
+    "hex": "#483D5B",
+    "nameZh": "暗紫罗兰",
+    "nameEn": "Dark Violet",
+    "family": "violet",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_sepia",
+    "hex": "#71615A",
+    "nameZh": "暗棕",
+    "nameEn": "Sepia",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_vintage_film",
+    "hex": "#A59883",
+    "nameZh": "旧胶片",
+    "nameEn": "Vintage Film",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_old_days",
+    "hex": "#C2AA8B",
+    "nameZh": "旧时光",
+    "nameEn": "Old Days",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_silver_salt",
+    "hex": "#8E8179",
+    "nameZh": "银盐",
+    "nameEn": "Silver Salt",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_light_leak",
+    "hex": "#D1BEA5",
+    "nameZh": "光漏",
+    "nameEn": "Light Leak",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_yesterday",
+    "hex": "#A9917D",
+    "nameZh": "昨日",
+    "nameEn": "Yesterday",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_film_canister",
+    "hex": "#61564E",
+    "nameZh": "暗盒",
+    "nameEn": "Film Canister",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_developer",
+    "hex": "#8C7A6B",
+    "nameZh": "显影液",
+    "nameEn": "Developer",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_champagne_gold",
+    "hex": "#B49A73",
+    "nameZh": "香槟金",
+    "nameEn": "Champagne Gold",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_paper_corner",
+    "hex": "#9A8470",
+    "nameZh": "相纸角",
+    "nameEn": "Paper Corner",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_lead_type",
+    "hex": "#7B6F63",
+    "nameZh": "铅字",
+    "nameEn": "Lead Type",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_old_magazine",
+    "hex": "#C8B8A2",
+    "nameZh": "旧杂志",
+    "nameEn": "Old Magazine",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_camera_leather",
+    "hex": "#5B534B",
+    "nameZh": "相机皮",
+    "nameEn": "Camera Leather",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_soft_glow",
+    "hex": "#D9CBB8",
+    "nameZh": "柔光",
+    "nameEn": "Soft Glow",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_taupe_film",
+    "hex": "#9F9387",
+    "nameZh": "灰褐胶片",
+    "nameEn": "Taupe Film",
+    "family": "film",
+    "paletteVersion": 1
+  },
+  {
+    "id": "chroma_archival_print",
+    "hex": "#837568",
+    "nameZh": "老照片",
+    "nameEn": "Archival Print",
+    "family": "film",
+    "paletteVersion": 1
+  }
+]

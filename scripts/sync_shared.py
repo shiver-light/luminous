@@ -33,6 +33,8 @@ IOS_SYNC_MAP = [
     (SHARED / "film/profiles/type669.json", IOS_RESOURCES / "Profiles/type669.json"),
     (SHARED / "config/seasonal_development.json", IOS_RESOURCES / "seasonal_development.json"),
     (SHARED / "config/across_time.json", IOS_RESOURCES / "across_time.json"),
+    (SHARED / "config/chroma_analysis.json", IOS_RESOURCES / "chroma_analysis.json"),
+    (SHARED / "colors/chroma_palette.json", IOS_RESOURCES / "chroma_palette.json"),
     (SHARED / "inspiration/themes/half_frame.json", IOS_RESOURCES / "half_frame.json"),
     (SHARED / "inspiration/themes/double_exposure.json", IOS_RESOURCES / "double_exposure.json"),
 ]
@@ -43,6 +45,7 @@ ANDROID_SYNC_DIRS = [
     SHARED / "paper",
     SHARED / "design",
     SHARED / "config",
+    SHARED / "colors",
 ]
 
 
@@ -79,6 +82,13 @@ def validate_shared() -> None:
             raise ValueError(f"Expected 100 paired prompts in {p}")
         if len({x["id"] for x in items}) != 100:
             raise ValueError(f"Duplicate paired prompt IDs in {p}")
+
+    palette_path = SHARED / "colors/chroma_palette.json"
+    palette = json.loads(palette_path.read_text(encoding="utf-8"))
+    if not isinstance(palette, list) or len(palette) != 256:
+        raise ValueError(f"Expected 256 chroma colors in {palette_path}")
+    if len({x["id"] for x in palette}) != 256 or len({x["hex"] for x in palette}) != 256:
+        raise ValueError(f"Duplicate IDs or HEX in {palette_path}")
 
 
 def build_manifest() -> dict:

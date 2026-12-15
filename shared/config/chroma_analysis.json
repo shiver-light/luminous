@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "algorithmVersion": 1,
+  "paletteVersion": 1,
+  "maxAnalysisDimension": 256,
+  "initialClusterCount": 8,
+  "maximumIterations": 16,
+  "convergenceThreshold": 0.001,
+  "mergeDistance": 0.035,
+  "minimumClusterRatio": 0.008,
+  "scoringWeights": {
+    "area": 0.45,
+    "chroma": 0.25,
+    "saliency": 0.20,
+    "lightness": 0.10
+  },
+  "chromaReference": 0.18,
+  "lowChromaImageThreshold": 0.028,
+  "neutralMatchChromaThreshold": 0.018,
+  "aggregationClusterCount": 4,
+  "dissolveAnimationMs": 350
+}

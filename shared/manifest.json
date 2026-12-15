@@ -2,9 +2,17 @@
   "schemaVersion": 1,
   "sharedVersion": "1.0.0",
   "files": {
+    "colors/chroma_palette.json": {
+      "sha256": "d550c70c63d1a885b2d3e8bf5041914b2b9f742fc5ccafde22aa971427fd51f6",
+      "bytes": 41119
+    },
     "config/across_time.json": {
       "sha256": "46055b6ae50034a27ac934a5f1caec9e4105083629cb8f20cc6fac6054574224",
       "bytes": 787
+    },
+    "config/chroma_analysis.json": {
+      "sha256": "8b12c4cad16a94381af84151516dc76fa71b14c49c70e9a2e976d8c9ed013fe1",
+      "bytes": 524
     },
     "config/seasonal_development.json": {
       "sha256": "dbe41f01f2773e9e6f0357da56f75cc71d04451234ffe6d9d7a6169c3176123a",
