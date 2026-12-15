@@ -13,6 +13,7 @@ final class CameraViewModel {
     private let gate: ShutterGate
     private let storage: PhotoStorageService
     private let artworks: ArtworkRepository
+    private let acrossTime: AcrossTimeCoordinator
     private let processing = ImageProcessingService()
     private let clock: any Clock
     private let inspiration: PromptService?
@@ -38,18 +39,76 @@ final class CameraViewModel {
     var countdownRemaining: Int?
     var instantDevelopStartAt: Date?
 
+    var captureFormat: CaptureFormat = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
+    var activeAcrossTimeWork: AcrossTimeWork?
+    var pairedSelection: PairedPromptRepository.DailySelection?
+    var firstFrameReferenceImage: UIImage?
+    var doubleExposurePreviewMode: DoubleExposurePreviewMode = .ghost
+    var showFirstFrameExpanded = false
+
     var capabilities = CameraCapabilities.fallback()
     var controls = CameraControlState()
 
     init(container: ModelContainer, camera: CameraService, storage: PhotoStorageService,
          clock: any Clock = SystemClock(), inspiration: PromptService? = nil) {
         self.camera = camera
-        gate = ShutterGate(container: container, clock: clock, inspiration: inspiration)
+        let coordinator = AcrossTimeCoordinator(context: container.mainContext)
+        self.acrossTime = coordinator
+        self.gate = ShutterGate(
+            container: container,
+            clock: clock,
+            inspiration: inspiration,
+            acrossTimeReadyProvider: { dayKey in
+                if (try? coordinator.activePendingWork(todayKey: dayKey)) != nil {
+                    return true
+                }
+                let rawFmt = UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? CaptureFormat.single.rawValue
+                let fmt = CaptureFormat(rawValue: rawFmt) ?? .single
+                guard fmt.isAcrossTime else { return false }
+                let mode = inspiration?.preferredMode ?? .serendipity
+                return PairedPromptRepository.shared.selection(for: dayKey, format: fmt, mode: mode).confirmed
+            }
+        )
         self.storage = storage
         artworks = ArtworkRepository(context: container.mainContext)
         self.clock = clock
         self.inspiration = inspiration
         controls.gridEnabled = UserDefaults.standard.bool(forKey: "cameraGridEnabled")
+    }
+
+    var isFormatLocked: Bool {
+        if activeAcrossTimeWork != nil || todayState != nil { return true }
+        if captureFormat.isAcrossTime, inspiration?.preferredMode == .choice, pairedSelection?.confirmed == true {
+            return true
+        }
+        return false
+    }
+
+    func selectCaptureFormat(_ format: CaptureFormat) {
+        guard !isFormatLocked else { return }
+        captureFormat = format
+        UserDefaults.standard.set(format.rawValue, forKey: "selectedCaptureFormat")
+        let key = DayKeyProvider().key(for: clock.now)
+        let mode = inspiration?.preferredMode ?? .serendipity
+        pairedSelection = format.isAcrossTime
+            ? PairedPromptRepository.shared.selection(for: key, format: format, mode: mode)
+            : nil
+        status = captureGuidance()
+    }
+
+    func toggleDoubleExposurePreviewMode() {
+        doubleExposurePreviewMode = doubleExposurePreviewMode.next
+    }
+
+    func finalizeUnfinishedAsSingle() async {
+        guard let work = activeAcrossTimeWork,
+              work.secondCapture == nil else { return }
+        _ = try? acrossTime.finalizeAsSingle(workID: work.workID, now: clock.now)
+        activeAcrossTimeWork = nil
+        firstFrameReferenceImage = nil
+        captureFormat = .single
+        UserDefaults.standard.set(CaptureFormat.single.rawValue, forKey: "selectedCaptureFormat")
+        await prepare()
     }
 
     var revealScheduleText: String? {
@@ -87,6 +146,27 @@ final class CameraViewModel {
                 didRecover = true
             }
             let key = DayKeyProvider().key(for: clock.now)
+            firstFrameReferenceImage = nil
+            activeAcrossTimeWork = try? acrossTime.activePendingWork(todayKey: key)
+            if let pendingWork = activeAcrossTimeWork {
+                captureFormat = pendingWork.format
+                if let presetID = pendingWork.filmProfileID,
+                   let matched = CameraFilmPreset.allCases.first(where: { $0.filmProfile?.id == presetID }) {
+                    controls.filmPreset = matched
+                }
+                if pendingWork.state == .readyForSecond,
+                   let first = pendingWork.firstCapture,
+                   clock.now >= first.revealAt,
+                   let firstBytes = try? await storage.image(named: first.sourceImageName, thumbnail: false) {
+                    firstFrameReferenceImage = UIImage(data: firstBytes)
+                }
+            } else {
+                captureFormat = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
+                let mode = inspiration?.preferredMode ?? .serendipity
+                pairedSelection = captureFormat.isAcrossTime
+                    ? PairedPromptRepository.shared.selection(for: key, format: captureFormat, mode: mode)
+                    : nil
+            }
             if let record = try gate.record(for: key) {
                 #if DEBUG
                 CameraDebugTrace.record("prepare existing shutter=\(record.state.rawValue)")
@@ -310,12 +390,166 @@ final class CameraViewModel {
             }
             artwork.momentData = try? JSONEncoder().encode(snapshotMetadata)
             var selectedAdjustments = controls.filmPreset.adjustments
-            if selectedAdjustments.filmProfileID != nil {
-                selectedAdjustments.filmSeed = UInt64.random(in: 1...UInt64.max)
+            if let filmID = selectedAdjustments.filmProfileID {
+                let seedValue = UInt64.random(in: 1...UInt64.max)
+                selectedAdjustments.filmSeed = seedValue
+                if TemperatureResponseProfile.isSupportedPolaroid(filmID) {
+                    let mode = SeasonalDevelopmentMode.from(raw: UserDefaults.standard.string(forKey: "seasonalDevelopmentMode"))
+                    let reading = TemperatureProvider.shared.resolveTemperature(
+                        mode: mode,
+                        now: claim.consumedAt,
+                        timeZone: .current,
+                        location: snapshot.temporaryLocation
+                    )
+                    selectedAdjustments.developmentSnapshot = TemperatureDevelopmentEngine.resolve(
+                        filmStockID: filmID,
+                        mode: mode,
+                        temperatureCelsius: reading.celsius,
+                        temperatureSource: reading.source,
+                        capturedAt: claim.consumedAt,
+                        timezoneIdentifier: TimeZone.current.identifier,
+                        developmentSeed: Int64(bitPattern: seedValue)
+                    )
+                }
             }
             if selectedAdjustments != ImageAdjustments() {
                 artwork.adjustmentsData = try? JSONEncoder().encode(selectedAdjustments)
             }
+
+            // Across Time handling (Day 1 or Day 2)
+            var finalDisplayData: Data? = nil
+            var effectiveRevealAt = revealAt
+            if var pendingWork = activeAcrossTimeWork, pendingWork.state == .readyForSecond, let firstCap = pendingWork.firstCapture {
+                let secondSeed = selectedAdjustments.filmSeed ?? UInt64.random(in: 1...UInt64.max)
+                let secondCap = CaptureRecordSnapshot(
+                    captureID: UUID().uuidString,
+                    workID: pendingWork.workID,
+                    frameIndex: 2,
+                    capturedAt: claim.consumedAt,
+                    effectiveDayID: claim.dayKey,
+                    timeZoneIdentifier: TimeZone.current.identifier,
+                    sourceImageName: saved.originalName,
+                    thumbnailName: saved.thumbnailName,
+                    revealAt: revealAt,
+                    momentData: artwork.momentData,
+                    developmentSnapshot: selectedAdjustments.developmentSnapshot,
+                    filmProfileID: selectedAdjustments.filmProfileID,
+                    paperProfileID: selectedAdjustments.paperProfileID,
+                    filmSeed: secondSeed
+                )
+                pendingWork.secondCapture = secondCap
+                pendingWork.secondCaptureDate = claim.dayKey
+                pendingWork.state = .compositing
+                pendingWork.updatedAt = claim.consumedAt
+                try? acrossTime.save(work: pendingWork)
+
+                if let firstBytes = try? await storage.image(named: firstCap.sourceImageName, thumbnail: false) {
+                    let profile = controls.filmPreset.filmProfile
+                    let composedData: Data?
+                    if pendingWork.format == .halfFrame {
+                        composedData = try? HalfFrameRenderer.render(
+                            firstData: firstBytes,
+                            secondData: data,
+                            profile: profile,
+                            firstSeed: firstCap.filmSeed ?? 1,
+                            secondSeed: secondSeed,
+                            firstSeasonalParams: firstCap.developmentSnapshot?.resolvedRenderParameters,
+                            secondSeasonalParams: selectedAdjustments.developmentSnapshot?.resolvedRenderParameters,
+                            firstDateLabel: Self.shortMonthDay(firstCap.capturedAt),
+                            secondDateLabel: Self.shortMonthDay(claim.consumedAt),
+                            isFullResolution: true
+                        )
+                    } else {
+                        composedData = try? DoubleExposureRenderer.render(
+                            firstData: firstBytes,
+                            secondData: data,
+                            profile: profile,
+                            seed: secondSeed,
+                            blendMode: pendingWork.blendMode,
+                            seasonalParams: selectedAdjustments.developmentSnapshot?.resolvedRenderParameters,
+                            isFullResolution: true
+                        )
+                    }
+                    if let composedData, let savedFinal = try? await storage.save(data: composedData) {
+                        artwork.originalName = savedFinal.originalName
+                        artwork.thumbnailName = savedFinal.thumbnailName
+                        artwork.workID = pendingWork.workID
+                        artwork.frameIndex = 2
+                        effectiveRevealAt = max(firstCap.revealAt, revealAt)
+                        artwork.revealAt = effectiveRevealAt
+                        pendingWork.finalImageName = savedFinal.originalName
+                        pendingWork.finalThumbnailName = savedFinal.thumbnailName
+                        pendingWork.finalRevealAt = effectiveRevealAt
+                        pendingWork.finalDevelopmentSnapshot = selectedAdjustments.developmentSnapshot
+                        pendingWork.state = .completed
+                        pendingWork.updatedAt = claim.consumedAt
+                        try? acrossTime.save(work: pendingWork)
+                        finalDisplayData = composedData
+                        UserDefaults.standard.set(CaptureFormat.single.rawValue, forKey: "selectedCaptureFormat")
+                    } else {
+                        pendingWork.state = .recoverableError
+                        pendingWork.recoveryStage = "compositing"
+                        try? acrossTime.save(work: pendingWork)
+                    }
+                }
+            } else if captureFormat.isAcrossTime {
+                let workID = UUID().uuidString
+                let firstCap = CaptureRecordSnapshot(
+                    captureID: UUID().uuidString,
+                    workID: workID,
+                    frameIndex: 1,
+                    capturedAt: claim.consumedAt,
+                    effectiveDayID: claim.dayKey,
+                    timeZoneIdentifier: TimeZone.current.identifier,
+                    sourceImageName: saved.originalName,
+                    thumbnailName: saved.thumbnailName,
+                    revealAt: revealAt,
+                    momentData: artwork.momentData,
+                    developmentSnapshot: selectedAdjustments.developmentSnapshot,
+                    filmProfileID: selectedAdjustments.filmProfileID,
+                    paperProfileID: selectedAdjustments.paperProfileID,
+                    filmSeed: selectedAdjustments.filmSeed
+                )
+                let mode = inspiration?.preferredMode ?? .serendipity
+                let work = AcrossTimeWork(
+                    workID: workID,
+                    format: captureFormat,
+                    state: .waitingForSecond,
+                    createdAt: claim.consumedAt,
+                    updatedAt: claim.consumedAt,
+                    firstCapture: firstCap,
+                    secondCapture: nil,
+                    firstCaptureDate: claim.dayKey,
+                    secondCaptureDate: nil,
+                    earliestSecondCaptureDate: AcrossTimeCoordinator.nextDayKey(after: claim.dayKey),
+                    intervalType: .nextDay,
+                    pairedPromptSnapshot: pairedSelection?.selected,
+                    inspirationModeRaw: mode.rawValue,
+                    filmProfileID: selectedAdjustments.filmProfileID,
+                    paperProfileID: selectedAdjustments.paperProfileID,
+                    filmSeed: selectedAdjustments.filmSeed
+                )
+                artwork.workID = workID
+                artwork.frameIndex = 1
+                try? acrossTime.save(work: work)
+                activeAcrossTimeWork = work
+
+                if captureFormat == .halfFrame {
+                    finalDisplayData = try? HalfFrameRenderer.render(
+                        firstData: data,
+                        secondData: nil,
+                        profile: controls.filmPreset.filmProfile,
+                        firstSeed: selectedAdjustments.filmSeed ?? 1,
+                        secondSeed: 1,
+                        firstSeasonalParams: selectedAdjustments.developmentSnapshot?.resolvedRenderParameters,
+                        secondSeasonalParams: nil,
+                        firstDateLabel: Self.shortMonthDay(claim.consumedAt),
+                        secondDateLabel: "NEXT FRAME",
+                        isFullResolution: false
+                    )
+                }
+            }
+
             try artworks.insert(artwork)
             if let loc = snapshot.temporaryLocation {
                 momentService.enrichAsynchronously(
@@ -325,26 +559,29 @@ final class CameraViewModel {
                     artworks: artworks
                 )
             }
-            let pending = clock.now < revealAt
+            let pending = clock.now < effectiveRevealAt
             try gate.markSaved(dayKey: claim.dayKey, pendingReveal: pending)
             if pending {
                 todayState = .pendingReveal
                 imageData = nil
                 instantDevelopStartAt = nil
-                status = "作品将在今日 \(timeText(for: revealAt)) 显影。"
+                status = "作品将在今日 \(timeText(for: effectiveRevealAt)) 显影。"
                 if UserDefaults.standard.bool(forKey: "notifyReveal") {
                     let center = UNUserNotificationCenter.current()
                     let content = UNMutableNotificationContent()
                     content.title = "今日灵光已显影"
                     content.body = "你的作品已经可以查看。"
-                    let interval = max(revealAt.timeIntervalSince(clock.now), 1)
+                    let interval = max(effectiveRevealAt.timeIntervalSince(clock.now), 1)
                     let request = UNNotificationRequest(identifier: "reveal-\(claim.dayKey)", content: content,
                                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false))
                     try? await center.add(request)
                 }
             } else {
                 todayState = .revealed
-                if selectedAdjustments.filmProfileID != nil {
+                if let finalDisplayData {
+                    imageData = finalDisplayData
+                    instantDevelopStartAt = clock.now
+                } else if selectedAdjustments.filmProfileID != nil {
                     imageData = (try? await processing.render(original: data, adjustments: selectedAdjustments)) ?? data
                     instantDevelopStartAt = clock.now
                 } else if selectedAdjustments != ImageAdjustments() {
@@ -580,6 +817,13 @@ final class CameraViewModel {
             imageData = nil
             status = "今日快门已使用，但作品暂时无法读取。"
         }
+    }
+
+    private static func shortMonthDay(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MMM d"
+        return f.string(from: date).uppercased()
     }
 }
 

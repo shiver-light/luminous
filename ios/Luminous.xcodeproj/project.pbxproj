@@ -52,6 +52,25 @@
 		B2000000000000000000003B /* Features/Settings/FilmLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000003C /* Features/Settings/FilmLabView.swift */; };
 		B2000000000000000000003D /* Resources/Profiles/sx70.json in Resources */ = {isa = PBXBuildFile; fileRef = B2000000000000000000003E /* Resources/Profiles/sx70.json */; };
 		B2000000000000000000003F /* Resources/Profiles/polaroid600.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000040 /* Resources/Profiles/polaroid600.json */; };
+		C30000000000000000000001 /* Services/SeasonalDevelopment/SeasonalDevelopmentModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000002 /* Services/SeasonalDevelopment/SeasonalDevelopmentModels.swift */; };
+		C30000000000000000000003 /* Services/SeasonalDevelopment/SeasonalSplitMix64.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000004 /* Services/SeasonalDevelopment/SeasonalSplitMix64.swift */; };
+		C30000000000000000000005 /* Services/SeasonalDevelopment/SeasonalTemperatureSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000006 /* Services/SeasonalDevelopment/SeasonalTemperatureSimulator.swift */; };
+		C30000000000000000000007 /* Services/SeasonalDevelopment/TemperatureDevelopmentEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000008 /* Services/SeasonalDevelopment/TemperatureDevelopmentEngine.swift */; };
+		C30000000000000000000009 /* Services/SeasonalDevelopment/TemperatureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000A /* Services/SeasonalDevelopment/TemperatureProvider.swift */; };
+		C3000000000000000000000B /* Resources/seasonal_development.json in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000C /* Resources/seasonal_development.json */; };
+		C3000000000000000000000D /* SeasonalDevelopmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000E /* SeasonalDevelopmentTests.swift */; };
+		D40000000000000000000001 /* DesignSystem/WalkingRouteArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000002 /* DesignSystem/WalkingRouteArtwork.swift */; };
+		D40000000000000000000003 /* WalkThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000004 /* WalkThemeTests.swift */; };
+		F10000000000000000000013 /* AcrossTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000014 /* AcrossTimeTests.swift */; };
+		F10000000000000000000001 /* Services/AcrossTime/AcrossTimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */; };
+		F10000000000000000000003 /* Services/AcrossTime/PairedPromptRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */; };
+		F10000000000000000000005 /* Services/AcrossTime/AcrossTimeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */; };
+		F10000000000000000000007 /* Services/AcrossTime/HalfFrameRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000008 /* Services/AcrossTime/HalfFrameRenderer.swift */; };
+		F10000000000000000000009 /* Services/AcrossTime/DoubleExposureRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */; };
+		F1000000000000000000000B /* DesignSystem/PairedPromptArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */; };
+		F1000000000000000000000D /* Resources/across_time.json in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* Resources/across_time.json */; };
+		F1000000000000000000000F /* Resources/half_frame.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* Resources/half_frame.json */; };
+		F10000000000000000000011 /* Resources/double_exposure.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000012 /* Resources/double_exposure.json */; };
 		B20000000000000000000041 /* Resources/Profiles/spectra.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000042 /* Resources/Profiles/spectra.json */; };
 		B20000000000000000000043 /* Resources/Profiles/type669.json in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000044 /* Resources/Profiles/type669.json */; };
 		B20000000000000000000001 /* DesignSystem/EditorialDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */; };
@@ -143,6 +162,25 @@
 		B2000000000000000000003C /* Features/Settings/FilmLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/FilmLabView.swift; sourceTree = "<group>"; };
 		B2000000000000000000003E /* Resources/Profiles/sx70.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/sx70.json; sourceTree = "<group>"; };
 		B20000000000000000000040 /* Resources/Profiles/polaroid600.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/polaroid600.json; sourceTree = "<group>"; };
+		C30000000000000000000002 /* Services/SeasonalDevelopment/SeasonalDevelopmentModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SeasonalDevelopment/SeasonalDevelopmentModels.swift; sourceTree = "<group>"; };
+		C30000000000000000000004 /* Services/SeasonalDevelopment/SeasonalSplitMix64.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SeasonalDevelopment/SeasonalSplitMix64.swift; sourceTree = "<group>"; };
+		C30000000000000000000006 /* Services/SeasonalDevelopment/SeasonalTemperatureSimulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SeasonalDevelopment/SeasonalTemperatureSimulator.swift; sourceTree = "<group>"; };
+		C30000000000000000000008 /* Services/SeasonalDevelopment/TemperatureDevelopmentEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SeasonalDevelopment/TemperatureDevelopmentEngine.swift; sourceTree = "<group>"; };
+		C3000000000000000000000A /* Services/SeasonalDevelopment/TemperatureProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SeasonalDevelopment/TemperatureProvider.swift; sourceTree = "<group>"; };
+		C3000000000000000000000C /* Resources/seasonal_development.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/seasonal_development.json; sourceTree = "<group>"; };
+		C3000000000000000000000E /* SeasonalDevelopmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalDevelopmentTests.swift; sourceTree = "<group>"; };
+		D40000000000000000000002 /* DesignSystem/WalkingRouteArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/WalkingRouteArtwork.swift; sourceTree = "<group>"; };
+		D40000000000000000000004 /* WalkThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkThemeTests.swift; sourceTree = "<group>"; };
+		F10000000000000000000014 /* AcrossTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcrossTimeTests.swift; sourceTree = "<group>"; };
+		F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeModels.swift; sourceTree = "<group>"; };
+		F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/PairedPromptRepository.swift; sourceTree = "<group>"; };
+		F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeCoordinator.swift; sourceTree = "<group>"; };
+		F10000000000000000000008 /* Services/AcrossTime/HalfFrameRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/HalfFrameRenderer.swift; sourceTree = "<group>"; };
+		F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/DoubleExposureRenderer.swift; sourceTree = "<group>"; };
+		F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/PairedPromptArtwork.swift; sourceTree = "<group>"; };
+		F1000000000000000000000E /* Resources/across_time.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/across_time.json; sourceTree = "<group>"; };
+		F10000000000000000000010 /* Resources/half_frame.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/half_frame.json; sourceTree = "<group>"; };
+		F10000000000000000000012 /* Resources/double_exposure.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/double_exposure.json; sourceTree = "<group>"; };
 		B20000000000000000000042 /* Resources/Profiles/spectra.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/spectra.json; sourceTree = "<group>"; };
 		B20000000000000000000044 /* Resources/Profiles/type669.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Profiles/type669.json; sourceTree = "<group>"; };
 		B20000000000000000000002 /* DesignSystem/EditorialDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/EditorialDesignSystem.swift; sourceTree = "<group>"; };
@@ -227,6 +265,22 @@
 				B20000000000000000000012 /* Features/Camera/CameraOverlayView.swift */,
 				B20000000000000000000014 /* Features/Camera/CameraView.swift */,
 				B20000000000000000000016 /* Services/FilmEngine/FilmProfile.swift */,
+				C30000000000000000000002 /* Services/SeasonalDevelopment/SeasonalDevelopmentModels.swift */,
+				D40000000000000000000002 /* DesignSystem/WalkingRouteArtwork.swift */,
+				C30000000000000000000004 /* Services/SeasonalDevelopment/SeasonalSplitMix64.swift */,
+				C30000000000000000000006 /* Services/SeasonalDevelopment/SeasonalTemperatureSimulator.swift */,
+				C30000000000000000000008 /* Services/SeasonalDevelopment/TemperatureDevelopmentEngine.swift */,
+				C3000000000000000000000A /* Services/SeasonalDevelopment/TemperatureProvider.swift */,
+				C3000000000000000000000C /* Resources/seasonal_development.json */,
+				F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */,
+				F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */,
+				F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */,
+				F10000000000000000000008 /* Services/AcrossTime/HalfFrameRenderer.swift */,
+				F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */,
+				F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */,
+				F1000000000000000000000E /* Resources/across_time.json */,
+				F10000000000000000000010 /* Resources/half_frame.json */,
+				F10000000000000000000012 /* Resources/double_exposure.json */,
 				B20000000000000000000018 /* Services/FilmEngine/CubeLUTLoader.swift */,
 				B2000000000000000000001A /* Services/FilmEngine/FilmEngine.swift */,
 				B2000000000000000000001C /* Models/MomentMetadata.swift */,
@@ -273,6 +327,9 @@
 			isa = PBXGroup;
 			children = (
 				4D5B236B30C7F5AE00AC1325 /* LuminousTests.swift */,
+				C3000000000000000000000E /* SeasonalDevelopmentTests.swift */,
+				D40000000000000000000004 /* WalkThemeTests.swift */,
+				F10000000000000000000014 /* AcrossTimeTests.swift */,
 			);
 			path = LuminousTests;
 			sourceTree = "<group>";
@@ -400,6 +457,10 @@
 				E0000000000000000000000B /* easter_egg_release.wav in Resources */,
 				B2000000000000000000003D /* Resources/Profiles/sx70.json in Resources */,
 				B2000000000000000000003F /* Resources/Profiles/polaroid600.json in Resources */,
+				C3000000000000000000000B /* Resources/seasonal_development.json in Resources */,
+				F1000000000000000000000D /* Resources/across_time.json in Resources */,
+				F1000000000000000000000F /* Resources/half_frame.json in Resources */,
+				F10000000000000000000011 /* Resources/double_exposure.json in Resources */,
 				B20000000000000000000041 /* Resources/Profiles/spectra.json in Resources */,
 				B20000000000000000000043 /* Resources/Profiles/type669.json in Resources */,
 			);
@@ -447,6 +508,18 @@
 				B20000000000000000000011 /* Features/Camera/CameraOverlayView.swift in Sources */,
 				B20000000000000000000013 /* Features/Camera/CameraView.swift in Sources */,
 				B20000000000000000000015 /* Services/FilmEngine/FilmProfile.swift in Sources */,
+				C30000000000000000000001 /* Services/SeasonalDevelopment/SeasonalDevelopmentModels.swift in Sources */,
+				D40000000000000000000001 /* DesignSystem/WalkingRouteArtwork.swift in Sources */,
+				C30000000000000000000003 /* Services/SeasonalDevelopment/SeasonalSplitMix64.swift in Sources */,
+				C30000000000000000000005 /* Services/SeasonalDevelopment/SeasonalTemperatureSimulator.swift in Sources */,
+				C30000000000000000000007 /* Services/SeasonalDevelopment/TemperatureDevelopmentEngine.swift in Sources */,
+				C30000000000000000000009 /* Services/SeasonalDevelopment/TemperatureProvider.swift in Sources */,
+				F10000000000000000000001 /* Services/AcrossTime/AcrossTimeModels.swift in Sources */,
+				F10000000000000000000003 /* Services/AcrossTime/PairedPromptRepository.swift in Sources */,
+				F10000000000000000000005 /* Services/AcrossTime/AcrossTimeCoordinator.swift in Sources */,
+				F10000000000000000000007 /* Services/AcrossTime/HalfFrameRenderer.swift in Sources */,
+				F10000000000000000000009 /* Services/AcrossTime/DoubleExposureRenderer.swift in Sources */,
+				F1000000000000000000000B /* DesignSystem/PairedPromptArtwork.swift in Sources */,
 				B20000000000000000000017 /* Services/FilmEngine/CubeLUTLoader.swift in Sources */,
 				B20000000000000000000019 /* Services/FilmEngine/FilmEngine.swift in Sources */,
 				B2000000000000000000001B /* Models/MomentMetadata.swift in Sources */,
@@ -479,6 +552,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D5B236C30C7F5AE00AC1325 /* LuminousTests.swift in Sources */,
+				C3000000000000000000000D /* SeasonalDevelopmentTests.swift in Sources */,
+				D40000000000000000000003 /* WalkThemeTests.swift in Sources */,
+				F10000000000000000000013 /* AcrossTimeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

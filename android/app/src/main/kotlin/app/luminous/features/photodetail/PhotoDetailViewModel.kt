@@ -1,10 +1,14 @@
 package app.luminous.features.photodetail
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
+import app.luminous.core.acrosstime.AcrossTimeWork
+import app.luminous.core.acrosstime.AcrossTimeWorkState
+import app.luminous.core.acrosstime.CaptureFormat
 import app.luminous.core.imaging.FilmEngine
 import app.luminous.core.imaging.FilmRenderQuality
 import app.luminous.core.imaging.ImageAdjustments
@@ -28,6 +32,7 @@ data class PhotoDetailUiState(
     val prompt: DailyPromptRecord? = null,
     val filmProfile: FilmProfile? = null,
     val moment: MomentMetadata? = null,
+    val acrossTimeWork: AcrossTimeWork? = null,
     val renderedBitmap: Bitmap? = null,
     val adjustments: ImageAdjustments = ImageAdjustments(),
     val canUndo: Boolean = false,
@@ -85,25 +90,34 @@ class PhotoDetailViewModel(
                 } ?: ImageAdjustments()
                 savedAdjustments = initialAdjustments
 
-                val bytes = artwork?.let {
-                    runCatching { container.photoStorage.readOriginal(it.originalName) }.getOrNull()
+                val linkedWork = artwork?.workId?.let { container.acrossTimeCoordinator.workForId(it) }
+                    ?: container.acrossTimeCoordinator.workForDayKey(dayKey)
+                val imageNameToLoad = if (linkedWork?.state == AcrossTimeWorkState.COMPLETED) {
+                    linkedWork.finalImageName ?: artwork?.originalName
+                } else {
+                    artwork?.originalName
+                }
+                val bytes = imageNameToLoad?.let { name ->
+                    runCatching { container.photoStorage.readOriginal(name) }.getOrNull()
                 }
                 originalBytes = bytes
 
-                val bitmap = if (bytes != null && profile != null && artwork != null) {
+                val moment = artwork?.momentJson?.let {
+                    runCatching { json.decodeFromString<MomentMetadata>(it) }.getOrNull()
+                }
+                val bitmap = if (bytes != null && linkedWork?.state == AcrossTimeWorkState.COMPLETED) {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } else if (bytes != null && profile != null && artwork != null) {
                     FilmEngine.renderBitmap(
                         imageBytes = bytes,
                         profile = profile,
                         seed = artwork.renderSeed,
                         adjustments = initialAdjustments,
                         quality = FilmRenderQuality.Preview(maxDimension = 960, includePaper = true),
+                        seasonalParams = moment?.developmentSnapshot?.resolvedRenderParameters,
                     )
                 } else {
                     null
-                }
-
-                val moment = artwork?.momentJson?.let {
-                    runCatching { json.decodeFromString<MomentMetadata>(it) }.getOrNull()
                 }
                 PhotoDetailUiState(
                     isLoading = false,
@@ -112,6 +126,7 @@ class PhotoDetailViewModel(
                     prompt = prompt,
                     filmProfile = profile,
                     moment = moment,
+                    acrossTimeWork = linkedWork,
                     renderedBitmap = bitmap,
                     adjustments = initialAdjustments,
                 )
@@ -183,6 +198,7 @@ class PhotoDetailViewModel(
         val bytes = originalBytes ?: return
         val profile = _uiState.value.filmProfile ?: return
         val artwork = _uiState.value.artwork ?: return
+        val seasonalParams = _uiState.value.moment?.developmentSnapshot?.resolvedRenderParameters
         viewModelScope.launch {
             val bitmap = FilmEngine.renderBitmap(
                 imageBytes = bytes,
@@ -190,6 +206,7 @@ class PhotoDetailViewModel(
                 seed = artwork.renderSeed,
                 adjustments = adj,
                 quality = FilmRenderQuality.Preview(maxDimension = 960, includePaper = true),
+                seasonalParams = seasonalParams,
             )
             _uiState.value = _uiState.value.copy(renderedBitmap = bitmap)
         }
@@ -200,16 +217,26 @@ class PhotoDetailViewModel(
         val profile = _uiState.value.filmProfile ?: return
         val artwork = _uiState.value.artwork ?: return
         val adj = _uiState.value.adjustments
+        val seasonalParams = _uiState.value.moment?.developmentSnapshot?.resolvedRenderParameters
         viewModelScope.launch {
             runCatching {
-                val jpeg = FilmEngine.renderJpeg(
-                    imageBytes = bytes,
-                    profile = profile,
-                    seed = artwork.renderSeed,
-                    adjustments = adj,
-                    quality = FilmRenderQuality.FullResolution(includePaper = true),
-                ) ?: throw IllegalStateException("导出渲染失败")
-                container.photoStorage.saveExport(jpeg, "jpg")
+                val work = _uiState.value.acrossTimeWork
+                if (work?.state == AcrossTimeWorkState.COMPLETED) {
+                    val d1 = work.firstCaptureDate.replace("-", "")
+                    val d2 = (work.secondCaptureDate ?: dayKey).replace("-", "")
+                    val prefix = if (work.format == CaptureFormat.HALF_FRAME) "Luminous_HalfFrame" else "Luminous_DoubleExposure"
+                    container.photoStorage.saveExport(bytes, "jpg", "${prefix}_${d1}_${d2}")
+                } else {
+                    val jpeg = FilmEngine.renderJpeg(
+                        imageBytes = bytes,
+                        profile = profile,
+                        seed = artwork.renderSeed,
+                        adjustments = adj,
+                        quality = FilmRenderQuality.FullResolution(includePaper = true),
+                        seasonalParams = seasonalParams,
+                    ) ?: throw IllegalStateException("导出渲染失败")
+                    container.photoStorage.saveExport(jpeg, "jpg")
+                }
             }.onSuccess { file ->
                 _uiState.value = _uiState.value.copy(exportFile = file, errorMessage = null)
             }.onFailure { err ->

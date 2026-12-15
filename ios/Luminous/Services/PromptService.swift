@@ -22,7 +22,7 @@ struct DayKeyProvider {
 
 enum ThemeType: String, CaseIterable, Codable {
     case poetry, character, color, colorPair, geometry, light, emotion, texture, symbol
-    case perspective, constraint, narrative, contrast, object
+    case perspective, constraint, narrative, contrast, object, walk
 
     var chineseName: String {
         switch self {
@@ -40,12 +40,14 @@ enum ThemeType: String, CaseIterable, Codable {
         case .narrative: "故事"
         case .contrast: "关系"
         case .object: "物件"
+        case .walk: "偶然的散步"
         }
     }
 
     var englishName: String {
         switch self {
         case .colorPair: "COLOR PAIR"
+        case .walk: "A LITTLE FURTHER"
         default: rawValue.uppercased()
         }
     }
@@ -58,6 +60,7 @@ enum ThemeType: String, CaseIterable, Codable {
         case .geometry: "geometry"
         case .light: "light"
         case .constraint: "constraint"
+        case .walk: "walk"
         case .texture: "texture"
         case .symbol: "symbol"
         case .narrative: "narrative"
@@ -73,15 +76,35 @@ struct ThemeVisual: Codable, Equatable {
     var glyph: String?
     var style: String?
     var object: String?
+    var kind: String?
+    var subtype: String?
+    var variant: String?
+    var direction: String?
+    var turnCount: Int?
+    var distanceLevel: Int?
+    var durationMinutes: Int?
+    var targetSymbol: String?
+    var visualSeed: Int?
 
     init(colors: [String]? = nil, colorNames: [String]? = nil, geometry: String? = nil, glyph: String? = nil,
-         style: String? = nil, object: String? = nil) {
+         style: String? = nil, object: String? = nil, kind: String? = nil, subtype: String? = nil,
+         variant: String? = nil, direction: String? = nil, turnCount: Int? = nil, distanceLevel: Int? = nil,
+         durationMinutes: Int? = nil, targetSymbol: String? = nil, visualSeed: Int? = nil) {
         self.colors = colors
         self.colorNames = colorNames
         self.geometry = geometry
         self.glyph = glyph
         self.style = style
         self.object = object
+        self.kind = kind
+        self.subtype = subtype
+        self.variant = variant
+        self.direction = direction
+        self.turnCount = turnCount
+        self.distanceLevel = distanceLevel
+        self.durationMinutes = durationMinutes
+        self.targetSymbol = targetSymbol
+        self.visualSeed = visualSeed
     }
 }
 
@@ -90,17 +113,22 @@ struct PhotoPrompt: Codable, Equatable, Identifiable {
     let title: String
     let hint: String
     var type: String?
+    var subtype: String?
+    var englishTitle: String?
     var group: String?
     var visual: ThemeVisual?
     var isSpecial: Bool?
     var contentVersion: Int?
 
-    init(id: String, title: String, hint: String, type: String? = nil, group: String? = nil,
+    init(id: String, title: String, hint: String, type: String? = nil, subtype: String? = nil,
+         englishTitle: String? = nil, group: String? = nil,
          visual: ThemeVisual? = nil, isSpecial: Bool? = nil, contentVersion: Int? = nil) {
         self.id = id
         self.title = title
         self.hint = hint
         self.type = type
+        self.subtype = subtype
+        self.englishTitle = englishTitle
         self.group = group
         self.visual = visual
         self.isSpecial = isSpecial
@@ -139,8 +167,8 @@ enum ThemeCatalog {
 
 struct ThemeSelectionConfig {
     static let groupWeights: [(String, Int)] = [
-        ("poetry", 25), ("color", 15), ("emotion", 10), ("geometry", 10), ("light", 10),
-        ("constraint", 10), ("texture", 5), ("symbol", 5), ("narrative", 5), ("other", 5)
+        ("poetry", 22), ("color", 14), ("emotion", 9), ("geometry", 10), ("light", 10),
+        ("constraint", 9), ("walk", 6), ("texture", 5), ("symbol", 5), ("narrative", 5), ("other", 5)
     ]
     static let recentDayCount = 90
     static let specialPercent = 3
@@ -150,7 +178,12 @@ struct InspirationEngine {
     let themes: [PhotoPrompt]
     let randomIndex: (Int) -> Int
 
-    func choose(count: Int, recentIDs: Set<String> = [], yesterdayType: ThemeType? = nil) -> [PhotoPrompt] {
+    func choose(
+        count: Int,
+        recentIDs: Set<String> = [],
+        yesterdayType: ThemeType? = nil,
+        recentWalkSubtypes: Set<String> = []
+    ) -> [PhotoPrompt] {
         var chosen: [PhotoPrompt] = []
         for index in 0..<count {
             let excluded = recentIDs.union(chosen.map(\.id))
@@ -167,9 +200,22 @@ struct InspirationEngine {
             }
             let distinct = pool.filter { candidate in !chosen.contains { $0.themeType == candidate.themeType } }
             if !distinct.isEmpty { pool = distinct }
-            if index == 0, let yesterdayType {
+            if yesterdayType == .walk {
+                let nonWalk = pool.filter { $0.themeType != .walk }
+                if !nonWalk.isEmpty { pool = nonWalk }
+            } else if index == 0, let yesterdayType {
                 let otherTypes = pool.filter { $0.themeType != yesterdayType }
                 if !otherTypes.isEmpty { pool = otherTypes }
+            }
+            if !recentWalkSubtypes.isEmpty {
+                let filteredWalk = pool.filter { candidate in
+                    guard candidate.themeType == .walk else { return true }
+                    let sub = candidate.subtype ?? candidate.visual?.subtype ?? ""
+                    return !recentWalkSubtypes.contains(sub)
+                }
+                if filteredWalk.contains(where: { $0.themeType == .walk }) {
+                    pool = filteredWalk
+                }
             }
             chosen.append(weightedChoice(from: pool))
         }
@@ -283,7 +329,7 @@ enum DebugThemeResetError: LocalizedError {
 
 @MainActor
 final class PromptService {
-    private let context: ModelContext
+    let context: ModelContext
     private let clock: any Clock
     private let dayKeys: DayKeyProvider
     private let prompts: [PhotoPrompt]
@@ -319,15 +365,23 @@ final class PromptService {
             .filter { $0.dayKey < key }
             .sorted { $0.dayKey > $1.dayKey }
         let recentIDs = Set(history.prefix(ThemeSelectionConfig.recentDayCount).compactMap { $0.selectedPrompt?.id })
+        let recentWalkSubtypes = Set(
+            history.compactMap { $0.selectedPrompt }
+                .filter { $0.themeType == .walk }
+                .prefix(3)
+                .compactMap { $0.subtype ?? $0.visual?.subtype }
+        )
         let engine = InspirationEngine(themes: prompts, randomIndex: randomIndex)
         let candidates = mode == .choice ? engine.choose(count: 3, recentIDs: recentIDs,
-                                                          yesterdayType: history.first?.selectedPrompt?.themeType) : []
+                                                          yesterdayType: history.first?.selectedPrompt?.themeType,
+                                                          recentWalkSubtypes: recentWalkSubtypes) : []
         if mode == .choice, candidates.count != 3 { throw PromptError.unavailable }
         let prompt: PhotoPrompt
         switch mode {
         case .serendipity:
             guard let chosen = engine.choose(count: 1, recentIDs: recentIDs,
-                                             yesterdayType: history.first?.selectedPrompt?.themeType).first else {
+                                             yesterdayType: history.first?.selectedPrompt?.themeType,
+                                             recentWalkSubtypes: recentWalkSubtypes).first else {
                 throw PromptError.unavailable
             }
             prompt = chosen
@@ -407,6 +461,7 @@ final class InspirationViewModel {
     private let artworks: ArtworkRepository?
     private let storage: PhotoStorageService?
     private let processing = ImageProcessingService()
+    private let coordinator: AcrossTimeCoordinator
     private let clock: any Clock
     private var refreshVersion = 0
     private var cachedDayKey: String?
@@ -415,6 +470,10 @@ final class InspirationViewModel {
     var prompt: PhotoPrompt?
     var mode: InspirationMode = .serendipity
     var candidates: [PhotoPrompt] = []
+    var captureFormat: CaptureFormat = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
+    var activeAcrossTimeWork: AcrossTimeWork?
+    var pairedSelection: PairedPromptRepository.DailySelection?
+    var unfinishedHalfFrameImage: Data?
     var errorMessage: String?
     var shutterState: ShutterState?
     var todayDate: Date
@@ -423,6 +482,15 @@ final class InspirationViewModel {
     var todayImage: Data?
     var revealAt: Date?
     var isStatusKnown = false
+
+    var isFormatLocked: Bool {
+        if activeAcrossTimeWork != nil { return true }
+        if shutterState != nil { return true }
+        if captureFormat.isAcrossTime, mode == .choice, pairedSelection?.confirmed == true {
+            return true
+        }
+        return false
+    }
 
     var statusText: String {
         switch shutterState {
@@ -448,9 +516,35 @@ final class InspirationViewModel {
         self.gate = gate
         self.artworks = artworks
         self.storage = storage
+        self.coordinator = AcrossTimeCoordinator(context: service.context)
         self.clock = clock
         todayDate = clock.now
         todayKey = DayKeyProvider().key(for: clock.now)
+    }
+
+    func selectCaptureFormat(_ format: CaptureFormat) async {
+        guard !isFormatLocked else { return }
+        captureFormat = format
+        UserDefaults.standard.set(format.rawValue, forKey: "selectedCaptureFormat")
+        await refresh()
+    }
+
+    func confirmPairedCandidate(id: String) async {
+        let key = DayKeyProvider().key(for: clock.now)
+        pairedSelection = PairedPromptRepository.shared.confirmChoice(dayKey: key, format: captureFormat, promptID: id)
+        await refresh()
+    }
+
+    func finalizeUnfinishedAsSingle() async {
+        guard let work = activeAcrossTimeWork else { return }
+        do {
+            _ = try coordinator.finalizeAsSingle(workID: work.workID, now: clock.now)
+            captureFormat = .single
+            UserDefaults.standard.set(CaptureFormat.single.rawValue, forKey: "selectedCaptureFormat")
+            await refresh()
+        } catch {
+            errorMessage = "保留单幅作品失败。"
+        }
     }
 
     func refresh() async {
@@ -460,6 +554,18 @@ final class InspirationViewModel {
         let key = DayKeyProvider().key(for: now)
         do {
             let daily = try service.today()
+            let pendingWork = try? coordinator.activePendingWork(todayKey: key)
+            let resolvedFormat: CaptureFormat
+            let resolvedPairedSelection: PairedPromptRepository.DailySelection?
+            if let pendingWork {
+                resolvedFormat = pendingWork.format
+                resolvedPairedSelection = nil
+            } else {
+                resolvedFormat = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
+                resolvedPairedSelection = resolvedFormat.isAcrossTime
+                    ? PairedPromptRepository.shared.selection(for: key, format: resolvedFormat, mode: daily.mode)
+                    : nil
+            }
             var state = try gate.record(for: key)?.state
             let artwork = try artworks?.record(for: key)
             var preview: Data?
@@ -492,6 +598,33 @@ final class InspirationViewModel {
                     }
                 }
             }
+            var halfFrameUnfinishedPreview: Data?
+            if let pendingWork,
+               pendingWork.format == .halfFrame,
+               let first = pendingWork.firstCapture,
+               now >= first.revealAt,
+               let storage {
+                if let firstData = try? await storage.image(named: first.sourceImageName) {
+                    let profile = pendingWork.filmProfileID.flatMap { FilmProfileCatalog.profile(id: $0) }
+                    let firstSeasonal = first.developmentSnapshot?.resolvedRenderParameters
+                    let df = DateFormatter()
+                    df.locale = Locale(identifier: "en_US_POSIX")
+                    df.dateFormat = "MMM dd"
+                    let label = df.string(from: first.capturedAt).uppercased()
+                    halfFrameUnfinishedPreview = try? HalfFrameRenderer.render(
+                        firstData: firstData,
+                        secondData: nil,
+                        profile: profile,
+                        firstSeed: first.filmSeed ?? 1,
+                        secondSeed: 2,
+                        firstSeasonalParams: firstSeasonal,
+                        secondSeasonalParams: nil,
+                        firstDateLabel: label,
+                        secondDateLabel: nil,
+                        isFullResolution: false
+                    )
+                }
+            }
             guard !Task.isCancelled, version == refreshVersion else { return }
             todayDate = now
             todayKey = key
@@ -499,6 +632,10 @@ final class InspirationViewModel {
             prompt = daily.selectedPrompt
             mode = daily.mode
             candidates = daily.candidates
+            captureFormat = resolvedFormat
+            activeAcrossTimeWork = pendingWork
+            pairedSelection = resolvedPairedSelection
+            unfinishedHalfFrameImage = halfFrameUnfinishedPreview
             shutterState = state
             todayImage = preview
             revealAt = artwork?.revealAt

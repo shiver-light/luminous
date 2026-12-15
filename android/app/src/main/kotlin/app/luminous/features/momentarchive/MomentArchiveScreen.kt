@@ -1,6 +1,10 @@
 package app.luminous.features.momentarchive
 
 import android.content.Intent
+import app.luminous.core.seasonal.DevelopmentState
+import app.luminous.core.seasonal.SeasonalDevelopmentMode
+import app.luminous.core.seasonal.TemperatureResponseProfile
+import app.luminous.core.seasonal.TemperatureSource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +48,10 @@ import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTopBar
 import app.luminous.designsystem.LuminousTypography
+import app.luminous.features.home.ThemeRenderMode
+import app.luminous.features.home.WalkingRouteArtwork
 import app.luminous.models.LunarPhaseType
+import app.luminous.models.ThemeType
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -138,6 +145,23 @@ fun MomentArchiveScreen(
                         style = LuminousTypography.section,
                         color = colors.ink,
                     )
+                    state.promptTheme?.takeIf { ThemeType.fromRaw(it.type) == ThemeType.WALK }?.let { walkTheme ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            WalkingRouteArtwork(
+                                visual = walkTheme.visual,
+                                mode = ThemeRenderMode.DETAIL,
+                                modifier = Modifier.size(width = 44.dp, height = 33.dp),
+                            )
+                            Text(
+                                text = walkTheme.hint,
+                                style = LuminousTypography.caption,
+                                color = colors.muted,
+                            )
+                        }
+                    }
                     state.filmName?.let {
                         Text(text = it, style = LuminousTypography.caption, color = colors.muted)
                     }
@@ -168,6 +192,39 @@ fun MomentArchiveScreen(
                 val hasPerspective = orientation != null
                 val hasLightHorizon = moment.lightPeriod != null || moment.ambientLight != null
                 val lunar = moment.lunar
+
+                state.acrossTimeWork?.let { work ->
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    val acrossNo = nextSectionNumber()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LuminousSectionHeader(number = acrossNo, englishTitle = "ACROSS TIME · 跨日记录")
+                        Text(
+                            text = "${work.format.chineseName} · ${work.format.englishName}",
+                            style = valueStyle,
+                            color = colors.ink,
+                        )
+                        work.firstCapture?.let { first ->
+                            val tempStr = first.developmentSnapshot?.temperatureCelsius?.let { " · ${it.toInt()}°C" } ?: ""
+                            val p1 = work.pairedPromptSnapshot?.firstPrompt?.let { " · $it" } ?: ""
+                            Text(
+                                text = "01 · ${first.effectiveDayID}$p1$tempStr",
+                                style = LuminousTypography.supporting,
+                                color = colors.muted,
+                            )
+                        }
+                        work.secondCapture?.let { second ->
+                            val tempStr = second.developmentSnapshot?.temperatureCelsius?.let { " · ${it.toInt()}°C" } ?: ""
+                            val p2 = work.pairedPromptSnapshot?.secondPrompt?.let { " · $it" } ?: ""
+                            Text(
+                                text = "02 · ${second.effectiveDayID}$p2$tempStr",
+                                style = LuminousTypography.supporting,
+                                color = colors.muted,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    LuminousDivider(subtle = true)
+                }
 
                 Spacer(modifier = Modifier.height(LuminousSpacing.large))
                 val timeNo = nextSectionNumber()
@@ -386,6 +443,71 @@ fun MomentArchiveScreen(
                             }
                         } else {
                             opticsBlock()
+                        }
+                    }
+                }
+
+                moment.developmentSnapshot?.takeIf {
+                    TemperatureResponseProfile.isSupportedPolaroid(it.filmStockId)
+                }?.let { dev ->
+                    val devNo = nextSectionNumber()
+                    val mode = SeasonalDevelopmentMode.fromId(dev.mode)
+                    val devState = DevelopmentState.fromId(dev.developmentState)
+                    val items = if (mode == SeasonalDevelopmentMode.STANDARD) {
+                        listOf(
+                            "显影方式" to "标准显影",
+                            "显影状态" to devState.archiveTagEn,
+                        )
+                    } else {
+                        listOfNotNull(
+                            dev.temperatureCelsius?.let { t ->
+                                val suffix = if (dev.temperatureSource == TemperatureSource.SIMULATED.id) " · 模拟" else ""
+                                "显影温度" to String.format("%.1f°C%s", t, suffix)
+                            },
+                            "显影状态" to devState.titleEn,
+                            "色彩倾向" to dev.resolvedRenderParameters.colorTendencyEn,
+                        )
+                    }
+                    if (items.isNotEmpty()) {
+                        Spacer(
+                            modifier = Modifier.height(
+                                if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.compact else LuminousSpacing.large,
+                            ),
+                        )
+                        if (variant != LuminousLayoutVariant.BENTO) {
+                            LuminousDivider(subtle = true)
+                            Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                        }
+                        val devBlock: @Composable () -> Unit = {
+                            Column {
+                                LuminousSectionHeader(number = devNo, englishTitle = "DEVELOPMENT")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                                ) {
+                                    items.forEach { (label, value) ->
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(text = label, style = LuminousTypography.eyebrow, color = colors.muted)
+                                            Text(
+                                                text = value,
+                                                style = if (variant == LuminousLayoutVariant.DARKROOM) LuminousTypography.detailPrompt else LuminousTypography.control,
+                                                color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.ink,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (variant == LuminousLayoutVariant.BENTO) {
+                            Surface(
+                                color = colors.surface,
+                                shape = RoundedCornerShape(metrics.cornerMedium),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(modifier = Modifier.padding(LuminousSpacing.medium)) { devBlock() }
+                            }
+                        } else {
+                            devBlock()
                         }
                     }
                 }

@@ -1,16 +1,20 @@
 package app.luminous.features.journal
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
+import app.luminous.core.acrosstime.AcrossTimeWork
+import app.luminous.core.acrosstime.AcrossTimeWorkState
 import app.luminous.core.imaging.FilmEngine
 import app.luminous.core.imaging.FilmRenderQuality
 import app.luminous.core.imaging.ImageAdjustments
 import app.luminous.core.shutter.ShutterState
 import app.luminous.core.storage.SavedPhotoFiles
 import app.luminous.core.storage.db.ArtworkEntity
+import app.luminous.models.MomentMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +36,7 @@ data class JournalDayCell(
     val isFuture: Boolean = false,
     val artwork: ArtworkEntity? = null,
     val thumbnailBitmap: Bitmap? = null,
+    val isUnfinishedAcrossTime: Boolean = false,
 )
 
 data class JournalUiState(
@@ -138,6 +143,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
             }
             container.database.artworkDao().deleteByDayKey(todayKey)
             container.database.shutterDao().deleteByDayKey(todayKey)
+            container.acrossTimeCoordinator.handleDayReset(todayKey, container.clock.now().toEpochMilli())
             _uiState.value = _uiState.value.copy(showEasterEgg = false, exceptionPresentation = null)
             loadMonth()
         }
@@ -184,6 +190,15 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         val shutters = container.shutterGate.allRecords()
             .filter { it.dayKey in startKey..endKey }
             .associateBy { it.dayKey }
+        val allWorks = container.acrossTimeCoordinator.allWorks()
+        val worksById = allWorks.associateBy { it.workID }
+        val worksByDay = buildMap<String, AcrossTimeWork> {
+            allWorks.forEach { w ->
+                put(w.firstCaptureDate, w)
+                w.secondCaptureDate?.let { put(it, w) }
+            }
+        }
+        val nowMillis = container.clock.now().toEpochMilli()
 
         val leadingEmpty = selected.firstDayLeadingEmptyCells()
         val cells = buildList {
@@ -194,28 +209,43 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                 val key = selected.dayKey(day)
                 val artwork = artworks[key]
                 val shutter = shutters[key]
+                val linkedWork = artwork?.workId?.let { worksById[it] } ?: worksByDay[key]
+                val isUnfinished = linkedWork?.state?.isPendingContinuation == true
+                val effectiveRevealAt = linkedWork?.finalRevealAtEpochMillis ?: artwork?.revealAtEpochMillis
+                val isPending = effectiveRevealAt != null && nowMillis < effectiveRevealAt
                 val status = when {
-                    shutter?.state == ShutterState.PENDING_REVEAL -> JournalDayStatus.PENDING_REVEAL
+                    shutter?.state == ShutterState.PENDING_REVEAL || isPending -> JournalDayStatus.PENDING_REVEAL
                     artwork != null && shutter?.state != ShutterState.DELETED -> JournalDayStatus.REVEALED
                     shutter != null -> JournalDayStatus.CONSUMED_NO_PHOTO
                     else -> JournalDayStatus.EMPTY
                 }
                 val thumbBitmap = if (status == JournalDayStatus.REVEALED && artwork != null) {
-                    val bytes = runCatching { container.photoStorage.readThumbnail(artwork.thumbnailName) }.getOrNull()
-                    val profile = container.catalogSnapshot?.filmPresets?.firstOrNull { it.id == artwork.filmPresetId }
-                    val adj = artwork.adjustmentsJson?.let {
-                        runCatching { json.decodeFromString<ImageAdjustments>(it) }.getOrNull()
-                    } ?: ImageAdjustments()
-                    if (bytes != null && profile != null) {
-                        FilmEngine.renderBitmap(
-                            imageBytes = bytes,
-                            profile = profile,
-                            seed = artwork.renderSeed,
-                            adjustments = adj,
-                            quality = FilmRenderQuality.Preview(maxDimension = 220, includePaper = true),
-                        )
+                    if (linkedWork?.state == AcrossTimeWorkState.COMPLETED) {
+                        val thumbName = linkedWork.finalThumbnailName ?: linkedWork.finalImageName ?: artwork.thumbnailName
+                        val bytes = runCatching { container.photoStorage.readThumbnail(thumbName) }.getOrNull()
+                            ?: runCatching { container.photoStorage.readOriginal(linkedWork.finalImageName ?: artwork.originalName) }.getOrNull()
+                        bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     } else {
-                        null
+                        val bytes = runCatching { container.photoStorage.readThumbnail(artwork.thumbnailName) }.getOrNull()
+                        val profile = container.catalogSnapshot?.filmPresets?.firstOrNull { it.id == artwork.filmPresetId }
+                        val adj = artwork.adjustmentsJson?.let {
+                            runCatching { json.decodeFromString<ImageAdjustments>(it) }.getOrNull()
+                        } ?: ImageAdjustments()
+                        val momentMeta = artwork.momentJson?.let {
+                            runCatching { json.decodeFromString<MomentMetadata>(it) }.getOrNull()
+                        }
+                        if (bytes != null && profile != null) {
+                            FilmEngine.renderBitmap(
+                                imageBytes = bytes,
+                                profile = profile,
+                                seed = artwork.renderSeed,
+                                adjustments = adj,
+                                quality = FilmRenderQuality.Preview(maxDimension = 220, includePaper = true),
+                                seasonalParams = momentMeta?.developmentSnapshot?.resolvedRenderParameters,
+                            )
+                        } else {
+                            null
+                        }
                     }
                 } else {
                     null
@@ -229,6 +259,7 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                         isFuture = key > todayKey,
                         artwork = artwork,
                         thumbnailBitmap = thumbBitmap,
+                        isUnfinishedAcrossTime = isUnfinished,
                     ),
                 )
             }

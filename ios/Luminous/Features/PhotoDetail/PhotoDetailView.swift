@@ -121,6 +121,9 @@ struct PhotoDetailView<EditorDestination: View>: View {
                     mode: viewModel?.selectedMode ?? .serendipity,
                     archiveNumberText: viewModel?.archiveNumberText,
                     currentFilmTitle: viewModel?.currentFilmTitle,
+                    promptTheme: viewModel?.selectedTheme,
+                    developmentSnapshot: viewModel?.adjustments.developmentSnapshot,
+                    acrossTimeWork: viewModel?.selectedAcrossTimeWork,
                     initialSection: selectedArchiveSection,
                     onShare: { showingShareTemplates = true }
                 )
@@ -250,6 +253,21 @@ struct PhotoDetailView<EditorDestination: View>: View {
                         .tracking(1.3)
                         .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
                 }
+            } else if let work = viewModel?.selectedAcrossTimeWork, work.state == .completed {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(work.format.englishName) · \(work.firstCaptureDate) — \(work.secondCaptureDate ?? work.firstCaptureDate)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .tracking(1.2)
+                        .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                    Text(work.pairedPromptSnapshot?.title ?? (viewModel?.selectedPrompt ?? "跨日作品"))
+                        .font(.system(size: 32, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                    if let paired = work.pairedPromptSnapshot {
+                        Text("01 · \(paired.firstPrompt)    02 · \(paired.secondPrompt)")
+                            .font(.footnote)
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
+                }
             } else if let theme = viewModel?.selectedTheme {
                 InspirationThemeView(theme: theme, size: .detail)
             } else {
@@ -285,7 +303,20 @@ struct PhotoDetailView<EditorDestination: View>: View {
         let timeStr = viewModel?.selectedArtwork.map { shortTime($0.capturedAt) }
         let cityStr = viewModel?.selectedMoment?.location?.city
         let leftParts = [timeStr, cityStr].compactMap { $0 }
-        let filmStr = viewModel?.currentFilmTitle
+        let filmStr: String? = {
+            guard let base = viewModel?.currentFilmTitle else { return nil }
+            guard let dev = viewModel?.adjustments.developmentSnapshot,
+                  dev.mode != SeasonalDevelopmentMode.standard.rawValue,
+                  TemperatureResponseProfile.isSupportedPolaroid(dev.filmStockID) else {
+                return base
+            }
+            let devState = DevelopmentState(rawValue: dev.developmentState) ?? .normal
+            let tag = devState.titleEn.uppercased()
+            if dev.temperatureSource == TemperatureSource.actual.rawValue, let temp = dev.temperatureCelsius {
+                return "\(base) · \(Int(temp.rounded()))°C · \(tag)"
+            }
+            return "\(base) · SIMULATED \(tag)"
+        }()
 
         return Group {
             if !leftParts.isEmpty || filmStr != nil {

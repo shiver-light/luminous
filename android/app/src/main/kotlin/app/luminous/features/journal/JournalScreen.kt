@@ -477,12 +477,24 @@ private fun JournalDayTile(
                 JournalDayStatus.REVEALED -> {
                     val thumb = cell.thumbnailBitmap
                     if (thumb != null) {
-                        Image(
-                            bitmap = thumb.asImageBitmap(),
-                            contentDescription = cell.dayKey,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Image(
+                                bitmap = thumb.asImageBitmap(),
+                                contentDescription = cell.dayKey,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (cell.isUnfinishedAcrossTime) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(2.dp)
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.filmBrown),
+                                )
+                            }
+                        }
                     } else {
                         Box(
                             modifier = Modifier

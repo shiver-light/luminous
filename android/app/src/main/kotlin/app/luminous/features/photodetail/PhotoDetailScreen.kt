@@ -1,6 +1,10 @@
 package app.luminous.features.photodetail
 
 import android.content.Intent
+import app.luminous.core.seasonal.DevelopmentState
+import app.luminous.core.seasonal.SeasonalDevelopmentMode
+import app.luminous.core.seasonal.TemperatureResponseProfile
+import app.luminous.core.seasonal.TemperatureSource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -176,10 +180,12 @@ fun PhotoDetailScreen(
                     onChange = { viewModel.updateAdjustments(state.adjustments.copy(warmth = it)) },
                 )
             } else if (state.artwork != null) {
-                val title = if (state.prompt?.mode == InspirationMode.FREESTYLE) {
-                    "无题"
-                } else {
-                    state.prompt?.prompt?.title ?: "今日作品"
+                val work = state.acrossTimeWork
+                val title = when {
+                    work?.state == app.luminous.core.acrosstime.AcrossTimeWorkState.COMPLETED ->
+                        work.pairedPromptSnapshot?.title ?: "跨日作品"
+                    state.prompt?.mode == InspirationMode.FREESTYLE -> "无题"
+                    else -> state.prompt?.prompt?.title ?: "今日作品"
                 }
                 val captureTime = Instant.ofEpochMilli(state.artwork!!.capturedAtEpochMillis)
                     .atZone(ZoneId.systemDefault())
@@ -187,11 +193,22 @@ fun PhotoDetailScreen(
                     .format(DateTimeFormatter.ofPattern("HH:mm"))
 
                 Text(
-                    text = "${state.dayKey.replace("-", ".")} · $captureTime",
+                    text = if (work?.state == app.luminous.core.acrosstime.AcrossTimeWorkState.COMPLETED) {
+                        "${work.format.englishName} · ${work.firstCaptureDate.replace("-", ".")} — ${(work.secondCaptureDate ?: state.dayKey).replace("-", ".")}"
+                    } else {
+                        "${state.dayKey.replace("-", ".")} · $captureTime"
+                    },
                     style = LuminousTypography.mono,
                     color = colors.muted,
                 )
                 Text(text = title, style = LuminousTypography.pageTitle, color = colors.ink)
+                work?.pairedPromptSnapshot?.let { paired ->
+                    Text(
+                        text = "01 · ${paired.firstPrompt}    02 · ${paired.secondPrompt}",
+                        style = LuminousTypography.supporting,
+                        color = colors.muted,
+                    )
+                }
 
                 state.prompt?.let { p ->
                     if (p.mode != InspirationMode.FREESTYLE) {
@@ -219,7 +236,23 @@ fun PhotoDetailScreen(
                         moment?.lunar?.let { add("LUNAR" to it.phase.chineseName) }
                     }
                     if (size < 3) {
-                        state.filmProfile?.let { add("FILM" to it.name) }
+                        state.filmProfile?.let { profile ->
+                            val dev = moment?.developmentSnapshot?.takeIf {
+                                it.mode != SeasonalDevelopmentMode.STANDARD.id &&
+                                    TemperatureResponseProfile.isSupportedPolaroid(it.filmStockId)
+                            }
+                            val label = if (dev != null) {
+                                val tag = DevelopmentState.fromId(dev.developmentState).titleEn.uppercase()
+                                if (dev.temperatureSource == TemperatureSource.ACTUAL.id && dev.temperatureCelsius != null) {
+                                    "${profile.name} · ${dev.temperatureCelsius.toInt()}°C · $tag"
+                                } else {
+                                    "${profile.name} · SIMULATED $tag"
+                                }
+                            } else {
+                                profile.name
+                            }
+                            add("FILM" to label)
+                        }
                     }
                     if (size < 3) {
                         state.artwork?.archiveNumber?.let { add("ARCHIVE" to String.format("NO.%03d", it)) }

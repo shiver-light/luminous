@@ -126,6 +126,7 @@ struct CalendarEntry {
     let dayKey: String
     let state: ShutterState
     let thumbnail: Data?
+    var isUnfinishedAcrossTime: Bool = false
 }
 
 private struct PhotoEditHistory {
@@ -192,6 +193,7 @@ final class LibraryViewModel {
     private let clock: any Clock
     private let context: ModelContext
     private let inspiration: PromptService
+    private let coordinator: AcrossTimeCoordinator
     private struct ThumbnailCacheKey: Hashable {
         let cacheVersion: Int = 2
         let dayKey: String
@@ -208,6 +210,8 @@ final class LibraryViewModel {
     private var thumbnailCache: [ThumbnailCacheKey: Data] = [:]
 
     var entries: [String: CalendarEntry] = [:]
+    var acrossTimeWorksByDay: [String: AcrossTimeWork] = [:]
+    var selectedAcrossTimeWork: AcrossTimeWork?
     var selectedImage: Data?
     var selectedPrompt = ""
     var selectedTheme: PhotoPrompt?
@@ -227,6 +231,7 @@ final class LibraryViewModel {
         self.storage = storage
         self.clock = clock
         self.inspiration = inspiration ?? PromptService(context: container.mainContext, clock: clock)
+        self.coordinator = AcrossTimeCoordinator(context: container.mainContext)
         visibleMonthPrefix = String(DayKeyProvider().key(for: clock.now).prefix(7))
     }
 
@@ -239,31 +244,49 @@ final class LibraryViewModel {
             }
             var mapped: [String: CalendarEntry] = [:]
             let photos = Dictionary(uniqueKeysWithValues: try artworks.all().map { ($0.dayKey, $0) })
+            let allWorks = (try? coordinator.fetchAllWorks()) ?? []
+            var worksByID: [String: AcrossTimeWork] = [:]
+            var worksByDay: [String: AcrossTimeWork] = [:]
+            for w in allWorks {
+                worksByID[w.workID] = w
+                worksByDay[w.firstCaptureDate] = w
+                if let secondDay = w.secondCaptureDate {
+                    worksByDay[secondDay] = w
+                }
+            }
             for record in try gate.allRecords() {
                 var state = record.state
                 var thumbnail: Data?
+                var isUnfinished = false
                 if let artwork = photos[record.dayKey], artwork.deletedAt == nil {
-                    if clock.now >= artwork.revealAt {
+                    let linkedWork = artwork.workID.flatMap { worksByID[$0] } ?? worksByDay[record.dayKey]
+                    let effectiveRevealAt = linkedWork?.finalRevealAt ?? artwork.revealAt
+                    if let linkedWork, linkedWork.state.isPendingContinuation {
+                        isUnfinished = true
+                    }
+                    if clock.now >= effectiveRevealAt {
                         if state == .pendingReveal {
                             try gate.markSaved(dayKey: record.dayKey, pendingReveal: false)
                             state = .revealed
                         }
                         if state == .revealed && record.dayKey.hasPrefix(visibleMonthPrefix) {
                             let targetPixelSize = 240
+                            let thumbName = (linkedWork?.state == .completed ? (linkedWork?.finalThumbnailName ?? linkedWork?.finalImageName) : nil) ?? artwork.thumbnailName
+                            let origName = (linkedWork?.state == .completed ? linkedWork?.finalImageName : nil) ?? artwork.originalName
                             let cacheKey = ThumbnailCacheKey(
                                 dayKey: record.dayKey,
-                                originalName: artwork.originalName,
+                                originalName: origName,
                                 adjustmentsData: artwork.adjustmentsData,
                                 maxPixelSize: targetPixelSize
                             )
                             if let cached = thumbnailCache[cacheKey] {
                                 thumbnail = cached
-                            } else if let source = try? await storage.image(named: artwork.thumbnailName, thumbnail: true) {
+                            } else if let source = try? await storage.image(named: thumbName, thumbnail: thumbName == artwork.thumbnailName) {
                                 let savedAdjustments = artwork.adjustmentsData.flatMap {
                                     try? JSONDecoder().decode(ImageAdjustments.self, from: $0)
                                 } ?? ImageAdjustments()
                                 let rendered: Data
-                                if savedAdjustments != ImageAdjustments() {
+                                if linkedWork?.state != .completed && savedAdjustments != ImageAdjustments() {
                                     rendered = (try? await processing.renderCalendarThumbnail(
                                         original: source,
                                         adjustments: savedAdjustments,
@@ -280,10 +303,16 @@ final class LibraryViewModel {
                         state = .pendingReveal
                     }
                 }
-                mapped[record.dayKey] = CalendarEntry(dayKey: record.dayKey, state: state, thumbnail: thumbnail)
+                mapped[record.dayKey] = CalendarEntry(
+                    dayKey: record.dayKey,
+                    state: state,
+                    thumbnail: thumbnail,
+                    isUnfinishedAcrossTime: isUnfinished
+                )
             }
             guard !Task.isCancelled, version == refreshVersion else { return }
             entries = mapped
+            acrossTimeWorksByDay = worksByDay
             errorMessage = nil
         } catch {
             if version == refreshVersion { errorMessage = "摄影日历暂时无法读取。" }
@@ -295,20 +324,31 @@ final class LibraryViewModel {
         let version = previewVersion
         selectedImage = nil
         selectedArtwork = nil
+        selectedAcrossTimeWork = nil
         selectedTheme = nil
         selectedMoment = nil
         previewSource = nil
         editHistory = nil
         do {
             guard let artwork = try artworks.record(for: dayKey),
-                  artwork.deletedAt == nil, clock.now >= artwork.revealAt else { return }
+                  artwork.deletedAt == nil else { return }
+            let linkedWork = artwork.workID.flatMap { try? coordinator.work(forID: $0) }
+                ?? (try? coordinator.work(forDayKey: dayKey))
+            let effectiveRevealAt = linkedWork?.finalRevealAt ?? artwork.revealAt
+            guard clock.now >= effectiveRevealAt else { return }
             selectedArtwork = artwork
+            selectedAcrossTimeWork = linkedWork
             let prompt = try context.fetch(FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == dayKey })).first
             selectedMode = prompt?.mode ?? .serendipity
             selectedTheme = prompt?.selectedPrompt
-            selectedPrompt = selectedMode == .freestyle ? "无题" : prompt?.title ?? "当日命题"
+            if let paired = linkedWork?.pairedPromptSnapshot {
+                selectedPrompt = paired.title
+            } else {
+                selectedPrompt = selectedMode == .freestyle ? "无题" : prompt?.title ?? "当日命题"
+            }
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
-            let original = try await storage.image(named: artwork.originalName)
+            let imageNameToLoad = (linkedWork?.state == .completed ? linkedWork?.finalImageName : nil) ?? artwork.originalName
+            let original = try await storage.image(named: imageNameToLoad)
             if let mData = artwork.momentData,
                let decoded = try? JSONDecoder().decode(MomentMetadata.self, from: mData) {
                 selectedMoment = decoded
@@ -459,10 +499,20 @@ final class LibraryViewModel {
     func export(original: Bool) async -> URL? {
         guard let artwork = selectedArtwork else { return nil }
         do {
-            let source = try await storage.image(named: artwork.originalName)
-            let data = original || adjustments == ImageAdjustments()
+            let imageNameToExport = (selectedAcrossTimeWork?.state == .completed ? selectedAcrossTimeWork?.finalImageName : nil) ?? artwork.originalName
+            let source = try await storage.image(named: imageNameToExport)
+            let data = (selectedAcrossTimeWork?.state == .completed || original || adjustments == ImageAdjustments())
                 ? source : try await processing.render(original: source, adjustments: adjustments)
-            let url = try await storage.export(data: data)
+            let exportBaseName: String?
+            if let work = selectedAcrossTimeWork, work.state == .completed {
+                let d1 = work.firstCaptureDate.replacingOccurrences(of: "-", with: "")
+                let d2 = (work.secondCaptureDate ?? artwork.dayKey).replacingOccurrences(of: "-", with: "")
+                let prefix = work.format == .halfFrame ? "Luminous_HalfFrame" : "Luminous_DoubleExposure"
+                exportBaseName = "\(prefix)_\(d1)_\(d2)"
+            } else {
+                exportBaseName = nil
+            }
+            let url = try await storage.export(data: data, fileName: exportBaseName)
             if UserDefaults.standard.bool(forKey: "saveToLibrary") {
                 let authorization = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 if authorization == .authorized || authorization == .limited {
@@ -548,6 +598,7 @@ final class LibraryViewModel {
             }
             if let artwork { context.delete(artwork) }
             if let record { context.delete(record) }
+            try coordinator.handleDayReset(dayKey: key, now: clock.now)
             do { try context.save() }
             catch { context.rollback(); throw error }
             CameraDebugTrace.record("debug reset database saved")

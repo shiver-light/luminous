@@ -2,11 +2,13 @@ import SwiftUI
 import UIKit
 
 enum ArchiveSectionKind: String, Hashable {
+    case acrossTime
     case direction
     case atmosphere
     case lightAndSky
     case perspective
     case camera
+    case development
     case location
 }
 
@@ -225,6 +227,9 @@ struct MomentArchiveView: View {
     let mode: InspirationMode
     let archiveNumberText: String?
     let currentFilmTitle: String?
+    var promptTheme: PhotoPrompt? = nil
+    var developmentSnapshot: DevelopmentSnapshot? = nil
+    var acrossTimeWork: AcrossTimeWork? = nil
     var initialSection: ArchiveSectionKind? = nil
     var onShare: (() -> Void)? = nil
 
@@ -337,6 +342,18 @@ struct MomentArchiveView: View {
                     }
                 }
 
+                if mode != .freestyle, let theme = promptTheme, theme.themeType == .walk {
+                    HStack(spacing: 10) {
+                        WalkingRouteArtwork(visual: theme.visual, size: .detail, animated: false)
+                            .frame(width: 44, height: 33)
+                        Text(theme.hint)
+                            .font(.footnote)
+                            .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 2)
+                }
+
                 Text(preciseDateTimeText)
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
@@ -353,6 +370,9 @@ struct MomentArchiveView: View {
 
     private var visibleSections: [ArchiveSectionKind] {
         var result: [ArchiveSectionKind] = []
+        if acrossTimeWork != nil {
+            result.append(.acrossTime)
+        }
         if moment.cameraOrientation != nil {
             result.append(.direction)
         }
@@ -368,6 +388,9 @@ struct MomentArchiveView: View {
         if moment.cameraEXIF != nil || currentFilmTitle != nil {
             result.append(.camera)
         }
+        if let dev = developmentSnapshot, TemperatureResponseProfile.isSupportedPolaroid(dev.filmStockID) {
+            result.append(.development)
+        }
         if moment.location?.city != nil || (moment.location?.latitude != nil && moment.location?.longitude != nil) {
             result.append(.location)
         }
@@ -378,11 +401,13 @@ struct MomentArchiveView: View {
         let prefix = String(format: "%02d", number)
         let title: String
         switch kind {
+        case .acrossTime: title = "ACROSS TIME · 跨日记录"
         case .direction: title = "DIRECTION · 拍摄方向"
         case .atmosphere: title = "ATMOSPHERE · 当时天气"
         case .lightAndSky: title = "LIGHT & SKY · 光与天际"
         case .perspective: title = "PERSPECTIVE · 拍摄姿态"
         case .camera: title = "CAMERA · 摄影参数"
+        case .development: title = "DEVELOPMENT · 显影记录"
         case .location: title = "LOCATION · 拍摄位置"
         }
         return Text("\(prefix) / \(title)")
@@ -393,6 +418,51 @@ struct MomentArchiveView: View {
 
     @ViewBuilder private func sectionBody(for kind: ArchiveSectionKind) -> some View {
         switch kind {
+        case .acrossTime:
+            if let work = acrossTimeWork {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("\(work.format.chineseName) · \(work.format.englishName)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(LuminousTheme.ink)
+                    if let first = work.firstCapture {
+                        HStack {
+                            Text("01 · \(first.effectiveDayID)")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(LuminousTheme.ink)
+                            Spacer()
+                            if let p = work.pairedPromptSnapshot {
+                                Text(p.firstPrompt)
+                                    .font(.footnote)
+                                    .foregroundStyle(LuminousTheme.muted)
+                            }
+                            if let temp = first.developmentSnapshot?.temperatureCelsius {
+                                Text("· \(Int(temp.rounded()))°C")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(LuminousTheme.muted)
+                            }
+                        }
+                    }
+                    if let second = work.secondCapture {
+                        HStack {
+                            Text("02 · \(second.effectiveDayID)")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(LuminousTheme.ink)
+                            Spacer()
+                            if let p = work.pairedPromptSnapshot {
+                                Text(p.secondPrompt)
+                                    .font(.footnote)
+                                    .foregroundStyle(LuminousTheme.muted)
+                            }
+                            if let temp = second.developmentSnapshot?.temperatureCelsius {
+                                Text("· \(Int(temp.rounded()))°C")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(LuminousTheme.muted)
+                            }
+                        }
+                    }
+                }
+            }
+
         case .direction:
             if let orientation = moment.cameraOrientation {
                 DirectionCompassView(orientation: orientation)
@@ -426,6 +496,11 @@ struct MomentArchiveView: View {
 
         case .camera:
             cameraEXIFSection
+
+        case .development:
+            if let dev = developmentSnapshot {
+                developmentSection(dev)
+            }
 
         case .location:
             if let loc = moment.location {
@@ -503,6 +578,40 @@ struct MomentArchiveView: View {
         }
 
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), alignment: .leading)], alignment: .leading, spacing: 14) {
+            ForEach(Array(cells.enumerated()), id: \.offset) { _, item in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.label)
+                        .font(.system(size: 10, weight: .medium))
+                        .tracking(1.0)
+                        .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                    Text(item.value)
+                        .font(.system(size: 17, weight: .regular).monospacedDigit())
+                        .foregroundStyle(LuminousTheme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+        }
+    }
+
+    private func developmentSection(_ dev: DevelopmentSnapshot) -> some View {
+        let mode = SeasonalDevelopmentMode.from(raw: dev.mode)
+        let state = DevelopmentState(rawValue: dev.developmentState) ?? .normal
+        var cells: [(label: String, value: String)] = []
+
+        if mode == .standard {
+            cells.append(("显影方式", "标准显影"))
+            cells.append(("显影状态", state.archiveTagEn))
+        } else {
+            if let temp = dev.temperatureCelsius {
+                let sourceSuffix = dev.temperatureSource == TemperatureSource.simulated.rawValue ? " · 模拟" : ""
+                cells.append(("显影温度", String(format: "%.1f°C%@", temp, sourceSuffix)))
+            }
+            cells.append(("显影状态", state.titleEn))
+            cells.append(("色彩倾向", dev.resolvedRenderParameters.colorTendencyEn))
+        }
+
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), alignment: .leading)], alignment: .leading, spacing: 14) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.label)

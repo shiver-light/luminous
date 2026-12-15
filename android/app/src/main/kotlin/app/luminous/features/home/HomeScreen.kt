@@ -3,6 +3,7 @@ package app.luminous.features.home
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,14 +32,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.luminous.core.acrosstime.AcrossTimeWorkState
+import app.luminous.core.acrosstime.CaptureFormat
+import app.luminous.core.acrosstime.PairedPrompt
 import app.luminous.core.shutter.ShutterState
 import app.luminous.designsystem.LuminousButton
+import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
 import app.luminous.designsystem.LuminousEmptyState
 import app.luminous.designsystem.LuminousIcons
@@ -67,6 +73,9 @@ fun HomeScreen(
     val metrics = LuminousTheme.metrics
     val variant = LuminousTheme.appearance.layoutVariant
     var candidateToConfirm by remember { mutableStateOf<PhotoPrompt?>(null) }
+    var pairedCandidateToConfirm by remember { mutableStateOf<PairedPrompt?>(null) }
+    var showFormatSheet by remember { mutableStateOf(false) }
+    var showFinalizeUnfinishedConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -204,12 +213,198 @@ fun HomeScreen(
                 )
             }
             else -> {
-                UnshotInspirationStage(
-                    dailyPrompt = state.dailyPrompt,
-                    shutterAvailable = state.shutter == null,
-                    onSelectCandidate = { candidateToConfirm = it },
-                    onOpenCamera = onOpenCamera,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = LuminousSpacing.small),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (state.captureFormat.isAcrossTime) {
+                            "${state.captureFormat.englishName} · 跨日灵光"
+                        } else {
+                            "TODAY'S INSPIRATION / 今日灵光"
+                        },
+                        style = LuminousTypography.eyebrow,
+                        color = colors.muted,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.surface.copy(alpha = 0.7f))
+                            .clickable { showFormatSheet = true }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        CaptureFormatIcon(
+                            format = state.captureFormat,
+                            color = if (state.captureFormat.isAcrossTime) colors.forest else colors.muted,
+                            size = 13.dp,
+                        )
+                        Text(
+                            text = state.captureFormat.chineseName,
+                            style = LuminousTypography.eyebrow,
+                            color = if (state.captureFormat.isAcrossTime) colors.forest else colors.muted,
+                        )
+                    }
+                }
+
+                val pendingWork = state.activeAcrossTimeWork
+                if (pendingWork != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+                        val stepLabel = if (pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND) "02/02" else "01/02"
+                        Text(
+                            text = "${pendingWork.format.englishName} · $stepLabel",
+                            style = LuminousTypography.eyebrow,
+                            color = colors.forest,
+                        )
+                        val paired = pendingWork.pairedPromptSnapshot
+                        if (paired != null) {
+                            Text(
+                                text = paired.title,
+                                style = LuminousTypography.prompt,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = "01 · ${paired.firstPrompt}    02 · ${paired.secondPrompt}",
+                                style = LuminousTypography.supporting,
+                                color = colors.muted,
+                            )
+                            if (pendingWork.format == CaptureFormat.DOUBLE_EXPOSURE) {
+                                PairedPromptArtwork(
+                                    prompt = paired,
+                                    mode = ThemeRenderMode.FULL,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(150.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(colors.surface.copy(alpha = 0.6f)),
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = if (pendingWork.format == CaptureFormat.HALF_FRAME) "半格 · 自由拍摄" else "双曝 · 自由拍摄",
+                                style = LuminousTypography.prompt,
+                                color = colors.ink,
+                            )
+                        }
+                        val hfBmp = state.unfinishedHalfFrameBitmap
+                        if (pendingWork.format == CaptureFormat.HALF_FRAME && hfBmp != null) {
+                            Image(
+                                bitmap = hfBmp.asImageBitmap(),
+                                contentDescription = "半格第一格预览",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(220.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                            )
+                        }
+                        Text(
+                            text = if (pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND) {
+                                if (pendingWork.format == CaptureFormat.HALF_FRAME) "明天，另一半。等待第二格。" else "第一重光已留存，等待下一次曝光。"
+                            } else {
+                                if (pendingWork.format == CaptureFormat.HALF_FRAME) "第一格已留存，明日可拍摄另一半。" else "FIRST EXPOSURE · 01/02 · 等待下一次光。"
+                            },
+                            style = LuminousTypography.supporting,
+                            color = colors.muted,
+                        )
+                        Spacer(Modifier.height(LuminousSpacing.small))
+                        LuminousButton(
+                            text = "前往拍摄 02/02",
+                            onClick = onOpenCamera,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else if (state.captureFormat.isAcrossTime &&
+                    state.dailyPrompt?.mode == InspirationMode.CHOICE &&
+                    state.pairedSelection?.confirmed == false &&
+                    state.pairedSelection?.candidates?.isNotEmpty() == true
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+                        Text(
+                            text = "选择今日跨日灵光",
+                            style = LuminousTypography.supporting,
+                            color = colors.muted,
+                        )
+                        state.pairedSelection!!.candidates.forEach { candidate ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.surface.copy(alpha = 0.7f))
+                                    .clickable { pairedCandidateToConfirm = candidate }
+                                    .padding(LuminousSpacing.small),
+                                horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PairedPromptArtwork(
+                                    prompt = candidate,
+                                    mode = ThemeRenderMode.COMPACT,
+                                    modifier = Modifier
+                                        .size(68.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.paper),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = candidate.title,
+                                        style = LuminousTypography.section,
+                                        color = colors.ink,
+                                    )
+                                    Text(
+                                        text = "01 ${candidate.firstPrompt}  ·  02 ${candidate.secondPrompt}",
+                                        style = LuminousTypography.caption,
+                                        color = colors.muted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (state.captureFormat.isAcrossTime && state.pairedSelection?.selected != null) {
+                    val paired = state.pairedSelection!!.selected!!
+                    Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
+                        PairedPromptArtwork(
+                            prompt = paired,
+                            mode = ThemeRenderMode.FULL,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(155.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.surface.copy(alpha = 0.6f)),
+                        )
+                        Text(
+                            text = paired.englishTitle,
+                            style = LuminousTypography.eyebrow,
+                            color = colors.muted,
+                        )
+                        Text(
+                            text = paired.title,
+                            style = LuminousTypography.prompt,
+                            color = colors.ink,
+                        )
+                        Text(
+                            text = "01 · ${paired.firstPrompt}    02 · ${paired.secondPrompt}",
+                            style = LuminousTypography.supporting,
+                            color = colors.muted,
+                        )
+                        Spacer(Modifier.height(LuminousSpacing.small))
+                        LuminousButton(
+                            text = "前往拍摄",
+                            onClick = onOpenCamera,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    UnshotInspirationStage(
+                        dailyPrompt = state.dailyPrompt,
+                        shutterAvailable = state.shutter == null,
+                        onSelectCandidate = { candidateToConfirm = it },
+                        onOpenCamera = onOpenCamera,
+                    )
+                }
             }
         }
 
@@ -228,6 +423,98 @@ fun HomeScreen(
             style = LuminousTypography.eyebrow,
             color = colors.muted,
         )
+    }
+
+    if (showFormatSheet) {
+        CaptureFormatSheet(
+            selectedFormat = state.captureFormat,
+            isFormatLocked = state.isFormatLocked,
+            hasUnfinishedWork = state.activeAcrossTimeWork != null,
+            onSelect = { format ->
+                viewModel.selectCaptureFormat(format)
+                showFormatSheet = false
+            },
+            onFinalizeUnfinished = if (state.activeAcrossTimeWork != null) {
+                {
+                    showFormatSheet = false
+                    showFinalizeUnfinishedConfirm = true
+                }
+            } else {
+                null
+            },
+            onDismiss = { showFormatSheet = false },
+        )
+    }
+
+    if (showFinalizeUnfinishedConfirm) {
+        LuminousConfirmationDialog(
+            title = "保留这一张？",
+            message = "结束当前跨日拍摄后，已拍下的第一张作品会保留为单幅作品。",
+            confirmText = "保留为单幅",
+            dismissText = "继续等待",
+            onConfirm = {
+                showFinalizeUnfinishedConfirm = false
+                viewModel.finalizeUnfinishedAsSingle()
+            },
+            onDismiss = { showFinalizeUnfinishedConfirm = false },
+        )
+    }
+
+    pairedCandidateToConfirm?.let { candidate ->
+        Dialog(
+            onDismissRequest = { pairedCandidateToConfirm = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                color = colors.dialogBackground,
+                shape = RoundedCornerShape(metrics.cornerDialog),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.large),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(LuminousSpacing.large),
+                    verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                ) {
+                    PairedPromptArtwork(
+                        prompt = candidate,
+                        mode = ThemeRenderMode.FULL,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(170.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surface.copy(alpha = 0.6f)),
+                    )
+                    Text(text = candidate.englishTitle, style = LuminousTypography.eyebrow, color = colors.muted)
+                    Text(text = candidate.title, style = LuminousTypography.prompt, color = colors.ink)
+                    Text(
+                        text = "01 · ${candidate.firstPrompt}\n02 · ${candidate.secondPrompt}",
+                        style = LuminousTypography.supporting,
+                        color = colors.muted,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                    ) {
+                        LuminousTextButton(
+                            text = "继续看看",
+                            onClick = { pairedCandidateToConfirm = null },
+                            modifier = Modifier.weight(1f),
+                        )
+                        LuminousButton(
+                            text = "确认选定",
+                            onClick = {
+                                viewModel.confirmPairedChoice(candidate.id)
+                                pairedCandidateToConfirm = null
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
     }
 
     candidateToConfirm?.let { candidate ->

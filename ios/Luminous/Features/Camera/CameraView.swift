@@ -20,6 +20,8 @@ struct CameraView: View {
     @State private var focusHideTask: Task<Void, Never>?
     @State private var zoomAutoCollapseTask: Task<Void, Never>?
     @State private var shutterPressed = false
+    @State private var showingFormatSheet = false
+    @State private var showingFinalizeConfirm = false
 
     private let shutterFeedback = UIImpactFeedbackGenerator(style: .medium)
     private let selectionFeedback = UISelectionFeedbackGenerator()
@@ -69,6 +71,25 @@ struct CameraView: View {
         .sheet(isPresented: $showingThemeDetail) {
             themeDetailSheet
         }
+        .sheet(isPresented: $showingFormatSheet) {
+            if let viewModel {
+                CaptureFormatSheet(
+                    selectedFormat: viewModel.captureFormat,
+                    isFormatLocked: viewModel.isFormatLocked,
+                    hasUnfinishedWork: viewModel.activeAcrossTimeWork != nil && viewModel.activeAcrossTimeWork?.secondCapture == nil,
+                    onSelect: { viewModel.selectCaptureFormat($0) },
+                    onFinalizeUnfinished: { showingFinalizeConfirm = true }
+                )
+            }
+        }
+        .alert("保留这一张？", isPresented: $showingFinalizeConfirm) {
+            Button("保留这一张", role: .destructive) {
+                Task { await viewModel?.finalizeUnfinishedAsSingle() }
+            }
+            Button("继续等待", role: .cancel) {}
+        } message: {
+            Text("第一张照片将作为独立作品保存。")
+        }
         .task {
             await viewModel?.prepare()
         }
@@ -116,6 +137,32 @@ struct CameraView: View {
 
             if let viewModel, viewModel.isReady {
                 HStack(spacing: 2) {
+                    if viewModel.captureFormat == .doubleExposure,
+                       viewModel.activeAcrossTimeWork?.state == .readyForSecond,
+                       viewModel.firstFrameReferenceImage != nil {
+                        Button {
+                            selectionFeedback.selectionChanged()
+                            viewModel.toggleDoubleExposurePreviewMode()
+                        } label: {
+                            HStack(spacing: 4) {
+                                CaptureFormatIcon(
+                                    format: .doubleExposure,
+                                    size: 16,
+                                    color: viewModel.doubleExposurePreviewMode == .clear
+                                        ? LuminousCameraTheme.primaryText.opacity(0.65)
+                                        : LuminousCameraTheme.accent
+                                )
+                                Text(viewModel.doubleExposurePreviewMode.label)
+                                    .font(.system(size: 9.5, weight: .medium))
+                                    .tracking(0.6)
+                                    .foregroundStyle(LuminousCameraTheme.primaryText.opacity(0.85))
+                            }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("切换双重曝光参考模式，当前为\(viewModel.doubleExposurePreviewMode.label)")
+                    }
                     topIconButton(
                         systemName: viewModel.controls.flashMode.symbol,
                         highlighted: viewModel.controls.flashMode == .on,
@@ -234,6 +281,19 @@ struct CameraView: View {
                         .accessibilityHidden(true)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: viewModel.isSwitchingCamera)
 
+                    if viewModel.captureFormat == .doubleExposure,
+                       viewModel.activeAcrossTimeWork?.state == .readyForSecond,
+                       viewModel.doubleExposurePreviewMode != .clear,
+                       let refImage = viewModel.firstFrameReferenceImage {
+                        Image(uiImage: refImage)
+                            .resizable()
+                            .scaledToFill()
+                            .opacity(viewModel.doubleExposurePreviewMode == .live ? 0.62 : 0.30)
+                            .blendMode(viewModel.doubleExposurePreviewMode == .live ? .screen : .normal)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+
                     CameraOverlayView(
                         gridEnabled: viewModel.controls.gridEnabled,
                         levelEnabled: viewModel.controls.levelEnabled,
@@ -251,7 +311,12 @@ struct CameraView: View {
                         }
                     )
                 }
-                .aspectRatio(viewModel.controls.filmPreset.filmProfile?.paperTemplate?.imageAspectRatio, contentMode: .fit)
+                .aspectRatio(
+                    viewModel.captureFormat == .halfFrame
+                        ? 0.75
+                        : viewModel.controls.filmPreset.filmProfile?.paperTemplate?.imageAspectRatio,
+                    contentMode: .fit
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay {
@@ -262,7 +327,11 @@ struct CameraView: View {
                 InstantRevealPhotoView(
                     image: image,
                     profile: viewModel?.controls.filmPreset.filmProfile,
-                    developStartAt: instantDevelopAnimation && !reduceMotion ? viewModel?.instantDevelopStartAt : nil
+                    developStartAt: instantDevelopAnimation && !reduceMotion ? viewModel?.instantDevelopStartAt : nil,
+                    temperatureCelsius: {
+                        let mode = SeasonalDevelopmentMode.from(raw: UserDefaults.standard.string(forKey: "seasonalDevelopmentMode"))
+                        return TemperatureProvider.shared.resolveTemperature(mode: mode).celsius
+                    }()
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -384,6 +453,30 @@ struct CameraView: View {
                 viewModel.togglePanel(.film)
             }
             .frame(maxWidth: .infinity)
+
+            Button {
+                selectionFeedback.selectionChanged()
+                showingFormatSheet = true
+            } label: {
+                VStack(spacing: 3) {
+                    Text("FORMAT")
+                        .font(.system(size: 10, weight: .medium))
+                        .tracking(1.0)
+                        .foregroundStyle(
+                            viewModel.captureFormat.isAcrossTime
+                                ? LuminousCameraTheme.accent
+                                : LuminousCameraTheme.primaryText.opacity(0.85)
+                        )
+                    Text(viewModel.captureFormat.chineseName)
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundStyle(LuminousCameraTheme.secondaryText)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("拍摄方式：\(viewModel.captureFormat.chineseName)")
         }
     }
 
@@ -633,6 +726,41 @@ struct CameraView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("返回")
 
+                if let viewModel,
+                   viewModel.captureFormat == .halfFrame,
+                   viewModel.activeAcrossTimeWork?.state == .readyForSecond,
+                   let refImage = viewModel.firstFrameReferenceImage {
+                    Button {
+                        viewModel.showFirstFrameExpanded.toggle()
+                    } label: {
+                        Image(uiImage: refImage)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 38, height: 50)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .strokeBorder(LuminousCameraTheme.divider, lineWidth: 0.8)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 10)
+                    .accessibilityLabel("查看第一张半格参考照片")
+                    .sheet(isPresented: Binding(
+                        get: { viewModel.showFirstFrameExpanded },
+                        set: { viewModel.showFirstFrameExpanded = $0 }
+                    )) {
+                        ZStack {
+                            Color.black.ignoresSafeArea()
+                            Image(uiImage: refImage)
+                                .resizable()
+                                .scaledToFit()
+                                .padding(20)
+                        }
+                        .onTapGesture { viewModel.showFirstFrameExpanded = false }
+                    }
+                }
+
                 Spacer()
 
                 Button {
@@ -862,6 +990,25 @@ private struct FilmStockSelectorPanel: View {
     private let unselectedBorder = Color(red: 48 / 255, green: 51 / 255, blue: 47 / 255)
     private let selectedAccent = Color(red: 209 / 255, green: 183 / 255, blue: 132 / 255)
 
+    private var seasonalHintText: String {
+        guard let id = selectedPreset.filmProfile?.id,
+              TemperatureResponseProfile.isSupportedPolaroid(id) else {
+            return "Polaroid Classics"
+        }
+        let mode = SeasonalDevelopmentMode.from(raw: UserDefaults.standard.string(forKey: "seasonalDevelopmentMode"))
+        if mode == .standard {
+            return "STANDARD"
+        }
+        let reading = TemperatureProvider.shared.resolveTemperature(mode: mode)
+        guard let temp = reading.celsius else { return "Polaroid Classics" }
+        let stateTag = TemperatureDevelopmentEngine.classifyState(temperatureCelsius: temp).titleEn.uppercased()
+        if reading.source == .actual {
+            return "\(Int(temp.rounded()))°C · \(stateTag)"
+        } else {
+            return "SIMULATED · \(stateTag)"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -870,8 +1017,9 @@ private struct FilmStockSelectorPanel: View {
                     .tracking(1.2)
                     .foregroundStyle(primaryText)
                 Spacer()
-                Text("Polaroid Classics")
+                Text(seasonalHintText)
                     .font(.system(size: 10.5))
+                    .tracking(0.8)
                     .foregroundStyle(secondaryText)
             }
             .padding(.horizontal, 14)
@@ -951,12 +1099,29 @@ private struct InstantRevealPhotoView: View {
     let image: UIImage
     let profile: FilmProfile?
     let developStartAt: Date?
+    var temperatureCelsius: Double? = nil
     @State private var skipped = false
     @State private var peeled = false
     @State private var peelOffset: CGFloat = 0
 
     private var durationSeconds: Double {
-        Double(profile?.paperTemplate?.simulatedDevelopmentSeconds ?? 45)
+        let base = Double(profile?.paperTemplate?.simulatedDevelopmentSeconds ?? 45)
+        guard let temp = temperatureCelsius else { return base }
+        let (cold, heat) = TemperatureDevelopmentEngine.computeFactors(temperatureCelsius: temp)
+        return max(1.5, base * (1.0 + 0.35 * cold - 0.30 * heat))
+    }
+
+    private var veilColor: Color {
+        guard let temp = temperatureCelsius else {
+            return Color(red: 0.92, green: 0.91, blue: 0.88)
+        }
+        let (cold, heat) = TemperatureDevelopmentEngine.computeFactors(temperatureCelsius: temp)
+        if cold > 0.1 {
+            return Color(red: 0.84, green: 0.88, blue: 0.84) // 淡青灰 #D6E1D5
+        } else if heat > 0.1 {
+            return Color(red: 0.95, green: 0.84, blue: 0.87) // 极淡粉 #F1D5DD
+        }
+        return Color(red: 0.92, green: 0.91, blue: 0.88)
     }
 
     private var isPeelApart: Bool {
@@ -1029,7 +1194,7 @@ private struct InstantRevealPhotoView: View {
                             .opacity(0.18 + 0.82 * progress)
                             .saturation(0.25 + 0.75 * progress)
                             .overlay {
-                                Color(red: 0.92, green: 0.91, blue: 0.88)
+                                veilColor
                                     .opacity(max(0, 0.72 * (1.0 - progress)))
                             }
                     }

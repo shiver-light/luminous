@@ -1,6 +1,18 @@
 package app.luminous.features.camera
 
+import android.graphics.Bitmap
 import android.location.Location
+import app.luminous.core.acrosstime.AcrossTimeCoordinator
+import app.luminous.core.acrosstime.AcrossTimeIntervalType
+import app.luminous.core.acrosstime.AcrossTimeWork
+import app.luminous.core.acrosstime.AcrossTimeWorkState
+import app.luminous.core.acrosstime.CaptureFormat
+import app.luminous.core.acrosstime.CaptureRecordSnapshot
+import app.luminous.core.acrosstime.DoubleExposurePreviewMode
+import app.luminous.core.acrosstime.DoubleExposureRenderer
+import app.luminous.core.acrosstime.HalfFrameRenderer
+import app.luminous.core.acrosstime.PairedDailySelection
+import app.luminous.core.imaging.ImageOrientationHelper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,6 +21,10 @@ import app.luminous.core.archive.ExifExtractor
 import app.luminous.core.archive.LightPeriodClassifier
 import app.luminous.core.archive.LunarPhaseCalculator
 import app.luminous.core.archive.SolarPositionCalculator
+import app.luminous.core.seasonal.SeasonalDevelopmentMode
+import app.luminous.core.seasonal.TemperatureDevelopmentEngine
+import app.luminous.core.seasonal.TemperatureProvider
+import app.luminous.core.seasonal.TemperatureResponseProfile
 import app.luminous.core.camera.CameraXController
 import app.luminous.core.development.RevealScheduleCalculator
 import app.luminous.core.shutter.ShutterException
@@ -27,7 +43,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
 import kotlin.random.Random
 
 data class CameraUiState(
@@ -38,12 +58,25 @@ data class CameraUiState(
     val selectedFilmId: String = "polaroid_sx70",
     val shutterHintText: String = "今日唯一快门 · 即时显影",
     val shutterWarningEnabled: Boolean = false,
+    val seasonalDevelopmentMode: SeasonalDevelopmentMode = SeasonalDevelopmentMode.NATURAL,
+    val captureFormat: CaptureFormat = CaptureFormat.SINGLE,
+    val activeAcrossTimeWork: AcrossTimeWork? = null,
+    val pairedSelection: PairedDailySelection? = null,
+    val firstFrameReferenceBitmap: Bitmap? = null,
+    val doubleExposurePreviewMode: DoubleExposurePreviewMode = DoubleExposurePreviewMode.GHOST,
     val isCapturing: Boolean = false,
     val statusMessage: String? = null,
     val captureCompleted: Boolean = false,
 ) {
     val selectedFilm: FilmProfile?
         get() = filmPresets.firstOrNull { it.id == selectedFilmId } ?: filmPresets.firstOrNull()
+
+    val isFormatLocked: Boolean
+        get() = activeAcrossTimeWork != null ||
+            todayShutterState != null ||
+            (captureFormat.isAcrossTime &&
+                dailyPrompt?.mode == app.luminous.models.InspirationMode.CHOICE &&
+                pairedSelection?.confirmed == true)
 }
 
 class CameraViewModel(private val container: LuminousAppContainer) : ViewModel() {
@@ -62,10 +95,28 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
     fun refresh() {
         viewModelScope.launch {
             runCatching {
-                val key = container.dayKeys.key(container.clock.now())
+                val now = container.clock.now()
+                val key = container.dayKeys.key(now)
                 val prompt = container.promptService.today()
                 val shutter = container.shutterGate.record(key)
                 val settings = container.preferences.currentSettings()
+                val pendingWork = container.acrossTimeCoordinator.activePendingWork(key, now.toEpochMilli())
+                val effectiveFormat = pendingWork?.format ?: settings.captureFormat
+                val effectiveFilmId = pendingWork?.filmProfileID ?: settings.defaultFilmPresetId
+                val pairedSel = if (pendingWork == null && effectiveFormat.isAcrossTime) {
+                    container.pairedPromptRepository.selection(key, effectiveFormat, settings.inspirationMode)
+                } else null
+
+                var refBitmap: Bitmap? = null
+                if (pendingWork?.state == AcrossTimeWorkState.READY_FOR_SECOND) {
+                    val first = pendingWork.firstCapture
+                    if (first != null && now.toEpochMilli() >= first.revealAtEpochMillis) {
+                        val firstBytes = runCatching { container.photoStorage.readOriginal(first.sourceImageName) }.getOrNull()
+                        if (firstBytes != null) {
+                            refBitmap = ImageOrientationHelper.decodeOrientedBitmap(firstBytes)
+                        }
+                    }
+                }
                 val hintText = if (settings.developmentMode == app.luminous.core.storage.DevelopmentMode.DELAYED) {
                     val schedule = RevealScheduleCalculator.calculate(
                         capturedAt = container.clock.now(),
@@ -85,7 +136,12 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     isLoading = false,
                     dailyPrompt = prompt,
                     todayShutterState = shutter?.state,
-                    selectedFilmId = settings.defaultFilmPresetId,
+                    seasonalDevelopmentMode = settings.seasonalDevelopmentMode,
+                    captureFormat = effectiveFormat,
+                    activeAcrossTimeWork = pendingWork,
+                    pairedSelection = pairedSel,
+                    firstFrameReferenceBitmap = refBitmap,
+                    selectedFilmId = effectiveFilmId,
                     shutterHintText = hintText,
                     shutterWarningEnabled = settings.shutterWarning,
                     statusMessage = null,
@@ -102,7 +158,32 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
     }
 
     fun selectFilm(presetId: String) {
+        if (_uiState.value.activeAcrossTimeWork != null) return
         _uiState.value = _uiState.value.copy(selectedFilmId = presetId)
+    }
+
+    fun selectCaptureFormat(format: CaptureFormat) {
+        if (_uiState.value.isFormatLocked) return
+        viewModelScope.launch {
+            container.preferences.setCaptureFormat(format)
+            refresh()
+        }
+    }
+
+    fun toggleDoubleExposurePreviewMode() {
+        _uiState.value = _uiState.value.copy(
+            doubleExposurePreviewMode = _uiState.value.doubleExposurePreviewMode.next(),
+        )
+    }
+
+    fun finalizeUnfinishedAsSingle() {
+        val work = _uiState.value.activeAcrossTimeWork ?: return
+        if (work.secondCapture != null) return
+        viewModelScope.launch {
+            container.acrossTimeCoordinator.finalizeAsSingle(work.workID, container.clock.now().toEpochMilli())
+            container.preferences.setCaptureFormat(CaptureFormat.SINGLE)
+            refresh()
+        }
     }
 
     fun takePhoto(
@@ -131,8 +212,27 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 )
 
                 val selectedFilm = _uiState.value.selectedFilm
+                val filmPresetId = selectedFilm?.id ?: settings.defaultFilmPresetId
+                val renderSeed = Random.nextLong(1L, Long.MAX_VALUE)
                 val nextArchiveNo = (container.database.artworkDao().maxArchiveNumber() ?: 0) + 1
                 val zoneId = ZoneId.systemDefault()
+                val devSnapshot = if (TemperatureResponseProfile.isSupportedPolaroid(filmPresetId)) {
+                    val tempReading = TemperatureProvider.resolveTemperature(
+                        mode = settings.seasonalDevelopmentMode,
+                        nowMillis = snapshot.consumedAt.toEpochMilli(),
+                        zoneId = zoneId,
+                        location = locationSnapshot,
+                    )
+                    TemperatureDevelopmentEngine.resolve(
+                        filmStockId = filmPresetId,
+                        mode = settings.seasonalDevelopmentMode,
+                        temperatureCelsius = tempReading.celsius,
+                        temperatureSource = tempReading.source,
+                        capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                        timezoneIdentifier = zoneId.id,
+                        developmentSeed = renderSeed,
+                    )
+                } else null
                 val solar = locationSnapshot?.let { loc ->
                     SolarPositionCalculator.calculate(
                         instant = snapshot.consumedAt,
@@ -165,33 +265,163 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     ambientLight = ambientLightSnapshot,
                     location = locationMeta,
                     exif = ExifExtractor.extract(bytes),
+                    developmentSnapshot = devSnapshot,
                 )
+                val momentJsonStr = json.encodeToString(moment)
+                val pendingWork = current.activeAcrossTimeWork
+                var finalOriginalName = saved.originalName
+                var finalThumbName = saved.thumbnailName
+                var effectiveRevealMillis = schedule.revealAt.toEpochMilli()
+                var workIdToSave: String? = null
+                var frameIndexToSave: Int? = null
+
+                if (pendingWork != null && pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND && pendingWork.firstCapture != null) {
+                    val firstCap = pendingWork.firstCapture
+                    val secondCap = CaptureRecordSnapshot(
+                        captureID = UUID.randomUUID().toString(),
+                        workID = pendingWork.workID,
+                        frameIndex = 2,
+                        capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                        effectiveDayID = snapshot.dayKey,
+                        timeZoneIdentifier = zoneId.id,
+                        sourceImageName = saved.originalName,
+                        thumbnailName = saved.thumbnailName,
+                        revealAtEpochMillis = schedule.revealAt.toEpochMilli(),
+                        momentJson = momentJsonStr,
+                        developmentSnapshot = devSnapshot,
+                        filmProfileID = filmPresetId,
+                        paperProfileID = selectedFilm?.paperTemplate?.id,
+                        filmSeed = renderSeed,
+                    )
+                    var updatingWork = pendingWork.copy(
+                        secondCapture = secondCap,
+                        secondCaptureDate = snapshot.dayKey,
+                        state = AcrossTimeWorkState.COMPOSITING,
+                        updatedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                    )
+                    container.acrossTimeCoordinator.save(updatingWork)
+
+                    val firstBytes = runCatching { container.photoStorage.readOriginal(firstCap.sourceImageName) }.getOrNull()
+                    val composedBytes = if (firstBytes != null) {
+                        if (pendingWork.format == CaptureFormat.HALF_FRAME) {
+                            HalfFrameRenderer.renderJpeg(
+                                firstBytes = firstBytes,
+                                secondBytes = bytes,
+                                profile = selectedFilm,
+                                firstSeed = firstCap.filmSeed ?: 1L,
+                                secondSeed = renderSeed,
+                                firstSeasonalParams = firstCap.developmentSnapshot?.resolvedRenderParameters,
+                                secondSeasonalParams = devSnapshot?.resolvedRenderParameters,
+                                firstDateLabel = shortMonthDay(firstCap.capturedAtEpochMillis, zoneId),
+                                secondDateLabel = shortMonthDay(snapshot.consumedAt.toEpochMilli(), zoneId),
+                                isFullResolution = true,
+                            )
+                        } else {
+                            DoubleExposureRenderer.renderJpeg(
+                                firstBytes = firstBytes,
+                                secondBytes = bytes,
+                                profile = selectedFilm,
+                                seed = renderSeed,
+                                blendMode = pendingWork.blendMode,
+                                seasonalParams = devSnapshot?.resolvedRenderParameters,
+                                isFullResolution = true,
+                            )
+                        }
+                    } else null
+
+                    if (composedBytes != null) {
+                        val savedFinal = container.photoStorage.save(composedBytes)
+                        finalOriginalName = savedFinal.originalName
+                        finalThumbName = savedFinal.thumbnailName
+                        effectiveRevealMillis = maxOf(firstCap.revealAtEpochMillis, schedule.revealAt.toEpochMilli())
+                        workIdToSave = pendingWork.workID
+                        frameIndexToSave = 2
+                        updatingWork = updatingWork.copy(
+                            finalImageName = savedFinal.originalName,
+                            finalThumbnailName = savedFinal.thumbnailName,
+                            finalRevealAtEpochMillis = effectiveRevealMillis,
+                            finalDevelopmentSnapshot = devSnapshot,
+                            state = AcrossTimeWorkState.COMPLETED,
+                            updatedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                        )
+                        container.acrossTimeCoordinator.save(updatingWork)
+                        container.preferences.setCaptureFormat(CaptureFormat.SINGLE)
+                    } else {
+                        container.acrossTimeCoordinator.save(
+                            updatingWork.copy(
+                                state = AcrossTimeWorkState.RECOVERABLE_ERROR,
+                                recoveryStage = "compositing",
+                            ),
+                        )
+                    }
+                } else if (current.captureFormat.isAcrossTime) {
+                    val newWorkId = UUID.randomUUID().toString()
+                    val firstCap = CaptureRecordSnapshot(
+                        captureID = UUID.randomUUID().toString(),
+                        workID = newWorkId,
+                        frameIndex = 1,
+                        capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                        effectiveDayID = snapshot.dayKey,
+                        timeZoneIdentifier = zoneId.id,
+                        sourceImageName = saved.originalName,
+                        thumbnailName = saved.thumbnailName,
+                        revealAtEpochMillis = schedule.revealAt.toEpochMilli(),
+                        momentJson = momentJsonStr,
+                        developmentSnapshot = devSnapshot,
+                        filmProfileID = filmPresetId,
+                        paperProfileID = selectedFilm?.paperTemplate?.id,
+                        filmSeed = renderSeed,
+                    )
+                    val newWork = AcrossTimeWork(
+                        workID = newWorkId,
+                        format = current.captureFormat,
+                        state = AcrossTimeWorkState.WAITING_FOR_SECOND,
+                        createdAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                        updatedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                        firstCapture = firstCap,
+                        firstCaptureDate = snapshot.dayKey,
+                        earliestSecondCaptureDate = AcrossTimeCoordinator.nextDayKey(snapshot.dayKey),
+                        intervalType = AcrossTimeIntervalType.NEXT_DAY,
+                        pairedPromptSnapshot = current.pairedSelection?.selected,
+                        inspirationModeRaw = settings.inspirationMode.rawValue,
+                        filmProfileID = filmPresetId,
+                        paperProfileID = selectedFilm?.paperTemplate?.id,
+                        filmSeed = renderSeed,
+                    )
+                    container.acrossTimeCoordinator.save(newWork)
+                    workIdToSave = newWorkId
+                    frameIndexToSave = 1
+                }
+
                 val artwork = ArtworkEntity(
                     dayKey = snapshot.dayKey,
-                    originalName = saved.originalName,
-                    thumbnailName = saved.thumbnailName,
+                    originalName = finalOriginalName,
+                    thumbnailName = finalThumbName,
                     capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
-                    revealAtEpochMillis = schedule.revealAt.toEpochMilli(),
-                    filmPresetId = selectedFilm?.id ?: settings.defaultFilmPresetId,
+                    revealAtEpochMillis = effectiveRevealMillis,
+                    filmPresetId = filmPresetId,
                     paperTemplateId = selectedFilm?.paperTemplate?.id ?: "classic",
-                    renderSeed = Random.nextLong(1L, Long.MAX_VALUE),
+                    renderSeed = renderSeed,
                     archiveNumber = nextArchiveNo,
-                    momentJson = json.encodeToString(moment),
+                    momentJson = momentJsonStr,
+                    workId = workIdToSave,
+                    frameIndex = frameIndexToSave,
                 )
                 container.database.artworkDao().insert(artwork)
-                container.shutterGate.markSaved(snapshot.dayKey, pendingReveal = schedule.isPendingReveal)
+                val isPendingReveal = container.clock.now().toEpochMilli() < effectiveRevealMillis
+                container.shutterGate.markSaved(snapshot.dayKey, pendingReveal = isPendingReveal)
 
-                if (schedule.isPendingReveal) {
+                if (isPendingReveal) {
                     container.revealScheduler.schedule(
                         dayKey = snapshot.dayKey,
-                        revealAt = schedule.revealAt,
+                        revealAt = Instant.ofEpochMilli(effectiveRevealMillis),
                         now = container.clock.now(),
                     )
                 }
 
                 _uiState.value = _uiState.value.copy(
                     isCapturing = false,
-                    todayShutterState = if (schedule.isPendingReveal) ShutterState.PENDING_REVEAL else ShutterState.REVEALED,
+                    todayShutterState = if (isPendingReveal) ShutterState.PENDING_REVEAL else ShutterState.REVEALED,
                     captureCompleted = true,
                 )
             } catch (e: ShutterException.CameraUnavailable) {
@@ -211,6 +441,11 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 )
             }
         }
+    }
+
+    private fun shortMonthDay(epochMillis: Long, zoneId: ZoneId): String {
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd", java.util.Locale.ENGLISH)
+        return java.time.Instant.ofEpochMilli(epochMillis).atZone(zoneId).format(formatter).uppercase()
     }
 
     class Factory(private val container: LuminousAppContainer) : ViewModelProvider.Factory {

@@ -10,6 +10,7 @@ import app.luminous.core.camera.FilmPreviewView
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,21 +60,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.BuildConfig
+import app.luminous.core.acrosstime.AcrossTimeWorkState
+import app.luminous.core.acrosstime.CaptureFormat
+import app.luminous.core.acrosstime.DoubleExposurePreviewMode
 import app.luminous.core.camera.CameraLensFacing
 import app.luminous.core.camera.CameraSessionStatus
 import app.luminous.core.camera.CameraXController
 import app.luminous.core.camera.FlashMode
 import app.luminous.core.camera.FocusState
 import app.luminous.core.sensors.CameraOrientationMonitor
+import app.luminous.core.seasonal.SeasonalDevelopmentMode
+import app.luminous.core.seasonal.TemperatureDevelopmentEngine
+import app.luminous.core.seasonal.TemperatureProvider
+import app.luminous.core.seasonal.TemperatureResponseProfile
+import app.luminous.core.seasonal.TemperatureSource
 import app.luminous.core.sensors.DeviceOrientationObserver
 import app.luminous.core.sensors.MomentLocationProvider
 import app.luminous.core.sensors.MotionLevelMonitor
@@ -83,6 +96,8 @@ import app.luminous.designsystem.LuminousRadius
 import app.luminous.designsystem.LuminousSpacing
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.designsystem.LuminousTypography
+import app.luminous.features.home.CaptureFormatIcon
+import app.luminous.features.home.CaptureFormatSheet
 import app.luminous.models.InspirationMode
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -125,6 +140,9 @@ fun CameraScreen(
     var showContinuousZoom by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
     var confirmShutterDialog by remember { mutableStateOf(false) }
+    var showFormatSheet by remember { mutableStateOf(false) }
+    var showReferencePreview by remember { mutableStateOf(false) }
+    var showFinalizeUnfinishedConfirm by remember { mutableStateOf(false) }
     var evDragAccumulator by remember { mutableFloatStateOf(0f) }
 
     fun performCapture() {
@@ -192,18 +210,56 @@ fun CameraScreen(
                 )
             }
 
+            val topPromptTitle = when {
+                state.activeAcrossTimeWork != null -> {
+                    val work = state.activeAcrossTimeWork!!
+                    val step = if (work.state == AcrossTimeWorkState.READY_FOR_SECOND) "02/02" else "01/02"
+                    val promptLabel = if (work.state == AcrossTimeWorkState.READY_FOR_SECOND) {
+                        work.pairedPromptSnapshot?.secondPrompt ?: work.pairedPromptSnapshot?.title ?: "今日命题"
+                    } else {
+                        work.pairedPromptSnapshot?.firstPrompt ?: work.pairedPromptSnapshot?.title ?: "今日命题"
+                    }
+                    "$promptLabel · $step"
+                }
+                state.captureFormat.isAcrossTime && state.pairedSelection?.selected != null -> {
+                    val p = state.pairedSelection!!.selected!!
+                    "${p.firstPrompt} · 01/02"
+                }
+                state.dailyPrompt?.mode == InspirationMode.FREESTYLE -> "自由拍摄"
+                else -> state.dailyPrompt?.selectedPrompt?.title ?: "今日命题"
+            }
             Text(
-                text = if (state.dailyPrompt?.mode == InspirationMode.FREESTYLE) {
-                    "自由拍摄"
-                } else {
-                    state.dailyPrompt?.selectedPrompt?.title ?: "今日命题"
-                },
+                text = topPromptTitle,
                 style = LuminousTypography.control,
                 color = LuminousCameraColors.primaryText,
                 maxLines = 1,
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.captureFormat == CaptureFormat.DOUBLE_EXPOSURE &&
+                    state.activeAcrossTimeWork?.state == AcrossTimeWorkState.READY_FOR_SECOND &&
+                    state.firstFrameReferenceBitmap != null
+                ) {
+                    Text(
+                        text = state.doubleExposurePreviewMode.label,
+                        style = LuminousTypography.eyebrow.copy(fontSize = 11.sp),
+                        color = if (state.doubleExposurePreviewMode == DoubleExposurePreviewMode.CLEAR) {
+                            LuminousCameraColors.secondaryText
+                        } else {
+                            LuminousCameraColors.accent
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(
+                                0.8.dp,
+                                LuminousCameraColors.secondaryText.copy(alpha = 0.45f),
+                                RoundedCornerShape(6.dp),
+                            )
+                            .clickable { viewModel.toggleDoubleExposurePreviewMode() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 if (BuildConfig.DEBUG) {
                     IconButton(onClick = { showDiagnostics = true }) {
                         Icon(
@@ -305,9 +361,13 @@ fun CameraScreen(
                     }
                 }
                 else -> {
-                    val targetAspect = state.selectedFilm?.paperTemplate?.let {
-                        it.imageWidth.toFloat() / it.imageHeight.toFloat().coerceAtLeast(1f)
-                    } ?: (3f / 4f)
+                    val targetAspect = if (state.captureFormat == CaptureFormat.HALF_FRAME) {
+                        0.75f
+                    } else {
+                        state.selectedFilm?.paperTemplate?.let {
+                            it.imageWidth.toFloat() / it.imageHeight.toFloat().coerceAtLeast(1f)
+                        } ?: (3f / 4f)
+                    }
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -338,6 +398,26 @@ fun CameraScreen(
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )
+
+                            val refBmp = state.firstFrameReferenceBitmap
+                            if (state.captureFormat == CaptureFormat.DOUBLE_EXPOSURE &&
+                                state.activeAcrossTimeWork?.state == AcrossTimeWorkState.READY_FOR_SECOND &&
+                                refBmp != null &&
+                                state.doubleExposurePreviewMode != DoubleExposurePreviewMode.CLEAR
+                            ) {
+                                val overlayAlpha = if (state.doubleExposurePreviewMode == DoubleExposurePreviewMode.LIVE) {
+                                    0.48f
+                                } else {
+                                    0.28f
+                                }
+                                Image(
+                                    bitmap = refBmp.asImageBitmap(),
+                                    contentDescription = "第一张底片参考",
+                                    contentScale = ContentScale.Crop,
+                                    alpha = overlayAlpha,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
 
                             CameraPreviewGestureOverlay(
                                 isFocusReticleVisible = cameraState.focusState != FocusState.IDLE,
@@ -403,6 +483,77 @@ fun CameraScreen(
             }
 
             if (state.filmPresets.isNotEmpty()) {
+                val seasonalHint = remember(state.selectedFilmId, state.seasonalDevelopmentMode) {
+                    if (!TemperatureResponseProfile.isSupportedPolaroid(state.selectedFilmId)) {
+                        null
+                    } else {
+                        val mode = state.seasonalDevelopmentMode
+                        if (mode == SeasonalDevelopmentMode.STANDARD) {
+                            "STANDARD"
+                        } else {
+                            val reading = TemperatureProvider.resolveTemperature(
+                                mode = mode,
+                                nowMillis = System.currentTimeMillis(),
+                                zoneId = java.time.ZoneId.systemDefault(),
+                            )
+                            val temp = reading.celsius
+                            if (temp != null) {
+                                val tag = TemperatureDevelopmentEngine.classifyState(temp).titleEn.uppercase()
+                                if (reading.source == TemperatureSource.ACTUAL) "${temp.toInt()}°C · $tag"
+                                else "SIMULATED · $tag"
+                            } else null
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LuminousSpacing.medium),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (seasonalHint != null) {
+                        Text(
+                            text = "${state.selectedFilm?.name?.uppercase() ?: ""} · $seasonalHint",
+                            style = LuminousTypography.eyebrow.copy(fontSize = 10.sp),
+                            color = LuminousCameraColors.secondaryText.copy(alpha = 0.78f),
+                        )
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(
+                                0.8.dp,
+                                LuminousCameraColors.secondaryText.copy(alpha = 0.35f),
+                                RoundedCornerShape(6.dp),
+                            )
+                            .clickable { showFormatSheet = true }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        CaptureFormatIcon(
+                            format = state.captureFormat,
+                            color = if (state.captureFormat.isAcrossTime) {
+                                LuminousCameraColors.accent
+                            } else {
+                                LuminousCameraColors.secondaryText
+                            },
+                            size = 13.dp,
+                        )
+                        Text(
+                            text = "FORMAT · ${state.captureFormat.chineseName}",
+                            style = LuminousTypography.eyebrow.copy(fontSize = 10.sp),
+                            color = if (state.captureFormat.isAcrossTime) {
+                                LuminousCameraColors.accent
+                            } else {
+                                LuminousCameraColors.primaryText
+                            },
+                        )
+                    }
+                }
                 val listState = rememberLazyListState()
                 LazyRow(
                     state = listState,
@@ -515,22 +666,52 @@ fun CameraScreen(
                 state.todayShutterState == null &&
                 !state.isCapturing
 
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .border(2.5.dp, LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f), CircleShape)
-                    .padding(6.dp)
-                    .clip(CircleShape)
-                    .background(LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f))
-                    .clickable(enabled = shutterEnabled) {
-                        if (state.shutterWarningEnabled) {
-                            confirmShutterDialog = true
-                        } else {
-                            performCapture()
-                        }
-                    },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val halfFrameRef = if (
+                    state.captureFormat == CaptureFormat.HALF_FRAME &&
+                    state.activeAcrossTimeWork?.state == AcrossTimeWorkState.READY_FOR_SECOND
+                ) {
+                    state.firstFrameReferenceBitmap
+                } else {
+                    null
+                }
+                if (halfFrameRef != null) {
+                    Image(
+                        bitmap = halfFrameRef.asImageBitmap(),
+                        contentDescription = "第一格参考图",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 38.dp, height = 50.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(1.dp, LuminousCameraColors.accent.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                            .clickable { showReferencePreview = true },
+                    )
+                    Spacer(Modifier.width(24.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .border(2.5.dp, LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f), CircleShape)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(LuminousCameraColors.shutter.copy(alpha = if (shutterEnabled) 1f else 0.35f))
+                        .clickable(enabled = shutterEnabled) {
+                            if (state.shutterWarningEnabled) {
+                                confirmShutterDialog = true
+                            } else {
+                                performCapture()
+                            }
+                        },
+                )
+                if (halfFrameRef != null) {
+                    Spacer(Modifier.width(62.dp))
+                }
+            }
             Text(
                 text = state.shutterHintText,
                 style = LuminousTypography.eyebrow,
@@ -567,5 +748,72 @@ fun CameraScreen(
             locationPermissionGranted = MomentLocationProvider.hasLocationPermission(context),
             onDismiss = { showDiagnostics = false },
         )
+    }
+
+    if (showFormatSheet) {
+        CaptureFormatSheet(
+            selectedFormat = state.captureFormat,
+            isFormatLocked = state.isFormatLocked,
+            hasUnfinishedWork = state.activeAcrossTimeWork != null,
+            onSelect = { format ->
+                viewModel.selectCaptureFormat(format)
+                showFormatSheet = false
+            },
+            onFinalizeUnfinished = if (state.activeAcrossTimeWork != null) {
+                {
+                    showFormatSheet = false
+                    showFinalizeUnfinishedConfirm = true
+                }
+            } else {
+                null
+            },
+            onDismiss = { showFormatSheet = false },
+        )
+    }
+
+    if (showFinalizeUnfinishedConfirm) {
+        app.luminous.designsystem.LuminousConfirmationDialog(
+            title = "保留这一张？",
+            message = "结束当前跨日拍摄后，已拍下的第一张作品会保留为单幅作品。",
+            confirmText = "保留为单幅",
+            dismissText = "继续等待",
+            onConfirm = {
+                showFinalizeUnfinishedConfirm = false
+                viewModel.finalizeUnfinishedAsSingle()
+            },
+            onDismiss = { showFinalizeUnfinishedConfirm = false },
+        )
+    }
+
+    val previewBmp = state.firstFrameReferenceBitmap
+    if (showReferencePreview && previewBmp != null) {
+        Dialog(onDismissRequest = { showReferencePreview = false }) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(LuminousRadius.medium))
+                    .background(LuminousCameraColors.background)
+                    .padding(12.dp),
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "01 · 第一格参考",
+                        style = LuminousTypography.eyebrow,
+                        color = LuminousCameraColors.secondaryText,
+                    )
+                    Image(
+                        bitmap = previewBmp.asImageBitmap(),
+                        contentDescription = "第一格参考大图",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showReferencePreview = false },
+                    )
+                }
+            }
+        }
     }
 }

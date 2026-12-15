@@ -156,6 +156,9 @@ private struct InspirationScreen: View {
     @ScaledMetric(relativeTo: .title) private var promptSize: CGFloat = 30
     @ScaledMetric(relativeTo: .title2) private var revealedTitleSize: CGFloat = 26
     @State private var candidateToConfirm: PhotoPrompt?
+    @State private var pairedCandidateToConfirm: PairedPrompt?
+    @State private var showFormatSheet = false
+    @State private var showFinalizeUnfinishedConfirm = false
     @State private var navigateToTodayDetail = false
 
     var body: some View {
@@ -228,6 +231,72 @@ private struct InspirationScreen: View {
                     }
                 }
             }
+        }
+        .sheet(item: $pairedCandidateToConfirm) { candidate in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: LuminousSpacing.medium) {
+                        PairedPromptArtwork(prompt: candidate, size: .full)
+                            .frame(height: 180)
+                            .frame(maxWidth: .infinity)
+                            .background(LuminousTheme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+                        Text(candidate.englishTitle)
+                            .font(LuminousTypography.eyebrow)
+                            .foregroundStyle(LuminousTheme.muted)
+                        Text(candidate.title)
+                            .font(.system(size: promptSize, weight: .regular, design: .serif))
+                            .foregroundStyle(LuminousTheme.ink)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("01 · \(candidate.firstPrompt)")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.ink)
+                            Text("02 · \(candidate.secondPrompt)")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.muted)
+                        }
+                        .padding(.top, 4)
+                    }
+                    .padding(LuminousSpacing.large)
+                }
+                .background(LuminousTheme.paper)
+                .navigationTitle("确认跨日灵光")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("继续看看") { pairedCandidateToConfirm = nil }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("确认选定") {
+                            Task { await viewModel?.confirmPairedCandidate(id: candidate.id) }
+                            pairedCandidateToConfirm = nil
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showFormatSheet) {
+            CaptureFormatSheet(
+                selectedFormat: viewModel?.captureFormat ?? .single,
+                isFormatLocked: viewModel?.isFormatLocked ?? false,
+                hasUnfinishedWork: viewModel?.activeAcrossTimeWork != nil,
+                onSelect: { format in
+                    Task { await viewModel?.selectCaptureFormat(format) }
+                    showFormatSheet = false
+                },
+                onFinalizeUnfinished: viewModel?.activeAcrossTimeWork != nil ? {
+                    showFormatSheet = false
+                    showFinalizeUnfinishedConfirm = true
+                } : nil
+            )
+            .presentationDetents([.medium])
+        }
+        .confirmationDialog("保留这一张？", isPresented: $showFinalizeUnfinishedConfirm) {
+            Button("保留为单幅") {
+                Task { await viewModel?.finalizeUnfinishedAsSingle() }
+            }
+            Button("继续等待", role: .cancel) {}
+        } message: {
+            Text("结束当前跨日拍摄后，已拍下的第一张作品会保留为单幅作品。")
         }
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -392,12 +461,132 @@ private struct InspirationScreen: View {
     private func preCaptureOrFallbackContent(compact: Bool, contentWidth: CGFloat) -> some View {
         let isBotanical = appearanceStore.current == .botanical
         let isDarkroom = appearanceStore.current == .darkroom
-        Text("今日灵光")
-            .font(LuminousTypography.eyebrow)
-            .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.muted)
-            .padding(.bottom, LuminousSpacing.small)
+        let currentFormat = viewModel?.captureFormat ?? .single
+        HStack {
+            Text(currentFormat.isAcrossTime ? "\(currentFormat.englishName) · 跨日灵光" : "今日灵光")
+                .font(LuminousTypography.eyebrow)
+                .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.muted)
+            Spacer()
+            Button {
+                showFormatSheet = true
+            } label: {
+                HStack(spacing: 5) {
+                    CaptureFormatIcon(
+                        format: currentFormat,
+                        size: 13,
+                        color: currentFormat.isAcrossTime ? LuminousTheme.forest : LuminousTheme.muted
+                    )
+                    Text(currentFormat.chineseName)
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(currentFormat.isAcrossTime ? LuminousTheme.forest : LuminousTheme.muted)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(LuminousTheme.surface.opacity(0.65), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.bottom, LuminousSpacing.small)
 
-        if viewModel?.mode == .choice, viewModel?.prompt == nil,
+        if let work = viewModel?.activeAcrossTimeWork {
+            VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                let stepLabel = work.state == .readyForSecond ? "02/02" : "01/02"
+                Text("\(work.format.englishName) · \(stepLabel)")
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.forest)
+
+                if let paired = work.pairedPromptSnapshot {
+                    Text(paired.title)
+                        .font(.system(size: promptSize, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                    HStack(spacing: 12) {
+                        Text("01 · \(paired.firstPrompt)")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.muted)
+                        Text("02 · \(paired.secondPrompt)")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(work.state == .readyForSecond ? LuminousTheme.ink : LuminousTheme.muted)
+                    }
+                    if work.format == .doubleExposure {
+                        PairedPromptArtwork(prompt: paired, size: .full)
+                            .frame(height: 150)
+                            .frame(maxWidth: .infinity)
+                            .background(LuminousTheme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 16))
+                            .padding(.top, 4)
+                    }
+                } else {
+                    Text(work.format == .halfFrame ? "半格 · 自由拍摄" : "双曝 · 自由拍摄")
+                        .font(.system(size: promptSize, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                }
+
+                if work.format == .halfFrame, let hfData = viewModel?.unfinishedHalfFrameImage {
+                    TodayPhotoStage(
+                        state: .revealed,
+                        statusKnown: true,
+                        imageData: hfData,
+                        revealAt: nil
+                    )
+                    .frame(height: min(max(contentWidth * (compact ? 0.56 : 0.66), 200), 260))
+                    .padding(.top, 4)
+                }
+
+                Text(work.state == .readyForSecond
+                     ? (work.format == .halfFrame ? "明天，另一半。等待第二格。" : "第一重光已留存，等待下一次曝光。")
+                     : (work.format == .halfFrame ? "第一格已留存，明日可拍摄另一半。" : "FIRST EXPOSURE · 01/02 · 等待下一次光。"))
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+                    .padding(.top, 2)
+            }
+        } else if currentFormat.isAcrossTime,
+                  viewModel?.mode == .choice,
+                  viewModel?.pairedSelection?.confirmed == false,
+                  let pairedCandidates = viewModel?.pairedSelection?.candidates,
+                  !pairedCandidates.isEmpty {
+            VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                Text("选择今日跨日灵光")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+                ForEach(pairedCandidates, id: \.id) { candidate in
+                    Button { pairedCandidateToConfirm = candidate } label: {
+                        HStack(spacing: LuminousSpacing.medium) {
+                            PairedPromptArtwork(prompt: candidate, size: .compact)
+                                .frame(width: 72, height: 72)
+                                .background(LuminousTheme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(candidate.title)
+                                    .font(.system(size: 19, weight: .regular, design: .serif))
+                                    .foregroundStyle(LuminousTheme.ink)
+                                Text("01 \(candidate.firstPrompt)  ·  02 \(candidate.secondPrompt)")
+                                    .font(LuminousTypography.supporting)
+                                    .foregroundStyle(LuminousTheme.muted)
+                            }
+                            Spacer(minLength: 4)
+                        }
+                        .padding(LuminousSpacing.small)
+                        .background(isBotanical ? LuminousTheme.surface : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else if currentFormat.isAcrossTime, let paired = viewModel?.pairedSelection?.selected {
+            VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                PairedPromptArtwork(prompt: paired, size: .full)
+                    .frame(height: compact ? 130 : 165)
+                    .frame(maxWidth: .infinity)
+                    .background(LuminousTheme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+                Text(paired.englishTitle)
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.muted)
+                Text(paired.title)
+                    .font(.system(size: promptSize, weight: .regular, design: .serif))
+                    .foregroundStyle(LuminousTheme.ink)
+                Text("01 · \(paired.firstPrompt)    02 · \(paired.secondPrompt)")
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+            }
+        } else if viewModel?.mode == .choice, viewModel?.prompt == nil,
            let candidates = viewModel?.candidates, !candidates.isEmpty {
             VStack(alignment: .leading, spacing: LuminousSpacing.small) {
                 Text("选择今日灵光")
@@ -826,6 +1015,14 @@ private struct CalendarScreen: View {
                         .scaledToFill()
                         .frame(width: metrics.thumbnailSize, height: metrics.thumbnailSize)
                         .clipShape(RoundedRectangle(cornerRadius: 3))
+                        .overlay(alignment: .topTrailing) {
+                            if entry?.isUnfinishedAcrossTime == true {
+                                Circle()
+                                    .fill(LuminousTheme.filmBrown)
+                                    .frame(width: 6, height: 6)
+                                    .padding(2)
+                            }
+                        }
                 } else if entry?.state == .pendingReveal {
                     Image(systemName: "film")
                         .font(.system(size: 13, weight: .light))

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
+import app.luminous.core.acrosstime.AcrossTimeWork
 import app.luminous.core.archive.LightPeriodClassifier
 import app.luminous.core.archive.LunarPhaseCalculator
 import app.luminous.core.imaging.FilmEngine
@@ -13,6 +14,7 @@ import app.luminous.core.imaging.ImageAdjustments
 import app.luminous.core.storage.db.ArtworkEntity
 import app.luminous.models.InspirationMode
 import app.luminous.models.MomentMetadata
+import app.luminous.models.PhotoPrompt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,9 +31,11 @@ data class MomentArchiveUiState(
     val dayKey: String = "",
     val artwork: ArtworkEntity? = null,
     val promptTitle: String = "今日作品",
+    val promptTheme: PhotoPrompt? = null,
     val filmName: String? = null,
     val thumbnailBitmap: Bitmap? = null,
     val moment: MomentMetadata? = null,
+    val acrossTimeWork: AcrossTimeWork? = null,
     val shareFile: File? = null,
     val errorMessage: String? = null,
 )
@@ -58,6 +62,13 @@ class MomentArchiveViewModel(
                 } else {
                     promptEntity?.title ?: "今日作品"
                 }
+                val promptTheme = if (promptEntity?.modeRaw == InspirationMode.FREESTYLE.rawValue) {
+                    null
+                } else {
+                    promptEntity?.selectedThemeJson?.let {
+                        runCatching { json.decodeFromString<PhotoPrompt>(it) }.getOrNull()
+                    }
+                }
                 val profile = container.catalogSnapshot?.filmPresets
                     ?.firstOrNull { it.id == artwork?.filmPresetId }
 
@@ -82,6 +93,7 @@ class MomentArchiveViewModel(
                             seed = artwork.renderSeed,
                             adjustments = ImageAdjustments(),
                             quality = FilmRenderQuality.Preview(maxDimension = 480, includePaper = true),
+                            seasonalParams = moment?.developmentSnapshot?.resolvedRenderParameters,
                         )
                     } else {
                         null
@@ -90,14 +102,18 @@ class MomentArchiveViewModel(
                     null
                 }
 
+                val linkedWork = artwork?.workId?.let { container.acrossTimeCoordinator.workForId(it) }
+                    ?: container.acrossTimeCoordinator.workForDayKey(dayKey)
                 MomentArchiveUiState(
                     isLoading = false,
                     dayKey = dayKey,
                     artwork = artwork,
-                    promptTitle = promptTitle,
+                    promptTitle = linkedWork?.pairedPromptSnapshot?.title ?: promptTitle,
+                    promptTheme = promptTheme,
                     filmName = profile?.name,
                     thumbnailBitmap = thumbBitmap,
                     moment = moment,
+                    acrossTimeWork = linkedWork,
                 )
             }.onSuccess { state ->
                 _uiState.value = state
