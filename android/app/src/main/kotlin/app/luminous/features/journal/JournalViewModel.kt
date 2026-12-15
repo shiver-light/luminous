@@ -18,6 +18,7 @@ import app.luminous.models.MomentMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -151,10 +152,19 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
 
     fun resetTodayTheme(onResetComplete: () -> Unit = {}) {
         viewModelScope.launch {
+            val nowMillis = container.clock.now().toEpochMilli()
             val todayKey = container.dayKeys.key(container.clock.now())
             val shutterUsed = runCatching { container.shutterGate.record(todayKey) != null }.getOrDefault(false)
             runCatching {
-                container.promptService.regenerateToday(isShutterConsumed = shutterUsed)
+                val pendingWork = container.acrossTimeCoordinator.activePendingWork(todayKey, nowMillis)
+                if (pendingWork != null) {
+                    throw IllegalStateException("已拍下第一张跨日作品，请先保留为单幅或重置后再重选主题。")
+                }
+                val regenerated = container.promptService.regenerateToday(isShutterConsumed = shutterUsed)
+                val format = container.preferences.settingsFlow.first().captureFormat
+                if (format.isAcrossTime) {
+                    container.pairedPromptRepository.rerollForDebug(todayKey, format, regenerated.mode)
+                }
             }.onSuccess {
                 _uiState.value = _uiState.value.copy(
                     showEasterEgg = false,

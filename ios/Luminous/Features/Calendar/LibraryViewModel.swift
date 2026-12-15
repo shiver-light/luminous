@@ -576,7 +576,16 @@ final class LibraryViewModel {
     #if DEBUG
     @discardableResult func resetTodayThemeForDebug() async -> Bool {
         do {
-            _ = try inspiration.regenerateTodayForDebug()
+            let key = DayKeyProvider().key(for: clock.now)
+            if try coordinator.activePendingWork(todayKey: key) != nil {
+                errorMessage = "已拍下第一张跨日作品，请先保留为单幅或重置后再重选主题。"
+                return false
+            }
+            let regenerated = try inspiration.regenerateTodayForDebug()
+            let format = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
+            if format.isAcrossTime {
+                _ = PairedPromptRepository.shared.rerollForDebug(dayKey: key, format: format, mode: regenerated.mode)
+            }
             errorMessage = nil
             await refresh(visibleMonth: clock.now)
             return true
