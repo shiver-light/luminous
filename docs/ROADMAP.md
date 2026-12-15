@@ -539,3 +539,28 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 修改中途的 Debug 模拟器构建通过，iPhone 15 模拟器已启动 Gallery 检查暗房布局。
 - [ ] 最终图形微调后的构建、自动化测试、216 组合布局渲染、三外观截图及真机体验未执行；用户要求直接提交。
 - [ ] 公开发布前核实用户提供的电影台词、出处与使用授权。
+
+## 29. Seasonal Development 季节显影系统（iOS & Android）
+
+- [x] 建立跨平台统一配置 `shared/config/seasonal_development.json` 与测试向量 `shared/testdata/seasonal-development-cases.json`，并接入 `scripts/sync_shared.py`。
+- [x] 双平台实现 `SplitMix64`、`SeasonalTemperatureSimulator`、`TemperatureProvider`、`TemperatureDevelopmentEngine` 与 `DevelopmentSnapshot`。
+- [x] 接入 iOS（Core Image + Metal `seasonalDevelopmentKernel`）与 Android（OpenGL ES 3.0 `FilmGlRenderer`）图像渲染管线，仅作用于 Polaroid 相纸成像区域，`standard` 与 18–25℃ 完全保持原样。
+- [x] 完成快门快照冻结、设置页「季节显影」二级页面（适配三套主题）、瞬间档案 `DEVELOPMENT` 分组、作品详情轻量摘要、iOS 首次显影动画温度联动与双平台 Debug 对比预览。
+- [x] Android `assembleDebug` / `testDebugUnitTest` / `lintDebug` / `assembleRelease` 与 iOS `LuminousTests`（含 `SeasonalDevelopmentTests`）在模拟器构建并测试通过；生成 6 组温度对比图。
+- [ ] 真机实拍（含 WeatherKit 真实气温获取与 Android Debug 对比页面实机人工视觉核验）待真机手测确认。
+
+## 30. 灵感主题「偶然的散步」（`walk` / `A LITTLE FURTHER`）
+
+- [x] 在 `shared/inspiration/themes/walk.json`、`scripts/build_themes.py` 与 `shared/inspiration/weights.json` 中新增 10 个子类型 × 10 条共 100 条散步指令及 40+ 种路线图形变体（总主题数 980），并同步至 iOS 与 Android。
+- [x] 双平台实现统一 ViewBox `120 × 90` 矢量组件 `WalkingRouteArtwork`（适配 Editorial / Botanical / Darkroom 三套主题），在 Full 首次展示提供一次性轻量绘制动画（尊重减少动态效果），Compact / Detail 与历史页面保持静态。
+- [x] 接入双平台 `InspirationEngine` 权重（`6%`）、三选一去重、不连续两天出现与最近 3 次子类型避重。
+- [x] 接入三选一页面、首页、确认弹窗、作品详情、瞬间档案及 Debug 预览，补充双平台单元测试并生成三套外观预览图。
+
+## 31. 跨日摄影 Across Time（半格 `halfFrame` & 双重曝光 `doubleExposure`）
+
+- [x] 建立跨平台配置 `shared/config/across_time.json` 与 200 组双联命题库（`shared/inspiration/themes/half_frame.json` 100 组 + `shared/inspiration/themes/double_exposure.json` 100 组），接入 `scripts/sync_shared.py`。
+- [x] 双平台实现 `AcrossTimeWork` 状态机、SwiftData `AcrossTimeWorkRecord` 与 Room DB v2 迁移 `MIGRATION_1_2`、`PairedPromptRepository`、`AcrossTimeCoordinator`，并与 `ShutterGate` 集成每日唯一快门与跨日/时钟回拨防护。
+- [x] 实现双平台 `HalfFrameRenderer`（3:4 × 2 -> 3:2 `#171816` 经典画幅、`01A`/`01B`、双日日期与分格季节显影）与 `DoubleExposureRenderer`（`-0.45/-0.55 EV` 线性曝光补偿 + `Screen`/`Lighten`/`ExposureBlend` + `0.78` 高光膝盖 + 单次胶片/季节/相纸渲染）。
+- [x] 完成相机 `FORMAT` 切换面板、半格 Day 2 第一格参考缩略图、双曝 Day 2 `Ghost / Live / Clear` 实时预览、首页/三选一/日历关联/详情/瞬间档案 `01`/`02` 双记录、导出命名与「时间的例外」彩蛋 Day 1/Day 2 重置兼容。
+- [x] 补充双平台单元测试（`AcrossTimeTests.swift` / `AcrossTimeTests.kt`）、生成半格与双曝对比图、输出 `docs/ACROSS_TIME.md` 与 `docs/DOUBLE_EXPOSURE.md`。
+- [ ] 真机实拍与双平台 UI 交互（含 Day 2 实时双曝取景叠加、半格参考大图与跨自然日切换）待真机手测确认。

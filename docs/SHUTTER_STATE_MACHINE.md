@@ -116,6 +116,8 @@ stateDiagram-v2
 8. 只有第 7 步成功后才能调用 `CameraService.capture()`。
 9. 相机回调后推进 `processing`、`pendingReveal`、`revealed` 或 `failedConsumed`。
 
+注：当用户处于跨日摄影（`Across Time`）待续拍状态时，`ShutterGate` 仍严格执行当日唯一快门约束；此外 `AcrossTimeCoordinator` 通过 `earliestSecondCaptureDate = nextDayKey(firstCaptureDate)` 确保第二次曝光必须在 `todayKey > firstCaptureDate && todayKey >= earliestSecondCaptureDate` 时才允许核销。
+
 禁止顺序：
 
 ```text
@@ -252,3 +254,13 @@ App 启动或回到前台时扫描未终结记录。
 - 删除作品不会删除快门消费事实。
 - 模拟器完成状态机、并发和恢复测试。
 - 真实 iPhone 完成连续点击、后台切换和捕获失败场景验证。
+
+## 17. Debug 本机调试例外
+
+仅 Debug 构建可通过五个指定历史日期的十次点击进入调试菜单。用户明确确认「重置今日快门与作品」后，调试工具删除今日快门记录与作品；Release 不编译该入口。正在 `capturing` 或 `processing` 的记录不能重置，以免与尚未结束的捕获和保存流程交错。重置后相机缓存状态失效，下一次进入相机时重新读取今日资格并准备会话。此例外不改变正式产品中“捕获开始后资格不可恢复”的规则。
+
+## 18. 季节显影快照与恢复语义
+
+- 季节显影上下文（拍摄时刻温度、温度来源 `actual`/`simulated`、显影模式、`DevelopmentSeed` 与解析后的渲染参数）在快门捕获后原子冻结写入作品持久化元数据（iOS `ImageAdjustments.developmentSnapshot` / Android `MomentMetadata.developmentSnapshot`）。
+- 延迟显影在当日稍晚解锁时严格使用拍摄时刻冻结的 `DevelopmentSnapshot`，不得重新采样夜晚温度或生成新的随机种子。
+- 渲染或保存失败不恢复快门资格；若通过已有调试彩蛋合法重置并重新拍摄，新作品将生成独立的显影快照。

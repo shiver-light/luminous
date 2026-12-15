@@ -258,6 +258,14 @@ V1 支持：
 
 允许展示本月收藏数量和留白天数。不展示连续打卡、完成率惩罚或排名。
 
+### 9.7 跨日摄影（Across Time）
+
+支持 `single`（单幅）、`halfFrame`（半格）与 `doubleExposure`（双曝）三种拍摄方式，详见 `docs/ACROSS_TIME.md` 与 `docs/DOUBLE_EXPOSURE.md`：
+
+- 跨日作品由两个不同自然日的唯一快门共同完成，第一次拍摄后锁定拍摄方式、相纸/胶片与双联命题。
+- 不允许在同一天连续完成两次曝光，也不允许导入历史照片或通过切换模式获得额外快门。
+- 延迟显影时间取两次曝光中较晚的时间（`max(first.revealAt, second.revealAt)`）；未完成作品可由用户主动结束并保留第一张为单幅作品。
+
 ### 9.7 作品详情
 
 展示：
@@ -406,3 +414,16 @@ SwiftData 只保存元数据和路径，照片文件保存在 App 沙盒中。
 - 用户自定义命题包。
 - 好友交换命题。
 - 服务端账号和更严格的防作弊。
+
+## 16. 季节显影（Seasonal Development）
+
+- 仅作用于已有 Polaroid 宝丽来相纸（`polaroid_sx70`、`polaroid_600`、`polaroid_spectra`、`polaroid_type669`）的实际成像区域，不影响相纸白边、日期文字或原画模式。
+- 提供三种模式：自然显影（`natural`，默认，优先天气气温并无阻塞降级至离线季节模拟）、季节显影（`seasonal`，纯离线模拟）、标准显影（`standard`，完全绕过）。
+- 18℃～25℃ 保持原始相纸成像；低温偏青绿、高光微压缩；高温偏洋红紫红、轻微柔化与 Bloom；极端温度存在低概率归一化边缘显影缺陷。
+- 温度与 `DevelopmentSeed` 在按下快门时冻结生成 `DevelopmentSnapshot`，延迟显影揭晓、重开或导出均保持永久一致，不修改历史照片。详见 `docs/SEASONAL_DEVELOPMENT.md`。
+
+## 17. 灵感主题「偶然的散步」（`walk` / `A LITTLE FURTHER`）
+
+- 新增第 15 类灵感主题 `walk`，含 10 个子类型（`turn` / `distance` / `duration` / `reverse` / `explore` / `seek` / `follow` / `pause` / `detour` / `chance`）共 100 条离线散步指令，使灵感库扩展至 980 条。
+- 分类权重设为 `6%`，避免连续两天出现 `walk`，同一组每日三选一最多出现 1 条 `walk`，且优先避开最近 3 次出现的同子类型。
+- 完全离线，不申请定位、运动或后台权限，不校验或打卡路线，用户完成散步后可自由拍摄任何内容。
