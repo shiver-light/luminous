@@ -564,3 +564,12 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 完成相机 `FORMAT` 切换面板、半格 Day 2 第一格参考缩略图、双曝 Day 2 `Ghost / Live / Clear` 实时预览、首页/三选一/日历关联/详情/瞬间档案 `01`/`02` 双记录、导出命名与「时间的例外」彩蛋 Day 1/Day 2 重置兼容。
 - [x] 补充双平台单元测试（`AcrossTimeTests.swift` / `AcrossTimeTests.kt`）、生成半格与双曝对比图、输出 `docs/ACROSS_TIME.md` 与 `docs/DOUBLE_EXPOSURE.md`。
 - [ ] 真机实拍与双平台 UI 交互（含 Day 2 实时双曝取景叠加、半格参考大图与跨自然日切换）待真机手测确认。
+
+## 32. CHROMA · 一日一色（iOS & Android）
+
+- [x] 建立跨平台配置 `shared/config/chroma_analysis.json` 与 16 分类 × 16 色共 256 色中英文诗意名称库 `shared/colors/chroma_palette.json`，接入 `scripts/sync_shared.py`。
+- [x] 双平台实现确定性 `OKLab` 转换、直方图最远点 K-Means 聚类、四项评分（`0.45 / 0.25 / 0.20 / 0.10`）、最近邻名称匹配以及月度/年度代表色聚类聚合（`ChromaAnalyzer`、`ChromaPalette`）。
+- [x] 完成持久化与迁移：iOS `Artwork.chromaData` + `AcrossTimeWork` 扩展；Android Room DB v3 `MIGRATION_2_3`（`artworks.chromaJson`）+ `ChromaCoordinator` 后台单并发渐进分析与彩蛋重置清理。
+- [x] 完成首页微型色块、瞬间档案 `CHROMA` 横向色卡（长按复制 HEX + 无障碍朗读）、`COLOR ECHO`、半格双记录与双曝 `01 / 02 / FINAL` 展示、时光日历 `350ms` 溶解切换、月度代表色及 `12×31` 年度色谱。
+- [x] 完成双平台 Debug 色彩分析预览、单元测试（`ChromaTests.swift` / `ChromaTests.kt`）、界面渲染预览图与 `docs/CHROMA.md` 文档更新。
+- [ ] 真机长列表滚动、大量历史照片渐进分析与三套外观主题真机目视验收待真机手测确认。

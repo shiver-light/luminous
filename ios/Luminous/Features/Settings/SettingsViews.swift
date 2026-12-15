@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @AppStorage("revealMinute") private var revealMinute = 0
     @AppStorage("notifyReveal") private var notifyReveal = false
     @AppStorage("instantDevelopAnimation") private var instantDevelopAnimation = true
+    @AppStorage("seasonalDevelopmentMode") private var seasonalDevelopmentModeRaw = SeasonalDevelopmentMode.natural.rawValue
     @AppStorage("shutterWarning") private var shutterWarning = true
     @AppStorage("saveToLibrary") private var saveToLibrary = false
 
@@ -100,6 +101,20 @@ struct SettingsScreen: View {
                         subtitle: "Classic 600 拍摄后模拟 60 秒化学显影过程。",
                         isOn: $instantDevelopAnimation
                     )
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        SeasonalDevelopmentSettingsScreen()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "季节显影",
+                            trailingValue: SeasonalDevelopmentMode.from(raw: seasonalDevelopmentModeRaw).titleZh,
+                            symbol: "chevron.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("季节显影，当前为\(SeasonalDevelopmentMode.from(raw: seasonalDevelopmentModeRaw).titleZh)")
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: delayReveal)
 
@@ -173,6 +188,16 @@ struct SettingsScreen: View {
                         SettingsNavigationRow(
                             title: "Film Lab 胶片实验室",
                             subtitle: "Polaroid Classics 参数调试与成像对比（仅 Debug 可见）"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    SettingsDivider()
+                    NavigationLink {
+                        ChromaDebugPreviewView()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "CHROMA 色彩分析预览",
+                            subtitle: "代表色提取、聚类评分与色卡调试（仅 Debug 可见）"
                         )
                     }
                     .buttonStyle(.plain)
@@ -885,5 +910,75 @@ private struct AppearanceMiniThumbnail: View {
         .frame(width: 50, height: 62)
         .background(bg, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(0.25), lineWidth: 0.6))
+    }
+}
+
+struct SeasonalDevelopmentSettingsScreen: View {
+    @AppStorage("seasonalDevelopmentMode") private var modeRaw = SeasonalDevelopmentMode.natural.rawValue
+
+    private var selectedMode: SeasonalDevelopmentMode {
+        SeasonalDevelopmentMode.from(raw: modeRaw)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "SEASONAL DEVELOPMENT",
+                    title: "季节显影"
+                )
+
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(SeasonalDevelopmentMode.allCases.enumerated()), id: \.element) { index, mode in
+                        if index > 0 {
+                            SettingsDivider()
+                        }
+                        Button {
+                            modeRaw = mode.rawValue
+                        } label: {
+                            HStack(alignment: .top, spacing: LuminousSpacing.medium) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(mode.titleZh)
+                                        .font(.system(size: 17, weight: .regular))
+                                        .foregroundStyle(LuminousTheme.ink)
+                                    Text(mode.subtitleZh)
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(LuminousTheme.muted)
+                                    if mode == .natural {
+                                        Text("无法获取气温时，将根据季节与时间模拟。")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(LuminousTheme.tertiary)
+                                            .padding(.top, 2)
+                                    }
+                                }
+                                Spacer(minLength: 12)
+                                if selectedMode == mode {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(LuminousTheme.forest)
+                                        .padding(.top, 4)
+                                }
+                            }
+                            .padding(.vertical, 16)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(mode.titleZh)，\(mode.subtitleZh)")
+                        .accessibilityAddTraits(selectedMode == mode ? [.isSelected] : [])
+                    }
+                }
+
+                Text("冬天留下绿色，夏天留下紫色。\n季节也参与了这张照片。")
+                    .font(.system(size: 13))
+                    .lineSpacing(5)
+                    .foregroundStyle(LuminousTheme.tertiary)
+                    .padding(.top, LuminousSpacing.small)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, LuminousSpacing.medium)
+            .padding(.bottom, 40)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
