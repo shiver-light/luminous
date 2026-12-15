@@ -75,3 +75,21 @@ interface ArtworkDao {
     @Query("DELETE FROM artworks WHERE dayKey = :dayKey")
     suspend fun deleteByDayKey(dayKey: String)
 }
+
+@Dao
+interface AcrossTimeWorkDao {
+    @Query("SELECT * FROM across_time_works ORDER BY updatedAtEpochMillis DESC")
+    suspend fun getAll(): List<AcrossTimeWorkEntity>
+
+    @Query("SELECT * FROM across_time_works WHERE workId = :workId LIMIT 1")
+    suspend fun getByWorkId(workId: String): AcrossTimeWorkEntity?
+
+    @Query("SELECT * FROM across_time_works WHERE firstDayKey = :dayKey OR secondDayKey = :dayKey LIMIT 1")
+    suspend fun getByDayKey(dayKey: String): AcrossTimeWorkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: AcrossTimeWorkEntity)
+
+    @Query("DELETE FROM across_time_works WHERE workId = :workId")
+    suspend fun deleteByWorkId(workId: String)
+}

@@ -40,4 +40,17 @@ data class ArtworkEntity(
     val adjustmentsJson: String? = null,
     val archiveNumber: Int? = null,
     val momentJson: String? = null,
+    val workId: String? = null,
+    val frameIndex: Int? = null,
+)
+
+@Entity(tableName = "across_time_works")
+data class AcrossTimeWorkEntity(
+    @PrimaryKey val workId: String,
+    val formatRaw: String,
+    val stateRaw: String,
+    val firstDayKey: String,
+    val secondDayKey: String? = null,
+    val updatedAtEpochMillis: Long,
+    val payloadJson: String,
 )

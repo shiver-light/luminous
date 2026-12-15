@@ -23,6 +23,7 @@ struct LuminousApp: App {
             DailyPrompt.self,
             ShutterRecord.self,
             Artwork.self,
+            AcrossTimeWorkRecord.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

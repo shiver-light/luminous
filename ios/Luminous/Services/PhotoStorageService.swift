@@ -15,14 +15,27 @@ final class Artwork {
     var adjustmentsData: Data?
     var archiveNumber: Int?
     var momentData: Data?
+    var workID: String?
+    var frameIndex: Int?
 
-    init(dayKey: String, originalName: String, thumbnailName: String, capturedAt: Date, revealAt: Date, archiveNumber: Int? = nil) {
+    init(
+        dayKey: String,
+        originalName: String,
+        thumbnailName: String,
+        capturedAt: Date,
+        revealAt: Date,
+        archiveNumber: Int? = nil,
+        workID: String? = nil,
+        frameIndex: Int? = nil
+    ) {
         self.dayKey = dayKey
         self.originalName = originalName
         self.thumbnailName = thumbnailName
         self.capturedAt = capturedAt
         self.revealAt = revealAt
         self.archiveNumber = archiveNumber
+        self.workID = workID
+        self.frameIndex = frameIndex
     }
 }
 
@@ -93,10 +106,11 @@ actor PhotoStorageService {
     }
     #endif
 
-    func export(data: Data) throws -> URL {
+    func export(data: Data, fileName: String? = nil) throws -> URL {
         let type = CGImageSourceCreateWithData(data as CFData, nil).flatMap(CGImageSourceGetType)
         let pathExtension = type == UTType.heic.identifier as CFString ? "heic" : "jpg"
-        let url = root.appendingPathComponent("Exports").appendingPathComponent(UUID().uuidString).appendingPathExtension(pathExtension)
+        let baseName = fileName ?? UUID().uuidString
+        let url = root.appendingPathComponent("Exports").appendingPathComponent(baseName).appendingPathExtension(pathExtension)
         try atomicWrite(data, to: url)
         return url
     }

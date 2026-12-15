@@ -1,6 +1,8 @@
 package app.luminous.app
 
 import android.content.Context
+import app.luminous.core.acrosstime.AcrossTimeCoordinator
+import app.luminous.core.acrosstime.PairedPromptRepository
 import app.luminous.core.development.RevealNotificationScheduler
 import app.luminous.core.inspiration.PromptService
 import app.luminous.core.inspiration.RoomPromptStore
@@ -59,6 +61,25 @@ class LuminousAppContainer(context: Context) {
             clock = clock,
             dayKeys = dayKeys,
             promptValidator = promptService,
+            acrossTimeReadyProvider = { dayKey ->
+                val pending = acrossTimeCoordinator.activePendingWork(dayKey, clock.now().toEpochMilli())
+                if (pending != null) {
+                    true
+                } else {
+                    val settings = preferences.currentSettings()
+                    val format = settings.captureFormat
+                    if (!format.isAcrossTime) false
+                    else pairedPromptRepository.selection(dayKey, format, settings.inspirationMode).confirmed
+                }
+            },
         )
+    }
+
+    val pairedPromptRepository: PairedPromptRepository by lazy {
+        PairedPromptRepository(appContext)
+    }
+
+    val acrossTimeCoordinator: AcrossTimeCoordinator by lazy {
+        AcrossTimeCoordinator(database.acrossTimeWorkDao())
     }
 }

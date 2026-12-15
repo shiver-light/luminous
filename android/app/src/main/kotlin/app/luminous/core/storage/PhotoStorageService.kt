@@ -65,8 +65,9 @@ class PhotoStorageService(
         File(thumbnailsDir, files.thumbnailName).delete()
     }
 
-    suspend fun saveExport(data: ByteArray, extension: String = "jpg"): File = withContext(Dispatchers.IO) {
-        val target = File(exportsDir, "${UUID.randomUUID()}.$extension")
+    suspend fun saveExport(data: ByteArray, extension: String = "jpg", fileName: String? = null): File = withContext(Dispatchers.IO) {
+        val baseName = fileName ?: UUID.randomUUID().toString()
+        val target = File(exportsDir, "$baseName.$extension")
         atomicWrite(data, target)
         target
     }

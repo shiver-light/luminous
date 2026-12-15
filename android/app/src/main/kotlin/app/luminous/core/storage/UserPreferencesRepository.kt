@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.luminous.core.acrosstime.CaptureFormat
+import app.luminous.core.seasonal.SeasonalDevelopmentMode
 import app.luminous.designsystem.LuminousAppearance
 import app.luminous.models.InspirationMode
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +32,8 @@ data class UserSettings(
     val appearance: LuminousAppearance = LuminousAppearance.EDITORIAL,
     val inspirationMode: InspirationMode = InspirationMode.CHOICE,
     val developmentMode: DevelopmentMode = DevelopmentMode.DELAYED,
+    val seasonalDevelopmentMode: SeasonalDevelopmentMode = SeasonalDevelopmentMode.NATURAL,
+    val captureFormat: CaptureFormat = CaptureFormat.SINGLE,
     val revealHour: Int = 20,
     val revealMinute: Int = 0,
     val defaultFilmPresetId: String = "polaroid_sx70",
@@ -47,6 +51,8 @@ class UserPreferencesRepository(private val context: Context) {
         val APPEARANCE_ID = stringPreferencesKey("appearance_id")
         val INSPIRATION_MODE = stringPreferencesKey("inspiration_mode")
         val DEVELOPMENT_MODE = stringPreferencesKey("development_mode")
+        val SEASONAL_DEVELOPMENT_MODE = stringPreferencesKey("seasonal_development_mode")
+        val CAPTURE_FORMAT = stringPreferencesKey("capture_format")
         val REVEAL_HOUR = intPreferencesKey("reveal_hour")
         val REVEAL_MINUTE = intPreferencesKey("reveal_minute")
         val DEFAULT_FILM_PRESET_ID = stringPreferencesKey("default_film_preset_id")
@@ -64,6 +70,8 @@ class UserPreferencesRepository(private val context: Context) {
             appearance = LuminousAppearance.fromId(prefs[Keys.APPEARANCE_ID]),
             inspirationMode = InspirationMode.fromRaw(prefs[Keys.INSPIRATION_MODE]),
             developmentMode = DevelopmentMode.fromRaw(prefs[Keys.DEVELOPMENT_MODE]),
+            seasonalDevelopmentMode = SeasonalDevelopmentMode.fromId(prefs[Keys.SEASONAL_DEVELOPMENT_MODE]),
+            captureFormat = CaptureFormat.fromId(prefs[Keys.CAPTURE_FORMAT]),
             revealHour = prefs[Keys.REVEAL_HOUR] ?: 20,
             revealMinute = prefs[Keys.REVEAL_MINUTE] ?: 0,
             defaultFilmPresetId = prefs[Keys.DEFAULT_FILM_PRESET_ID] ?: "polaroid_sx70",
@@ -128,5 +136,13 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setRecordOrientation(enabled: Boolean) {
         context.luminousDataStore.edit { it[Keys.RECORD_ORIENTATION] = enabled }
+    }
+
+    suspend fun setSeasonalDevelopmentMode(mode: SeasonalDevelopmentMode) {
+        context.luminousDataStore.edit { it[Keys.SEASONAL_DEVELOPMENT_MODE] = mode.id }
+    }
+
+    suspend fun setCaptureFormat(format: CaptureFormat) {
+        context.luminousDataStore.edit { it[Keys.CAPTURE_FORMAT] = format.id }
     }
 }
