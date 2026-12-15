@@ -36,7 +36,12 @@ final class AcrossTimeCoordinator {
         return all.first { $0.firstCaptureDate == dayKey || $0.secondCaptureDate == dayKey }
     }
 
+    private var hasAcrossTimeSchema: Bool {
+        context.container.schema.entities.contains { $0.name == "AcrossTimeWorkRecord" }
+    }
+
     func fetchAllWorks() throws -> [AcrossTimeWork] {
+        guard hasAcrossTimeSchema else { return [] }
         let records = try context.fetch(FetchDescriptor<AcrossTimeWorkRecord>(
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
         ))
@@ -44,6 +49,7 @@ final class AcrossTimeCoordinator {
     }
 
     func save(work: AcrossTimeWork) throws {
+        guard hasAcrossTimeSchema else { return }
         let data = try encoder.encode(work)
         let targetID = work.workID
         let descriptor = FetchDescriptor<AcrossTimeWorkRecord>(predicate: #Predicate { $0.workID == targetID })

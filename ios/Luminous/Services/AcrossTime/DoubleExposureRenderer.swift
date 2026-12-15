@@ -22,15 +22,7 @@ enum DoubleExposureRenderer {
 
         let targetSize: CGSize
         if let template = profile?.paperTemplate {
-            if isFullResolution {
-                targetSize = CGSize(width: template.imageWidth, height: template.imageHeight)
-            } else {
-                let aspect = template.imageAspectRatio
-                let maxDim: CGFloat = 720
-                targetSize = aspect >= 1
-                    ? CGSize(width: maxDim, height: (maxDim / aspect).rounded())
-                    : CGSize(width: (maxDim * aspect).rounded(), height: maxDim)
-            }
+            targetSize = CGSize(width: template.imageWidth, height: template.imageHeight)
         } else {
             targetSize = isFullResolution ? CGSize(width: 1500, height: 2000) : CGSize(width: 540, height: 720)
         }
