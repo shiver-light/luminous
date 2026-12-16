@@ -16,6 +16,7 @@ import app.luminous.core.photosync.SharedPhotoPayload
 import app.luminous.core.session.SharedSessionPayload
 import app.luminous.core.session.SharedSessionService
 import app.luminous.core.session.TogetherCadencePayload
+import app.luminous.core.session.TogetherPreferencesPayload
 import app.luminous.core.session.TogetherSessionPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,9 +39,13 @@ data class TogetherUiState(
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
     val isTogetherScope: Boolean = false,
     val selectedMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
+    val captureSchedule: CaptureSchedule = CaptureSchedule.SAME_DAY,
+    val togetherInspirationMode: TogetherInspirationMode = TogetherInspirationMode.CHOOSE_ONE_OF_THREE,
     val selectionMode: TogetherSelectionMode = TogetherSelectionMode.THREE_CHOICE,
     val togetherSession: TogetherSessionPayload? = null,
+    val togetherPreferences: TogetherPreferencesPayload? = null,
     val cadenceState: TogetherCadencePayload? = null,
+    val statusBanner: String? = null,
     val displayName: String = "L.",
     val currentUserId: String? = null,
     val isBusy: Boolean = false,
@@ -102,13 +107,92 @@ class TogetherCoordinator(
 
     fun selectMode(mode: TogetherCaptureMode) {
         _uiState.update { state ->
+            val nextSchedule = if (mode == TogetherCaptureMode.SAME_PROMPT) CaptureSchedule.SAME_DAY else state.captureSchedule
             val nextSel = if (mode == TogetherCaptureMode.SAME_PROMPT && state.selectionMode == TogetherSelectionMode.PICK_FOR_PARTNER) {
                 TogetherSelectionMode.THREE_CHOICE
             } else {
                 state.selectionMode
             }
-            state.copy(selectedMode = mode, selectionMode = nextSel)
+            state.copy(selectedMode = mode, captureSchedule = nextSchedule, selectionMode = nextSel)
         }
+    }
+
+    fun selectSchedule(schedule: CaptureSchedule) {
+        _uiState.update { state ->
+            val effective = if (state.selectedMode == TogetherCaptureMode.SAME_PROMPT) CaptureSchedule.SAME_DAY else schedule
+            state.copy(captureSchedule = effective)
+        }
+    }
+
+    suspend fun loadOrCreateDayContext() {
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val cur = _uiState.value
+            val ctx = sessionService.getOrCreateDayContext(
+                date = LocalDate.now().toString(),
+                timezone = ZoneId.systemDefault().id,
+                format = cur.selectedMode.wireCaptureFormat,
+                schedule = cur.captureSchedule.wireValue,
+            )
+            applyTogetherSessionIfNewer(ctx)
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun confirmFirstWins(choiceId: String?) {
+        val session = _uiState.value.togetherSession ?: return
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val cur = _uiState.value
+            val updated = sessionService.confirmFirstWins(
+                sessionId = session.sessionId,
+                choiceId = choiceId,
+                format = cur.selectedMode.wireCaptureFormat,
+                schedule = cur.captureSchedule.wireValue,
+                expectedRevision = session.revision,
+            )
+            _uiState.update {
+                it.copy(statusBanner = if (updated.alreadyConfirmed) "今天的灵感已经选好了" else null)
+            }
+            applyTogetherSessionIfNewer(updated)
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun updateTogetherInspirationMode(mode: TogetherInspirationMode) {
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val pref = sessionService.updatePreferences(mode.wireValue)
+            _uiState.update { it.copy(togetherPreferences = pref, togetherInspirationMode = mode) }
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    fun currentAssignment(): ResolvedPromptAssignment? {
+        val state = _uiState.value
+        val ts = state.togetherSession ?: return null
+        val resolved = ts.myResolvedPrompt ?: return null
+        val sched = CaptureSchedule.entries.firstOrNull { it.wireValue == ts.captureSchedule } ?: state.captureSchedule
+        return PromptAssignmentResolver.resolve(
+            candidate = resolved,
+            schedule = sched,
+            userAId = ts.userAId,
+            userBId = ts.userBId,
+            currentUserId = state.currentUserId,
+            roleTurn = ts.roleTurn.ifBlank { state.togetherPreferences?.roleTurn ?: "A" },
+        )
     }
 
     fun selectSelectionMode(mode: TogetherSelectionMode) {
@@ -312,16 +396,26 @@ class TogetherCoordinator(
                     syncQueue.allTasks()
                 }
                 val artworks = runCatching { albumService.syncArtworks(null, 50).items }.getOrDefault(emptyList())
-                val togetherSess = runCatching { sessionService.fetchCurrentTogether(today) }.getOrNull()
-                val cad = runCatching { sessionService.getCadence() }.getOrNull()
+                val pref = runCatching { sessionService.getPreferences() }.getOrNull()
+                val curState = _uiState.value
+                val togetherSess = runCatching {
+                    sessionService.getOrCreateDayContext(
+                        date = today,
+                        timezone = ZoneId.systemDefault().id,
+                        format = curState.selectedMode.wireCaptureFormat,
+                        schedule = curState.captureSchedule.wireValue,
+                    )
+                }.getOrNull() ?: runCatching { sessionService.fetchCurrentTogether(today) }.getOrNull()
                 _uiState.update {
                     it.copy(
                         currentSession = session,
                         sessionPhotos = photos,
                         syncTasks = tasks,
                         sharedArtworks = artworks,
-                        cadenceState = cad ?: it.cadenceState,
-                        isTogetherScope = if (togetherSess != null) true else it.isTogetherScope,
+                        togetherPreferences = pref ?: it.togetherPreferences,
+                        togetherInspirationMode = pref?.let { p ->
+                            TogetherInspirationMode.entries.firstOrNull { m -> m.wireValue == p.inspirationMode }
+                        } ?: it.togetherInspirationMode,
                         errorMessage = null,
                     )
                 }

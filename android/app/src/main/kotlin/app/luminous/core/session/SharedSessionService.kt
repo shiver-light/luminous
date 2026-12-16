@@ -35,10 +35,32 @@ data class SharedSessionPayload(
 data class TogetherPromptCandidate(
     val promptId: String,
     val promptTitle: String,
+    val englishTitle: String? = null,
     val promptType: String,
     val visualSeed: Long,
     val catalogVersion: String,
     val fromLabel: String? = null,
+    val colorHexA: String? = null,
+    val colorHexB: String? = null,
+    val firstPrompt: String? = null,
+    val secondPrompt: String? = null,
+)
+
+@Serializable
+data class ParticipantAssignmentPayload(
+    val userId: String,
+    val assignmentIndex: Int,
+    val frameIndex: Int,
+    val exposureIndex: Int,
+    val assignedPrompt: String? = null,
+    val assignedColorHex: String? = null,
+    val scheduledDay: String? = null,
+)
+
+@Serializable
+data class TogetherPreferencesPayload(
+    val inspirationMode: String,
+    val roleTurn: String,
 )
 
 @Serializable
@@ -60,15 +82,21 @@ data class TogetherSessionPayload(
     val userAId: String,
     val userBId: String,
     val captureFormat: String,
+    val captureSchedule: String = "sameDay",
     val selectionMode: String,
     val scheduleKind: String,
     val status: String,
+    val lifecycleState: String = "available",
     val revision: Long,
     val startsAt: String,
     val expiresAt: String,
     val sharedSeed: Long,
     val myCandidates: List<TogetherPromptCandidate> = emptyList(),
     val myChoiceId: String? = null,
+    val selectedByUserId: String? = null,
+    val alreadyConfirmed: Boolean = false,
+    val assignments: List<ParticipantAssignmentPayload> = emptyList(),
+    val roleTurn: String = "A",
     val partnerHasChosen: Boolean = false,
     val partnerEligible: Boolean? = null,
     val eligibilitySummary: String = "waiting_confirmation",
@@ -97,6 +125,17 @@ private data class JoinSessionBody(val timezone: String)
 
 @Serializable
 private data class RecordShotBody(val localDate: String)
+
+@Serializable
+private data class UpdatePreferencesBody(val inspirationMode: String)
+
+@Serializable
+private data class ConfirmFirstWinsBody(
+    val choiceId: String? = null,
+    val format: String,
+    val schedule: String,
+    val expectedRevision: Long? = null,
+)
 
 @Serializable
 private data class UpdateCadenceBody(
@@ -188,6 +227,49 @@ class SharedSessionService(
         val body = json.encodeToString(UpdateCadenceBody(cadenceMode, weekday, confirm))
         return client.send<ApiEnvelope<TogetherCadencePayload>>(
             ApiEndpoint(path = "/api/v1/together/cadence", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun getPreferences(): TogetherPreferencesPayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherPreferencesPayload>>(
+            ApiEndpoint(path = "/api/v1/together/preferences", method = HttpMethod.GET, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun updatePreferences(inspirationMode: String): TogetherPreferencesPayload {
+        val token = requireAccessToken()
+        val body = json.encodeToString(UpdatePreferencesBody(inspirationMode))
+        return client.send<ApiEnvelope<TogetherPreferencesPayload>>(
+            ApiEndpoint(path = "/api/v1/together/preferences", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun getOrCreateDayContext(
+        date: String? = null,
+        timezone: String = TimeZone.getDefault().id,
+        format: String = "halfFrame",
+        schedule: String = "sameDay",
+    ): TogetherSessionPayload {
+        val token = requireAccessToken()
+        val datePart = if (date.isNullOrBlank()) "" else "&date=$date"
+        val path = "/api/v1/sessions/together/context?timezone=$timezone&format=$format&schedule=$schedule$datePart"
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = path, method = HttpMethod.GET, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun confirmFirstWins(
+        sessionId: String,
+        choiceId: String?,
+        format: String,
+        schedule: String,
+        expectedRevision: Long? = null,
+    ): TogetherSessionPayload {
+        val token = requireAccessToken()
+        val body = json.encodeToString(ConfirmFirstWinsBody(choiceId, format, schedule, expectedRevision))
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/confirm", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
 

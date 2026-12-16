@@ -90,6 +90,7 @@ import app.luminous.core.seasonal.TemperatureSource
 import app.luminous.core.sensors.DeviceOrientationObserver
 import app.luminous.core.sensors.MomentLocationProvider
 import app.luminous.core.sensors.MotionLevelMonitor
+import app.luminous.core.together.CaptureSchedule
 import app.luminous.core.together.TogetherCaptureMode
 import app.luminous.core.together.TogetherCoordinator
 import app.luminous.designsystem.LuminousCameraColors
@@ -776,13 +777,24 @@ fun CameraScreen(
             isPaired = togetherState?.isPaired == true,
             isTogetherScope = togetherState?.isTogetherScope == true,
             selectedTogetherMode = togetherState?.selectedMode ?: TogetherCaptureMode.TWO_HALVES,
+            selectedTogetherSchedule = togetherState?.captureSchedule ?: CaptureSchedule.SAME_DAY,
             onSelectTogetherScope = { togetherCoordinator?.setTogetherScope(it) },
             onSelectTogetherMode = { mode ->
                 togetherCoordinator?.setTogetherScope(true)
                 togetherCoordinator?.selectMode(mode)
                 viewModel.selectCaptureFormat(
-                    if (mode == TogetherCaptureMode.TWO_HALVES) CaptureFormat.HALF_FRAME else CaptureFormat.SINGLE,
+                    when (mode) {
+                        TogetherCaptureMode.TWO_HALVES -> CaptureFormat.HALF_FRAME
+                        TogetherCaptureMode.DOUBLE_EXPOSURE -> CaptureFormat.DOUBLE_EXPOSURE
+                        TogetherCaptureMode.SAME_PROMPT -> CaptureFormat.SINGLE
+                    },
                 )
+                if (mode == TogetherCaptureMode.SAME_PROMPT) {
+                    showFormatSheet = false
+                }
+            },
+            onSelectTogetherSchedule = { sched ->
+                togetherCoordinator?.selectSchedule(sched)
                 showFormatSheet = false
             },
             onInvitePartner = {

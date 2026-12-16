@@ -45,10 +45,9 @@ import androidx.compose.ui.unit.sp
 import app.luminous.core.pairing.PairingService
 import app.luminous.core.pairing.PairingStatusPayload
 import app.luminous.core.together.BetweenUsRelationshipState
-import app.luminous.core.together.TogetherCaptureMode
 import app.luminous.core.together.TogetherCoordinator
+import app.luminous.core.together.TogetherInspirationMode
 import app.luminous.core.together.TogetherPrivacySettings
-import app.luminous.core.together.TogetherSelectionMode
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,20 +110,11 @@ fun BetweenUsRouteScreen(
                         partnerInitial = state.partnerDisplayInitial,
                         pairedAt = state.pairingStatus?.pairedAt,
                         artworkCount = state.sharedArtworks.size,
-                        currentPrompt = state.currentSession?.promptTitle,
-                        selectedMode = state.selectedMode,
-                        selectionMode = state.selectionMode,
-                        availableSelectionModes = coordinator.availableSelectionModes(),
-                        togetherSession = state.togetherSession,
-                        eligibilityLabel = coordinator.eligibilityBanner(localEligible = true).label,
-                        cadenceMode = state.cadenceState?.cadenceMode ?: "occasional",
-                        isBusy = state.isBusy,
+                        inspirationMode = state.togetherInspirationMode,
+                        reminderEnabled = state.privacySettings.sharedReminderEnabled,
                         errorMessage = state.errorMessage,
-                        onSelectMode = { coordinator.selectMode(it) },
-                        onSelectSelectionMode = { coordinator.selectSelectionMode(it) },
-                        onStartToday = { scope.launch { coordinator.startOrJoinTogetherSession(localEligible = true) } },
-                        onSubmitChoice = { cid -> scope.launch { coordinator.submitTogetherChoice(cid) } },
-                        onCancelSession = { scope.launch { coordinator.cancelTogetherSession() } },
+                        onSelectInspirationMode = { mode -> scope.launch { coordinator.updateTogetherInspirationMode(mode) } },
+                        onToggleReminder = { enabled -> scope.launch { coordinator.toggleSharedReminder(enabled) } },
                         onOpenSharedPrivacy = onOpenSharedPrivacy,
                         onRequestUnpair = { showUnpairConfirm = true },
                     )
@@ -322,7 +312,6 @@ private fun PairingSuccessContent(
         Text(pairedAt.take(10), fontSize = 12.sp, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text("从今天开始，一起看。", fontSize = 22.sp, fontFamily = FontFamily.Serif)
-    Text("开始今日摄影 / 明天开始", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = onDone, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("完成") }
 }
 
@@ -332,20 +321,11 @@ private fun PartnerDetailContent(
     partnerInitial: String,
     pairedAt: String?,
     artworkCount: Int,
-    currentPrompt: String?,
-    selectedMode: TogetherCaptureMode,
-    selectionMode: TogetherSelectionMode,
-    availableSelectionModes: List<TogetherSelectionMode>,
-    togetherSession: app.luminous.core.session.TogetherSessionPayload?,
-    eligibilityLabel: String,
-    cadenceMode: String,
-    isBusy: Boolean,
+    inspirationMode: TogetherInspirationMode,
+    reminderEnabled: Boolean,
     errorMessage: String?,
-    onSelectMode: (TogetherCaptureMode) -> Unit,
-    onSelectSelectionMode: (TogetherSelectionMode) -> Unit,
-    onStartToday: () -> Unit,
-    onSubmitChoice: (String) -> Unit,
-    onCancelSession: () -> Unit,
+    onSelectInspirationMode: (TogetherInspirationMode) -> Unit,
+    onToggleReminder: (Boolean) -> Unit,
     onOpenSharedPrivacy: () -> Unit,
     onRequestUnpair: () -> Unit,
 ) {
@@ -353,72 +333,31 @@ private fun PartnerDetailContent(
     InterlockingCirclesGlyph(width = 88.dp)
     Text("$myName  ·  $partnerInitial", fontSize = 20.sp, fontFamily = FontFamily.Serif)
     if (!pairedAt.isNullOrBlank()) {
-        Text("绑定于 ${pairedAt.take(10)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Since ${pairedAt.take(10)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("共同作品")
+        Text("共同影集")
         Text("$artworkCount 幅", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (!currentPrompt.isNullOrBlank()) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("今日共同命题")
-            Text(currentPrompt, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
     HorizontalDivider()
-    Text("共同摄影设置", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("灵感方式", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TogetherCaptureMode.entries.forEach { mode ->
-            if (mode == selectedMode) {
-                Button(onClick = { onSelectMode(mode) }, modifier = Modifier.weight(1f)) { Text(mode.title) }
+        TogetherInspirationMode.entries.forEach { mode ->
+            if (mode == inspirationMode) {
+                Button(onClick = { onSelectInspirationMode(mode) }, modifier = Modifier.weight(1f)) { Text(mode.title) }
             } else {
-                OutlinedButton(onClick = { onSelectMode(mode) }, modifier = Modifier.weight(1f)) { Text(mode.title) }
+                OutlinedButton(onClick = { onSelectInspirationMode(mode) }, modifier = Modifier.weight(1f)) { Text(mode.title) }
             }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        availableSelectionModes.forEach { sel ->
-            if (sel == selectionMode) {
-                Button(onClick = { onSelectSelectionMode(sel) }, modifier = Modifier.fillMaxWidth()) { Text(sel.title) }
-            } else {
-                OutlinedButton(onClick = { onSelectSelectionMode(sel) }, modifier = Modifier.fillMaxWidth()) { Text(sel.title) }
-            }
-        }
-    }
-    Text(selectionMode.ruleDescription, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("摄影频率")
-        Text(cadenceMode, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    if (togetherSession != null) {
-        Text("状态：$eligibilityLabel · rev ${togetherSession.revision}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val resolved = togetherSession.myResolvedPrompt
-        if (resolved != null) {
-            val label = if (!resolved.fromLabel.isNullOrBlank()) "${resolved.fromLabel} · ${resolved.promptTitle}" else resolved.promptTitle
-            Text(label, fontSize = 16.sp, fontFamily = FontFamily.Serif)
-        } else {
-            togetherSession.myCandidates.forEach { cand ->
-                OutlinedButton(
-                    onClick = { onSubmitChoice(cand.promptId) },
-                    enabled = togetherSession.myChoiceId == null && !isBusy,
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Text(if (togetherSession.myChoiceId == cand.promptId) "${cand.promptTitle}（已选）" else cand.promptTitle)
-                }
-            }
-        }
-        if (togetherSession.status == "waiting_partner" || togetherSession.selectionLockedAt == null) {
-            TextButton(onClick = onCancelSession) {
-                Text("退出转个人（保留原有个人题，不重抽）", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    } else {
-        Button(
-            onClick = onStartToday,
-            enabled = !isBusy,
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-        ) { Text("开始今日摄影 / 预约") }
+    Row(
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("摄影提醒", fontSize = 15.sp)
+        Switch(checked = reminderEnabled, onCheckedChange = onToggleReminder)
     }
     HorizontalDivider()
     TextButton(

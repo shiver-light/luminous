@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import app.luminous.core.together.CaptureSchedule
 import app.luminous.core.together.TogetherCaptureMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -243,8 +244,10 @@ fun CaptureFormatSheet(
     isPaired: Boolean = false,
     isTogetherScope: Boolean = false,
     selectedTogetherMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
+    selectedTogetherSchedule: CaptureSchedule = CaptureSchedule.SAME_DAY,
     onSelectTogetherScope: ((Boolean) -> Unit)? = null,
     onSelectTogetherMode: ((TogetherCaptureMode) -> Unit)? = null,
+    onSelectTogetherSchedule: ((CaptureSchedule) -> Unit)? = null,
     onInvitePartner: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
@@ -294,42 +297,86 @@ fun CaptureFormatSheet(
             }
 
             if (isPaired && activeTogetherTab) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    TogetherCaptureMode.entries.forEach { mode ->
-                        val isSelected = mode == selectedTogetherMode
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(enabled = !isFormatLocked) {
-                                    onSelectTogetherMode?.invoke(mode)
-                                    onDismiss()
-                                }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            TogetherFormatLinearIcon(
-                                mode = mode,
-                                color = if (isSelected) colors.forest else colors.muted,
-                            )
-                            Text(
-                                text = mode.title,
-                                style = LuminousTypography.control.copy(
-                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                                ),
-                                color = if (isSelected) colors.ink else colors.muted,
-                            )
-                            Text(
-                                text = mode.englishTitle,
-                                style = LuminousTypography.eyebrow.copy(fontSize = 9.sp),
-                                color = colors.tertiary,
-                            )
-                            Box(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TogetherCaptureMode.entries.forEach { mode ->
+                            val isSelected = mode == selectedTogetherMode
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
-                                    .width(24.dp)
-                                    .height(1.5.dp)
-                                    .background(if (isSelected) colors.forest else Color.Transparent),
-                            )
+                                    .weight(1f)
+                                    .clickable(enabled = !isFormatLocked) {
+                                        onSelectTogetherMode?.invoke(mode)
+                                        if (mode == TogetherCaptureMode.SAME_PROMPT) {
+                                            onDismiss()
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                TogetherFormatLinearIcon(
+                                    mode = mode,
+                                    color = if (isSelected) colors.forest else colors.muted,
+                                )
+                                Text(
+                                    text = mode.title,
+                                    style = LuminousTypography.control.copy(
+                                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                    ),
+                                    color = if (isSelected) colors.ink else colors.muted,
+                                )
+                                Text(
+                                    text = mode.englishTitle,
+                                    style = LuminousTypography.eyebrow.copy(fontSize = 9.sp),
+                                    color = colors.tertiary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(24.dp)
+                                        .height(1.5.dp)
+                                        .background(if (isSelected) colors.forest else Color.Transparent),
+                                )
+                            }
+                        }
+                    }
+
+                    if (selectedTogetherMode != TogetherCaptureMode.SAME_PROMPT) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            Text(text = "拍摄时间", style = LuminousTypography.supporting, color = colors.muted)
+                            Spacer(modifier = Modifier.weight(1f))
+                            CaptureSchedule.entries.forEach { sched ->
+                                val active = sched == selectedTogetherSchedule
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clickable(enabled = !isFormatLocked) {
+                                            onSelectTogetherSchedule?.invoke(sched)
+                                            onDismiss()
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = sched.title,
+                                        style = LuminousTypography.control.copy(
+                                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                                        ),
+                                        color = if (active) colors.ink else colors.muted,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(20.dp)
+                                            .height(1.dp)
+                                            .background(if (active) colors.ink else Color.Transparent),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -427,8 +474,7 @@ private fun TogetherFormatLinearIcon(mode: TogetherCaptureMode, color: Color) {
         val radius = CornerRadius(1.5.dp.toPx())
         when (mode) {
             TogetherCaptureMode.SAME_PROMPT -> {
-                drawRoundRect(color = color, topLeft = Offset(2.dp.toPx(), 4.dp.toPx()), size = Size(10.dp.toPx(), 14.dp.toPx()), cornerRadius = radius, style = stroke)
-                drawRoundRect(color = color, topLeft = Offset(14.dp.toPx(), 4.dp.toPx()), size = Size(10.dp.toPx(), 14.dp.toPx()), cornerRadius = radius, style = stroke)
+                drawRoundRect(color = color, topLeft = Offset(5.dp.toPx(), 4.dp.toPx()), size = Size(16.dp.toPx(), 14.dp.toPx()), cornerRadius = radius, style = stroke)
             }
             TogetherCaptureMode.TWO_HALVES -> {
                 val left = 2.dp.toPx()
@@ -437,6 +483,12 @@ private fun TogetherFormatLinearIcon(mode: TogetherCaptureMode, color: Color) {
                 val h = 14.dp.toPx()
                 drawRoundRect(color = color, topLeft = Offset(left, top), size = Size(w, h), cornerRadius = radius, style = stroke)
                 drawLine(color = color, start = Offset(left + w / 2f, top), end = Offset(left + w / 2f, top + h), strokeWidth = stroke.width)
+            }
+            TogetherCaptureMode.DOUBLE_EXPOSURE -> {
+                val r = 6.5.dp.toPx()
+                val cy = size.height / 2f
+                drawCircle(color = color, radius = r, center = Offset(size.width / 2f - 3.5.dp.toPx(), cy), style = stroke)
+                drawCircle(color = color, radius = r, center = Offset(size.width / 2f + 3.5.dp.toPx(), cy), style = stroke)
             }
         }
     }

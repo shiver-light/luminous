@@ -44,9 +44,14 @@ import app.luminous.core.acrosstime.CaptureFormat
 import app.luminous.core.acrosstime.PairedPrompt
 import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.shutter.ShutterState
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import app.luminous.core.together.CaptureSchedule
 import app.luminous.core.together.TogetherCaptureMode
 import app.luminous.core.together.TogetherCoordinator
 import app.luminous.features.together.TogetherStatusDots
+import kotlinx.coroutines.launch
 import app.luminous.designsystem.ChromaMicroSwatch
 import app.luminous.designsystem.LuminousButton
 import app.luminous.designsystem.LuminousConfirmationDialog
@@ -263,60 +268,116 @@ fun HomeScreen(
                 }
 
                 val isTogetherHome = togetherState?.isPaired == true && togetherState.isTogetherScope
+                if (togetherState?.isPaired == true) {
+                    val scopeScope = rememberCoroutineScope()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        modifier = Modifier.padding(bottom = LuminousSpacing.small),
+                    ) {
+                        listOf(false to "个人", true to "彼此").forEach { (isTogetherTab, label) ->
+                            val active = togetherState.isTogetherScope == isTogetherTab
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.clickable {
+                                    togetherCoordinator?.setTogetherScope(isTogetherTab)
+                                    if (isTogetherTab) {
+                                        scopeScope.launch { togetherCoordinator?.loadOrCreateDayContext() }
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = LuminousTypography.control,
+                                    color = if (active) colors.ink else colors.muted,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(22.dp)
+                                        .height(1.dp)
+                                        .background(if (active) colors.ink else Color.Transparent),
+                                )
+                            }
+                        }
+                    }
+                }
                 val pendingWork = state.activeAcrossTimeWork
                 if (isTogetherHome) {
                     val ts = togetherState!!.togetherSession
+                    val assignment = togetherCoordinator?.currentAssignment()
+                    val scopeScope = rememberCoroutineScope()
                     Column(
                         verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenBetweenUs() },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        if (ts?.myResolvedPrompt != null) {
-                            val resolved = ts.myResolvedPrompt
-                            if (!resolved.fromLabel.isNullOrBlank()) {
+                        if (!togetherState.statusBanner.isNullOrBlank()) {
+                            Text(
+                                text = togetherState.statusBanner,
+                                style = LuminousTypography.caption,
+                                color = colors.forest,
+                            )
+                        }
+                        if (assignment != null && ts != null) {
+                            if (assignment.englishTitle.isNotBlank()) {
                                 Text(
-                                    text = resolved.fromLabel,
+                                    text = assignment.englishTitle,
                                     style = LuminousTypography.eyebrow,
-                                    color = colors.forest,
+                                    color = colors.muted,
                                 )
                             }
                             Text(
-                                text = resolved.promptTitle,
+                                text = assignment.fullTitle,
                                 style = LuminousTypography.prompt,
                                 color = colors.ink,
                             )
+                            if (ts.myResolvedPrompt?.firstPrompt?.isNotBlank() == true &&
+                                ts.myResolvedPrompt.secondPrompt?.isNotBlank() == true) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("01 · ${ts.myResolvedPrompt.firstPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 0) colors.ink else colors.muted)
+                                    Text("02 · ${ts.myResolvedPrompt.secondPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 1) colors.ink else colors.muted)
+                                }
+                            }
+                            if (togetherState.captureSchedule == CaptureSchedule.ACROSS_DAYS) {
+                                val step = if (ts.userAShotAt != null || ts.userBShotAt != null) "02 / 02" else "01 / 02"
+                                val dayMsg = if (assignment.myScheduledDay == "TODAY") "今天，由你记录。" else "等待下一束光。"
+                                Text("$step · $dayMsg", style = LuminousTypography.supporting, color = colors.forest)
+                            }
                             TogetherStatusDots(
                                 leftInitial = togetherState.displayName,
                                 rightInitial = togetherState.partnerDisplayInitial,
                                 leftShot = ts.userAShotAt != null,
                                 rightShot = ts.userBShotAt != null,
                             )
-                        } else if (ts != null) {
-                            Text(
-                                text = if (ts.myChoiceId != null) "已提交选题，等待对方" else "点击完成今日双人选题 ›",
-                                style = LuminousTypography.prompt,
-                                color = colors.ink,
-                            )
-                            Text(
-                                text = togetherState.selectionMode.title,
-                                style = LuminousTypography.supporting,
-                                color = colors.muted,
-                            )
-                            TogetherStatusDots(
-                                leftInitial = togetherState.displayName,
-                                rightInitial = togetherState.partnerDisplayInitial,
-                                leftShot = ts.userAShotAt != null,
-                                rightShot = ts.userBShotAt != null,
-                            )
+                        } else if (ts != null && ts.myCandidates.isNotEmpty()) {
+                            Text("选择今日共同灵感（先确认先生效）", style = LuminousTypography.supporting, color = colors.muted)
+                            ts.myCandidates.forEach { cand ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.surface.copy(alpha = 0.7f))
+                                        .clickable(enabled = !togetherState.isBusy) {
+                                            scopeScope.launch { togetherCoordinator?.confirmFirstWins(cand.promptId) }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(cand.promptTitle, style = LuminousTypography.control, color = colors.ink)
+                                    Text("确认", style = LuminousTypography.eyebrow, color = colors.forest)
+                                }
+                            }
                         } else {
                             Text(
-                                text = "点击开始今日共同摄影 ›",
+                                text = "点击加载今日共同灵感",
                                 style = LuminousTypography.prompt,
                                 color = colors.ink,
-                            )
-                            Text(
-                                text = "今天，我们各自拍下世界的一半。",
-                                style = LuminousTypography.supporting,
-                                color = colors.muted,
+                                modifier = Modifier.clickable {
+                                    scopeScope.launch { togetherCoordinator?.loadOrCreateDayContext() }
+                                },
                             )
                         }
                     }
@@ -514,13 +575,24 @@ fun HomeScreen(
             isPaired = togetherState?.isPaired == true,
             isTogetherScope = togetherState?.isTogetherScope == true,
             selectedTogetherMode = togetherState?.selectedMode ?: TogetherCaptureMode.TWO_HALVES,
+            selectedTogetherSchedule = togetherState?.captureSchedule ?: CaptureSchedule.SAME_DAY,
             onSelectTogetherScope = { togetherCoordinator?.setTogetherScope(it) },
             onSelectTogetherMode = { mode ->
                 togetherCoordinator?.setTogetherScope(true)
                 togetherCoordinator?.selectMode(mode)
                 viewModel.selectCaptureFormat(
-                    if (mode == TogetherCaptureMode.TWO_HALVES) CaptureFormat.HALF_FRAME else CaptureFormat.SINGLE,
+                    when (mode) {
+                        TogetherCaptureMode.TWO_HALVES -> CaptureFormat.HALF_FRAME
+                        TogetherCaptureMode.DOUBLE_EXPOSURE -> CaptureFormat.DOUBLE_EXPOSURE
+                        TogetherCaptureMode.SAME_PROMPT -> CaptureFormat.SINGLE
+                    },
                 )
+                if (mode == TogetherCaptureMode.SAME_PROMPT) {
+                    showFormatSheet = false
+                }
+            },
+            onSelectTogetherSchedule = { sched ->
+                togetherCoordinator?.selectSchedule(sched)
                 showFormatSheet = false
             },
             onInvitePartner = {
