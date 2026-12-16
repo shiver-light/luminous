@@ -551,10 +551,20 @@ final class TogetherCoordinator: ObservableObject {
             myId = session.userId
             self.cachedUserId = session.userId
         }
-        guard let myId,
-              let partnerData = partnerPhotoData,
-              let partnerMeta = sessionPhotos.first(where: { $0.uploaderUserId != myId }),
+        guard let myId else { return }
+        if sessionPhotos.isEmpty, let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
+            self.sessionPhotos = photos
+        }
+        guard let partnerMeta = sessionPhotos.first(where: { $0.uploaderUserId != myId }),
               partnerMeta.downloadAllowed else { return }
+        let fallbackKey = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
+        if partnerPhotoData == nil || downloadedPartnerPhotoId != partnerMeta.photoId {
+            if let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerMeta, encryptionKey: fallbackKey) {
+                self.partnerPhotoData = downloaded
+                self.downloadedPartnerPhotoId = partnerMeta.photoId
+            }
+        }
+        guard let partnerData = partnerPhotoData else { return }
         guard isComposingSessionId != ts.sessionId else { return }
         guard let storage = attachedStorage ?? (try? PhotoStorageService()) else { return }
 
@@ -573,12 +583,13 @@ final class TogetherCoordinator: ObservableObject {
             return
         }
 
-        // Resolve my original photo bytes from pending/completed upload task or local Artwork.
+        // Resolve my original photo bytes from pending/completed upload task, local Artwork, or server fallback.
         var myData: Data?
         if let myTask = syncTasks.first(where: { $0.sessionId == ts.sessionId }),
            let bytes = try? Data(contentsOf: URL(fileURLWithPath: myTask.localFilePath)) {
             myData = bytes
-        } else if let container = attachedContainer {
+        }
+        if myData == nil, let container = attachedContainer {
             let dayKey = ts.sessionDate
             let repo = ArtworkRepository(context: container.mainContext)
             if let art = try? repo.record(for: dayKey),
@@ -586,7 +597,15 @@ final class TogetherCoordinator: ObservableObject {
                 myData = bytes
             }
         }
-        guard let myOriginalData = myData else { return }
+        if myData == nil,
+           let myMeta = sessionPhotos.first(where: { $0.uploaderUserId == myId && $0.downloadAllowed }),
+           let downloadedMine = try? await photoSyncService.downloadAndDecryptPhoto(photo: myMeta, encryptionKey: fallbackKey) {
+            myData = downloadedMine
+        }
+        guard let myOriginalData = myData else {
+            NSLog("[TogetherComposer] missing myOriginalData for session %@", ts.sessionId)
+            return
+        }
 
         isComposingSessionId = ts.sessionId
         defer { isComposingSessionId = nil }
@@ -610,7 +629,7 @@ final class TogetherCoordinator: ObservableObject {
             }
             self.composedManifest = manifest
         } catch {
-            // Keep original photos intact on composition failure.
+            NSLog("[TogetherComposer] compose failed: %@", error.localizedDescription)
         }
     }
 

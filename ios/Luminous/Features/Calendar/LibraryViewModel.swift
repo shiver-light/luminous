@@ -420,7 +420,11 @@ final class LibraryViewModel {
                     if linkedWork == nil,
                        (ctxSnap.captureFormat == "halfFrame" || ctxSnap.captureFormat == "doubleExposure"),
                        TogetherArtworkComposer.manifest(forDayKey: dayKey) == nil {
-                        await TogetherCoordinator.shared.composeTogetherArtworkIfReady()
+                        if TogetherCoordinator.shared.togetherSession == nil {
+                            await TogetherCoordinator.shared.loadOrCreateDayContext()
+                        } else {
+                            await TogetherCoordinator.shared.composeTogetherArtworkIfReady()
+                        }
                     }
                 } else {
                     selectedTheme = prompt?.selectedPrompt
@@ -433,7 +437,10 @@ final class LibraryViewModel {
                 selectedPrompt = selectedMode == .freestyle ? "无题" : prompt?.title ?? "当日命题"
             }
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
-            let imageNameToLoad = (linkedWork?.state == .completed ? linkedWork?.finalImageName : nil) ?? artwork.originalName
+            let togetherManifest = linkedWork == nil ? TogetherArtworkComposer.manifest(forDayKey: dayKey) : nil
+            let imageNameToLoad = (linkedWork?.state == .completed ? linkedWork?.finalImageName : nil)
+                ?? togetherManifest?.composedOriginalName
+                ?? artwork.originalName
             let original = try await storage.image(named: imageNameToLoad)
             if let mData = artwork.momentData,
                let decoded = try? JSONDecoder().decode(MomentMetadata.self, from: mData) {
