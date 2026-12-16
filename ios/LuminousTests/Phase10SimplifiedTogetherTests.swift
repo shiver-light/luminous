@@ -88,4 +88,69 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
         coord.selectCaptureMode(.samePrompt)
         XCTAssertEqual(coord.captureSchedule, .sameDay)
     }
+
+    func testStrictNoStringSplitAndCaptureContextSnapshotRoundTrip() throws {
+        let nonDual = TogetherPromptCandidate(
+            promptId: "poetry-099",
+            promptTitle: "风与树梢",
+            englishTitle: "WIND AND TREETOPS",
+            promptType: "poetry",
+            visualSeed: 12,
+            catalogVersion: "1",
+            fromLabel: nil,
+            colorHexA: nil,
+            colorHexB: nil,
+            firstPrompt: nil,
+            secondPrompt: nil
+        )
+        let assignA = PromptAssignmentResolver.resolve(
+            candidate: nonDual,
+            schedule: .sameDay,
+            userAId: "uA",
+            userBId: "uB",
+            currentUserId: "uA",
+            roleTurn: "A"
+        )
+        let assignB = PromptAssignmentResolver.resolve(
+            candidate: nonDual,
+            schedule: .sameDay,
+            userAId: "uA",
+            userBId: "uB",
+            currentUserId: "uB",
+            roleTurn: "A"
+        )
+        XCTAssertEqual(assignA.myPrompt, "风与树梢")
+        XCTAssertEqual(assignB.myPrompt, "风与树梢")
+
+        let now = Date(timeIntervalSince1970: 1_765_880_000)
+        let snap = CaptureContextSnapshot(
+            dayKey: "2026-12-16",
+            scope: "together",
+            promptId: "half_light_001",
+            promptTitle: "光影",
+            englishTitle: "LIGHT AND SHADOW",
+            promptType: "light",
+            catalogVersion: "1",
+            visualSeed: 632824,
+            firstPrompt: "光",
+            secondPrompt: "影",
+            colorHexA: nil,
+            colorHexB: nil,
+            captureFormat: "halfFrame",
+            captureSchedule: "sameDay",
+            inspirationMode: "chooseOneOfThree",
+            pairingId: "pair-1",
+            sessionId: "sess-1",
+            assignmentIndex: 0,
+            assignedPrompt: "光",
+            assignedColor: nil,
+            frameIndex: 0,
+            exposureIndex: 0,
+            capturedAt: now,
+            personalRevealAt: now
+        )
+        let encoded = try JSONEncoder().encode(snap)
+        let decoded = try JSONDecoder().decode(CaptureContextSnapshot.self, from: encoded)
+        XCTAssertEqual(decoded, snap)
+    }
 }

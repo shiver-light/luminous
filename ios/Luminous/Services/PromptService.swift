@@ -475,6 +475,7 @@ final class InspirationViewModel {
     var pairedSelection: PairedPromptRepository.DailySelection?
     var unfinishedHalfFrameImage: Data?
     var todayChroma: ChromaSignature?
+    var todayCaptureContext: CaptureContextSnapshot?
     var errorMessage: String?
     var shutterState: ShutterState?
     var todayDate: Date
@@ -652,6 +653,9 @@ final class InspirationViewModel {
             pairedSelection = resolvedPairedSelection
             unfinishedHalfFrameImage = halfFrameUnfinishedPreview
             todayChroma = resolvedChroma
+            todayCaptureContext = artwork?.captureContextData.flatMap {
+                try? JSONDecoder().decode(CaptureContextSnapshot.self, from: $0)
+            }
             shutterState = state
             todayImage = preview
             revealAt = artwork?.revealAt

@@ -19,7 +19,7 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
     @Published var isTogetherScope: Bool = false
-    @Published var selectedMode: TogetherCaptureMode = .twoHalves
+    @Published var selectedMode: TogetherCaptureMode = .samePrompt
     @Published var captureSchedule: CaptureSchedule = .sameDay
     @Published var togetherInspirationMode: TogetherInspirationMode = .chooseOneOfThree
     @Published var selectionMode: TogetherSelectionMode = .threeChoice
@@ -261,7 +261,11 @@ final class TogetherCoordinator: ObservableObject {
             await syncQueue.cancelActiveTasks()
             self.syncTasks = await syncQueue.allTasks()
             self.currentSession = nil
+            self.togetherSession = nil
+            self.partnerPhotoData = nil
+            self.downloadedPartnerPhotoId = nil
             self.sessionPhotos = []
+            self.statusBanner = nil
             applyPairingStatus(dissolved)
             return true
         } catch {
@@ -414,22 +418,78 @@ final class TogetherCoordinator: ObservableObject {
         }
     }
 
+    func canShootTogether(for dayKey: String) -> Bool {
+        guard isPaired, let ts = togetherSession, ts.sessionDate == dayKey else { return false }
+        if ts.status == "expired" || ts.status == "cancelled" { return false }
+        let myIsA = (ts.userAId == cachedUserId)
+        let myShotAt = myIsA ? ts.userAShotAt : ts.userBShotAt
+        if myShotAt != nil { return false }
+        if ts.selectionMode == "chooseOneOfThree" && ts.selectionLockedAt == nil {
+            return false
+        }
+        return true
+    }
+
+    func makeCaptureContextSnapshot(
+        dayKey: String,
+        captureFormat: String,
+        capturedAt: Date,
+        personalRevealAt: Date
+    ) -> CaptureContextSnapshot? {
+        guard isPaired, let ts = togetherSession, ts.sessionDate == dayKey else { return nil }
+        guard let resolved = ts.myResolvedPrompt else { return nil }
+        let assignment = currentAssignment()
+        let myIsA = (ts.userAId == cachedUserId)
+        let myAssign = ts.assignments?.first(where: { $0.userId == cachedUserId })
+        let idx = myAssign?.assignmentIndex ?? (myIsA ? 0 : 1)
+        return CaptureContextSnapshot(
+            schemaVersion: 1,
+            dayKey: dayKey,
+            scope: "together",
+            promptId: resolved.promptId,
+            promptTitle: resolved.promptTitle,
+            englishTitle: resolved.englishTitle,
+            promptType: resolved.promptType,
+            catalogVersion: resolved.catalogVersion,
+            visualSeed: resolved.visualSeed,
+            firstPrompt: resolved.firstPrompt,
+            secondPrompt: resolved.secondPrompt,
+            colorHexA: resolved.colorHexA,
+            colorHexB: resolved.colorHexB,
+            captureFormat: ts.captureFormat,
+            captureSchedule: ts.captureSchedule ?? "sameDay",
+            inspirationMode: ts.selectionMode,
+            pairingId: ts.pairingId,
+            sessionId: ts.sessionId,
+            assignmentIndex: idx,
+            assignedPrompt: assignment?.myPrompt ?? resolved.promptTitle,
+            assignedColor: assignment?.myColorHex ?? resolved.colorHexA,
+            frameIndex: myAssign?.frameIndex ?? idx,
+            exposureIndex: myAssign?.exposureIndex ?? idx,
+            capturedAt: capturedAt,
+            personalRevealAt: personalRevealAt
+        )
+    }
+
     func recordLocalTogetherCapture(
+        sessionId: String,
+        pairingId: String,
+        assignmentIndex: Int?,
+        captureFormat: String,
         localCaptureId: String,
         jpegData: Data,
         revealDelaySeconds: Int?
     ) async {
-        if togetherSession == nil {
-            await loadOrCreateDayContext()
-        }
-        guard let ts = togetherSession else { return }
-        let slot: String? = if ts.captureFormat == "halfFrame" {
-            (ts.userAId == cachedUserId) ? "left" : "right"
+        let slot: String? = if captureFormat == "halfFrame" {
+            (assignmentIndex == 0) ? "left" : "right"
         } else {
             nil
         }
         if let _ = try? await syncQueue.enqueue(
-            sessionId: ts.sessionId,
+            sessionId: sessionId,
+            pairingId: pairingId,
+            uploaderUserId: cachedUserId,
+            assignmentIndex: assignmentIndex,
             localCaptureId: localCaptureId,
             sanitizedJPEG: jpegData,
             halfFrameSlot: slot,
@@ -437,21 +497,32 @@ final class TogetherCoordinator: ObservableObject {
         ) {
             self.syncTasks = await syncQueue.allTasks()
         }
-        if let updated = try? await sessionService.shootTogether(sessionId: ts.sessionId) {
+        if let updated = try? await sessionService.shootTogether(sessionId: sessionId) {
             applyTogetherSessionIfNewer(updated)
         }
-        await syncTogetherSessionPhotos(ts)
+        if let ts = togetherSession, ts.sessionId == sessionId {
+            await syncTogetherSessionPhotos(ts)
+        }
     }
 
     func syncTogetherSessionPhotos(_ ts: TogetherSessionPayload) async {
-        let key = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
-        self.syncTasks = await syncQueue.processPending(using: photoSyncService, encryptionKey: key)
+        let activePairing = pairingStatus?.pairingId
+        let fallbackKey = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
+        self.syncTasks = await syncQueue.processPending(
+            using: photoSyncService,
+            encryptionKey: fallbackKey,
+            activePairingId: activePairing,
+            keyForTask: { [weak self] task in
+                let pid = task.pairingId ?? ts.pairingId
+                return self?.sessionSymmetricKey(sessionId: task.sessionId, pairingId: pid) ?? fallbackKey
+            }
+        )
         if let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
             self.sessionPhotos = photos
             if let myId = cachedUserId,
                let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }),
                (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil),
-               let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: key) {
+               let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {
                 self.partnerPhotoData = downloaded
                 self.downloadedPartnerPhotoId = partnerPhoto.photoId
             }
@@ -521,7 +592,11 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     func applyTogetherSessionIfNewer(_ incoming: TogetherSessionPayload) {
-        guard let activePairing = pairingStatus?.pairingId, incoming.pairingId == activePairing else { return }
+        guard isPaired, let activePairing = pairingStatus?.pairingId, incoming.pairingId == activePairing else { return }
+        let today = Self.todayDayKey()
+        if incoming.sessionDate != today && incoming.captureSchedule != "acrossDays" {
+            return
+        }
         let current = togetherSession
         if let current, current.sessionId == incoming.sessionId, incoming.revision < current.revision {
             return
@@ -645,10 +720,23 @@ final class TogetherCoordinator: ObservableObject {
             UserDefaults.standard.set(data, forKey: pairingCacheKey)
         }
         switch payload.status {
-        case "active": self.relationshipState = .paired
-        case "pending": self.relationshipState = .invitationPending
-        case "none", "dissolved": self.relationshipState = .unpaired
-        default: self.relationshipState = .unpaired
+        case "active":
+            self.relationshipState = .paired
+            self.isTogetherScope = true
+        case "pending":
+            self.relationshipState = .invitationPending
+            self.isTogetherScope = false
+        case "none", "dissolved":
+            self.relationshipState = .unpaired
+            self.isTogetherScope = false
+            self.togetherSession = nil
+            self.partnerPhotoData = nil
+            self.downloadedPartnerPhotoId = nil
+            self.sessionPhotos = []
+            self.statusBanner = nil
+        default:
+            self.relationshipState = .unpaired
+            self.isTogetherScope = false
         }
     }
 

@@ -25,13 +25,17 @@ struct TogetherPromptCandidate: Codable, Sendable, Equatable, Identifiable {
     let promptTitle: String
     let englishTitle: String?
     let promptType: String
+    var hint: String? = nil
     let visualSeed: Int64
     let catalogVersion: String
     let fromLabel: String?
     let colorHexA: String?
     let colorHexB: String?
+    var colorNameA: String? = nil
+    var colorNameB: String? = nil
     let firstPrompt: String?
     let secondPrompt: String?
+    var isSpecial: Bool? = nil
 }
 
 struct ParticipantAssignmentPayload: Codable, Sendable, Equatable {
@@ -46,7 +50,12 @@ struct ParticipantAssignmentPayload: Codable, Sendable, Equatable {
 
 struct TogetherPreferencesPayload: Codable, Sendable, Equatable {
     let inspirationMode: String
+    var captureFormat: String? = nil
+    var pendingInspirationMode: String? = nil
+    var pendingCaptureFormat: String? = nil
+    var pendingEffectiveDate: String? = nil
     let roleTurn: String
+    var nextRoleTurn: String? = nil
 }
 
 struct TogetherCadencePayload: Codable, Sendable, Equatable {

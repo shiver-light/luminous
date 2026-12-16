@@ -332,14 +332,20 @@ private struct InspirationScreen: View {
             Text("结束当前跨日拍摄后，已拍下的第一张作品会保留为单幅作品。")
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: "\(togetherCoordinator.isPaired)-\(togetherCoordinator.isTogetherScope)") {
+        .task(id: "\(togetherCoordinator.isPaired)-\(togetherCoordinator.togetherSession?.sessionId ?? "")-\(togetherCoordinator.togetherSession?.status ?? "")") {
             guard togetherCoordinator.isPaired else { return }
+            if togetherCoordinator.togetherSession == nil {
+                await togetherCoordinator.loadOrCreateDayContext()
+            }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(4))
+                let ts = togetherCoordinator.togetherSession
+                let isDone = ts?.status == "completed" &&
+                    (togetherCoordinator.partnerPhotoData != nil || togetherCoordinator.sessionPhotos.isEmpty)
+                if isDone { break }
+                let delaySeconds: Double = (ts?.selectionLockedAt == nil) ? 4.0 : 12.0
+                try? await Task.sleep(for: .seconds(delaySeconds))
                 if Task.isCancelled { break }
-                if togetherCoordinator.isTogetherScope || togetherCoordinator.togetherSession != nil {
-                    await togetherCoordinator.loadOrCreateDayContext()
-                }
+                await togetherCoordinator.loadOrCreateDayContext()
             }
         }
     }
@@ -599,31 +605,6 @@ private struct InspirationScreen: View {
             .buttonStyle(.plain)
         }
         .padding(.bottom, LuminousSpacing.small)
-
-        if togetherCoordinator.isPaired {
-            HStack(spacing: 20) {
-                ForEach([(false, "个人"), (true, "彼此")], id: \.0) { (isTogetherTab, label) in
-                    let active = togetherCoordinator.isTogetherScope == isTogetherTab
-                    Button {
-                        togetherCoordinator.isTogetherScope = isTogetherTab
-                        if isTogetherTab {
-                            Task { await togetherCoordinator.loadOrCreateDayContext() }
-                        }
-                    } label: {
-                        VStack(spacing: 3) {
-                            Text(label)
-                                .font(.system(size: 14, weight: active ? .medium : .regular))
-                                .foregroundStyle(active ? LuminousTheme.ink : LuminousTheme.muted)
-                            Rectangle()
-                                .fill(active ? LuminousTheme.ink : Color.clear)
-                                .frame(width: 22, height: 1)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.bottom, LuminousSpacing.small)
-        }
 
         if isTogetherActive {
             VStack(alignment: .leading, spacing: LuminousSpacing.small) {
@@ -994,12 +975,8 @@ private struct InspirationScreen: View {
     }
 
     @MainActor private var artworkTitle: String {
-        if togetherCoordinator.isPaired,
-           let ts = togetherCoordinator.togetherSession,
-           (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil),
-           let assignment = togetherCoordinator.currentAssignment(),
-           !assignment.fullTitle.isEmpty {
-            return assignment.fullTitle
+        if let ctx = viewModel?.todayCaptureContext, !ctx.promptTitle.isEmpty {
+            return ctx.promptTitle
         }
         if viewModel?.mode == .freestyle {
             return "无题"
@@ -1011,11 +988,17 @@ private struct InspirationScreen: View {
         let timeStr = (viewModel?.todayCapturedAt ?? viewModel?.todayDate)
             .map { $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
         let typeLabel: String
-        if togetherCoordinator.isPaired,
-           let ts = togetherCoordinator.togetherSession,
-           (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil),
-           let assignment = togetherCoordinator.currentAssignment() {
-            typeLabel = assignment.englishTitle.isEmpty ? "BETWEEN US" : "BETWEEN US / \(assignment.englishTitle)"
+        if let ctx = viewModel?.todayCaptureContext {
+            if ctx.scope == "together" {
+                let eng = ctx.englishTitle ?? ""
+                typeLabel = eng.isEmpty ? "BETWEEN US" : "BETWEEN US / \(eng)"
+            } else if ctx.inspirationMode == InspirationMode.freestyle.rawValue {
+                typeLabel = "UNTITLED"
+            } else if let type = viewModel?.prompt?.themeType {
+                typeLabel = "\(type.chineseName) / \(type.englishName)"
+            } else {
+                typeLabel = viewModel?.mode.title ?? "随机灵感"
+            }
         } else if viewModel?.mode == .freestyle {
             typeLabel = "UNTITLED"
         } else if let type = viewModel?.prompt?.themeType {

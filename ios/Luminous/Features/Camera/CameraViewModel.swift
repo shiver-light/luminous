@@ -67,6 +67,14 @@ final class CameraViewModel {
                 guard fmt.isAcrossTime else { return false }
                 let mode = inspiration?.preferredMode ?? .serendipity
                 return PairedPromptRepository.shared.selection(for: dayKey, format: fmt, mode: mode).confirmed
+            },
+            captureContextReadyProvider: { dayKey in
+                if (try? coordinator.activePendingWork(todayKey: dayKey)) != nil {
+                    return nil
+                }
+                let together = TogetherCoordinator.shared
+                guard together.isPaired else { return nil }
+                return together.canShootTogether(for: dayKey)
             }
         )
         self.storage = storage
@@ -363,6 +371,22 @@ final class CameraViewModel {
                 status = "存储空间不足，今日快门仍可使用。"
                 return
             }
+            let preDayKey = DayKeyProvider().key(for: clock.now)
+            let preRevealAt = revealDate(after: clock.now)
+            let hasPendingPersonalWork = (try? acrossTime.activePendingWork(todayKey: preDayKey)) != nil
+            let isTogetherCapture = !hasPendingPersonalWork && TogetherCoordinator.shared.isPaired
+            let frozenTogetherSnapshot: CaptureContextSnapshot? = isTogetherCapture
+                ? TogetherCoordinator.shared.makeCaptureContextSnapshot(
+                    dayKey: preDayKey,
+                    captureFormat: captureFormat.rawValue,
+                    capturedAt: clock.now,
+                    personalRevealAt: preRevealAt
+                )
+                : nil
+            if isTogetherCapture && frozenTogetherSnapshot == nil {
+                status = "请先确认今日共同灵感，快门尚未使用。"
+                return
+            }
             let (claim, data) = try await gate.capture(using: camera)
             #if DEBUG
             CameraDebugTrace.record("capture received day=\(claim.dayKey)")
@@ -419,7 +443,6 @@ final class CameraViewModel {
             // Across Time handling (Day 1 or Day 2)
             var finalDisplayData: Data? = nil
             var effectiveRevealAt = revealAt
-            let isTogetherCapture = TogetherCoordinator.shared.isTogetherScope
             if !isTogetherCapture, var pendingWork = activeAcrossTimeWork, pendingWork.state == .readyForSecond, let firstCap = pendingWork.firstCapture {
                 let secondSeed = selectedAdjustments.filmSeed ?? UInt64.random(in: 1...UInt64.max)
                 let secondCap = CaptureRecordSnapshot(
@@ -551,10 +574,46 @@ final class CameraViewModel {
                 }
             }
 
+            let personalPrompt = try? inspiration?.today()
+            let finalSnapshot: CaptureContextSnapshot = frozenTogetherSnapshot ?? CaptureContextSnapshot(
+                schemaVersion: 1,
+                dayKey: claim.dayKey,
+                scope: "personal",
+                promptId: personalPrompt?.selectedPrompt?.id ?? personalPrompt?.promptID ?? "personal",
+                promptTitle: personalPrompt?.mode == .freestyle ? "无题" : (personalPrompt?.title ?? "今日作品"),
+                englishTitle: personalPrompt?.selectedPrompt?.englishTitle,
+                promptType: personalPrompt?.selectedPrompt?.themeType.rawValue ?? "poetry",
+                catalogVersion: "1",
+                visualSeed: 0,
+                firstPrompt: nil,
+                secondPrompt: nil,
+                colorHexA: personalPrompt?.selectedPrompt?.visual?.colors?.first,
+                colorHexB: personalPrompt?.selectedPrompt?.visual?.colors?.dropFirst().first,
+                captureFormat: captureFormat.rawValue,
+                captureSchedule: captureFormat.isAcrossTime ? "acrossDays" : "sameDay",
+                inspirationMode: personalPrompt?.mode.rawValue ?? "serendipity",
+                pairingId: nil,
+                sessionId: nil,
+                assignmentIndex: nil,
+                assignedPrompt: nil,
+                assignedColor: nil,
+                frameIndex: artwork.frameIndex,
+                exposureIndex: artwork.frameIndex,
+                capturedAt: claim.consumedAt,
+                personalRevealAt: effectiveRevealAt
+            )
+            artwork.captureContextData = try? JSONEncoder().encode(finalSnapshot)
+
             try artworks.insert(artwork)
-            if isTogetherCapture {
+            if let tsSnap = frozenTogetherSnapshot,
+               let sid = tsSnap.sessionId,
+               let pid = tsSnap.pairingId {
                 let delay = max(0, Int(effectiveRevealAt.timeIntervalSince(claim.consumedAt)))
                 await TogetherCoordinator.shared.recordLocalTogetherCapture(
+                    sessionId: sid,
+                    pairingId: pid,
+                    assignmentIndex: tsSnap.assignmentIndex,
+                    captureFormat: tsSnap.captureFormat,
                     localCaptureId: claim.dayKey,
                     jpegData: data,
                     revealDelaySeconds: delay

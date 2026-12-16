@@ -70,16 +70,19 @@ final class ShutterGate {
     private let beforeClaimSave: (@Sendable () throws -> Void)?
     private let inspiration: PromptService?
     private let acrossTimeReadyProvider: (@MainActor (String) -> Bool)?
+    var captureContextReadyProvider: (@MainActor (String) -> Bool?)?
 
     init(container: ModelContainer, clock: any Clock = SystemClock(), dayKeys: DayKeyProvider = DayKeyProvider(),
          beforeClaimSave: (@Sendable () throws -> Void)? = nil, inspiration: PromptService? = nil,
-         acrossTimeReadyProvider: (@MainActor (String) -> Bool)? = nil) {
+         acrossTimeReadyProvider: (@MainActor (String) -> Bool)? = nil,
+         captureContextReadyProvider: (@MainActor (String) -> Bool?)? = nil) {
         context = container.mainContext
         self.clock = clock
         self.dayKeys = dayKeys
         self.beforeClaimSave = beforeClaimSave
         self.inspiration = inspiration
         self.acrossTimeReadyProvider = acrossTimeReadyProvider
+        self.captureContextReadyProvider = captureContextReadyProvider
     }
 
     private func fetchRecord(for dayKey: String) throws -> ShutterRecord? {
@@ -99,7 +102,9 @@ final class ShutterGate {
         let now = clock.now
         let key = dayKeys.key(for: now)
         let acrossTimeBypass = acrossTimeReadyProvider?(key) ?? false
-        if !acrossTimeBypass, let inspiration {
+        if let overrideReady = captureContextReadyProvider?(key) {
+            guard overrideReady else { throw ShutterError.promptNotSelected }
+        } else if !acrossTimeBypass, let inspiration {
             let daily = try inspiration.today()
             guard daily.dayKey == key else { throw ShutterError.claimFailed }
             guard daily.mode != .choice || daily.selectedPrompt != nil else { throw ShutterError.promptNotSelected }

@@ -408,13 +408,9 @@ final class LibraryViewModel {
             let prompt = try context.fetch(FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == dayKey })).first
             selectedMode = prompt?.mode ?? .serendipity
             selectedTheme = prompt?.selectedPrompt
-            if TogetherCoordinator.shared.isPaired,
-               let ts = TogetherCoordinator.shared.togetherSession,
-               ts.sessionDate == dayKey,
-               (TogetherCoordinator.shared.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil),
-               let assignment = TogetherCoordinator.shared.currentAssignment(),
-               !assignment.fullTitle.isEmpty {
-                selectedPrompt = assignment.fullTitle
+            if let ctxData = artwork.captureContextData,
+               let ctxSnap = try? JSONDecoder().decode(CaptureContextSnapshot.self, from: ctxData) {
+                selectedPrompt = ctxSnap.promptTitle
             } else if let paired = linkedWork?.pairedPromptSnapshot {
                 selectedPrompt = paired.title
             } else {

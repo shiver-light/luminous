@@ -272,89 +272,51 @@ struct CaptureFormatSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
-                Text("FORMAT")
+                Text("CAPTURE FORMAT")
                     .font(LuminousTypography.eyebrow)
                     .tracking(1.6)
                     .foregroundStyle(LuminousTheme.muted)
                 Spacer()
                 if isPaired {
-                    HStack(spacing: 16) {
-                        Button("个人") { activeTogetherTab = false; onSelectTogetherScope?(false) }
-                            .font(.system(size: 13, weight: !activeTogetherTab ? .medium : .regular))
-                            .foregroundStyle(!activeTogetherTab ? LuminousTheme.ink : LuminousTheme.muted)
-                        Button("彼此") { activeTogetherTab = true; onSelectTogetherScope?(true) }
-                            .font(.system(size: 13, weight: activeTogetherTab ? .medium : .regular))
-                            .foregroundStyle(activeTogetherTab ? LuminousTheme.ink : LuminousTheme.muted)
-                    }
-                    .buttonStyle(.plain)
+                    Text("明日生效")
+                        .font(.caption)
+                        .foregroundStyle(LuminousTheme.forest)
                 }
             }
 
-            if isPaired && activeTogetherTab {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 0) {
-                        ForEach(TogetherCaptureMode.allCases, id: \.self) { mode in
-                            let isSelected = mode == selectedTogetherMode
-                            Button {
-                                guard !isFormatLocked else { return }
-                                onSelectTogetherMode?(mode)
-                                if mode == .samePrompt {
-                                    dismiss()
-                                }
-                            } label: {
-                                VStack(spacing: 8) {
-                                    TogetherFormatIcon(
-                                        mode: mode,
-                                        color: isSelected ? LuminousTheme.forest : LuminousTheme.muted
-                                    )
-                                    Text(mode.title)
-                                        .font(.system(size: 15, weight: isSelected ? .medium : .regular))
-                                        .foregroundStyle(isSelected ? LuminousTheme.ink : LuminousTheme.muted)
-                                    Text(mode.englishTitle)
-                                        .font(.system(size: 9.5, weight: .medium))
-                                        .tracking(0.8)
-                                        .foregroundStyle(LuminousTheme.tertiary)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                    Rectangle()
-                                        .fill(isSelected ? LuminousTheme.forest : Color.clear)
-                                        .frame(width: 24, height: 1.5)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .contentShape(Rectangle())
+            if isPaired {
+                HStack(spacing: 0) {
+                    ForEach(TogetherCaptureMode.allCases, id: \.self) { mode in
+                        let isSelected = mode == selectedTogetherMode
+                        Button {
+                            guard !isFormatLocked else { return }
+                            onSelectTogetherMode?(mode)
+                            dismiss()
+                        } label: {
+                            VStack(spacing: 8) {
+                                TogetherFormatIcon(
+                                    mode: mode,
+                                    color: isSelected ? LuminousTheme.forest : LuminousTheme.muted
+                                )
+                                Text(mode == .samePrompt ? "单幅" : mode.title)
+                                    .font(.system(size: 15, weight: isSelected ? .medium : .regular))
+                                    .foregroundStyle(isSelected ? LuminousTheme.ink : LuminousTheme.muted)
+                                Text(mode == .samePrompt ? "SINGLE" : mode.englishTitle)
+                                    .font(.system(size: 9.5, weight: .medium))
+                                    .tracking(0.8)
+                                    .foregroundStyle(LuminousTheme.tertiary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                Rectangle()
+                                    .fill(isSelected ? LuminousTheme.forest : Color.clear)
+                                    .frame(width: 24, height: 1.5)
                             }
-                            .buttonStyle(.plain)
-                            .disabled(isFormatLocked && !isSelected)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
                         }
-                    }
-
-                    if selectedTogetherMode != .samePrompt {
-                        HStack(spacing: 18) {
-                            Text("拍摄时间")
-                                .font(LuminousTypography.supporting)
-                                .foregroundStyle(LuminousTheme.muted)
-                            Spacer()
-                            ForEach(CaptureSchedule.allCases, id: \.self) { sched in
-                                let active = sched == selectedTogetherSchedule
-                                Button {
-                                    guard !isFormatLocked else { return }
-                                    onSelectTogetherSchedule?(sched)
-                                    dismiss()
-                                } label: {
-                                    VStack(spacing: 3) {
-                                        Text(sched.title)
-                                            .font(.system(size: 14, weight: active ? .medium : .regular))
-                                            .foregroundStyle(active ? LuminousTheme.ink : LuminousTheme.muted)
-                                        Rectangle()
-                                            .fill(active ? LuminousTheme.ink : Color.clear)
-                                            .frame(width: 20, height: 1)
-                                    }
-                                    .frame(minHeight: 36)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                        .buttonStyle(.plain)
+                        .disabled(isFormatLocked && !isSelected)
                     }
                 }
             } else {

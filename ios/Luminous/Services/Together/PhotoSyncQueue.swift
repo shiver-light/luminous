@@ -48,6 +48,9 @@ actor PhotoSyncQueue {
 
     func enqueue(
         sessionId: String,
+        pairingId: String? = nil,
+        uploaderUserId: String? = nil,
+        assignmentIndex: Int? = nil,
         localCaptureId: String,
         sanitizedJPEG: Data,
         halfFrameSlot: String?,
@@ -63,6 +66,9 @@ actor PhotoSyncQueue {
         let task = PhotoSyncTask(
             taskId: taskId,
             sessionId: sessionId,
+            pairingId: pairingId,
+            uploaderUserId: uploaderUserId,
+            assignmentIndex: assignmentIndex,
             localCaptureId: localCaptureId,
             remotePhotoId: nil,
             localFilePath: filePath.path,
@@ -83,11 +89,23 @@ actor PhotoSyncQueue {
         return task
     }
 
-    func processPending(using photoSync: PhotoSyncService, encryptionKey: SymmetricKey) async -> [PhotoSyncTask] {
+    func processPending(
+        using photoSync: PhotoSyncService,
+        encryptionKey: SymmetricKey,
+        activePairingId: String? = nil,
+        keyForTask: ((PhotoSyncTask) -> SymmetricKey)? = nil
+    ) async -> [PhotoSyncTask] {
         let now = Date()
         for idx in tasks.indices {
             let task = tasks[idx]
             guard task.state == .pending || task.state == .retryScheduled else { continue }
+            if let activePairingId, let taskPairing = task.pairingId, taskPairing != activePairingId {
+                tasks[idx].state = .cancelled
+                tasks[idx].lastError = "pairing_mismatch"
+                tasks[idx].updatedAt = Date()
+                persist()
+                continue
+            }
             if let nextRetry = task.nextRetryAt, nextRetry > now { continue }
 
             tasks[idx].state = .uploading
@@ -102,6 +120,7 @@ actor PhotoSyncQueue {
                 continue
             }
 
+            let resolvedKey = keyForTask?(task) ?? encryptionKey
             do {
                 // Check remote first to avoid duplicate upload if prior response was lost
                 let existing = try? await photoSync.listSessionPhotos(sessionId: task.sessionId)
@@ -117,7 +136,7 @@ actor PhotoSyncQueue {
                 let uploaded = try await photoSync.uploadEncryptedPhoto(
                     sessionId: task.sessionId,
                     plaintext: plaintext,
-                    encryptionKey: encryptionKey,
+                    encryptionKey: resolvedKey,
                     idempotencyKey: task.idempotencyKey,
                     halfFrameSlot: task.halfFrameSlot,
                     revealDelaySeconds: task.revealDelaySeconds
@@ -125,6 +144,24 @@ actor PhotoSyncQueue {
                 tasks[idx].remotePhotoId = uploaded.photoId
                 tasks[idx].state = .completed
                 tasks[idx].lastError = nil
+                tasks[idx].updatedAt = Date()
+                persist()
+            } catch let apiErr as APIError {
+                if case .httpStatus(let statusCode, _, _, _) = apiErr,
+                   (statusCode == 404 || statusCode == 409 || statusCode == 410) {
+                    tasks[idx].state = .cancelled
+                    tasks[idx].lastError = apiErr.localizedDescription
+                    tasks[idx].updatedAt = Date()
+                    persist()
+                    continue
+                }
+                let nextCount = tasks[idx].retryCount + 1
+                let baseDelay = backoffSeconds[min(nextCount - 1, backoffSeconds.count - 1)]
+                let jitter = baseDelay * Double.random(in: -0.15...0.15)
+                tasks[idx].retryCount = nextCount
+                tasks[idx].state = .retryScheduled
+                tasks[idx].nextRetryAt = Date().addingTimeInterval(max(1, baseDelay + jitter))
+                tasks[idx].lastError = apiErr.localizedDescription
                 tasks[idx].updatedAt = Date()
                 persist()
             } catch {

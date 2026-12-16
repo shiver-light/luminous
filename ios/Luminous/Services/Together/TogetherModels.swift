@@ -91,10 +91,28 @@ enum PromptAssignmentResolver {
 
         let isFree = candidate.promptType == "free"
         let hasDualPrompt = (candidate.firstPrompt?.isEmpty == false) && (candidate.secondPrompt?.isEmpty == false)
-        let isColorPair = candidate.promptType == "colorPair" && candidate.colorHexA != nil && candidate.colorHexB != nil
+        let isColorPair = candidate.promptType == "colorPair" &&
+            (candidate.colorHexA?.isEmpty == false) && (candidate.colorHexB?.isEmpty == false)
 
-        let p0 = hasDualPrompt ? (candidate.firstPrompt ?? candidate.promptTitle) : (isFree ? "自由拍摄" : candidate.promptTitle)
-        let p1 = hasDualPrompt ? (candidate.secondPrompt ?? candidate.promptTitle) : (isFree ? "自由拍摄" : candidate.promptTitle)
+        let p0: String
+        let p1: String
+        if isColorPair {
+            p0 = (candidate.colorNameA?.isEmpty == false ? candidate.colorNameA : nil) ??
+                (candidate.firstPrompt?.isEmpty == false ? candidate.firstPrompt : nil) ??
+                candidate.promptTitle
+            p1 = (candidate.colorNameB?.isEmpty == false ? candidate.colorNameB : nil) ??
+                (candidate.secondPrompt?.isEmpty == false ? candidate.secondPrompt : nil) ??
+                candidate.promptTitle
+        } else if hasDualPrompt {
+            p0 = candidate.firstPrompt ?? candidate.promptTitle
+            p1 = candidate.secondPrompt ?? candidate.promptTitle
+        } else if isFree {
+            p0 = "无题"
+            p1 = "无题"
+        } else {
+            p0 = candidate.promptTitle
+            p1 = candidate.promptTitle
+        }
 
         let c0 = candidate.colorHexA
         let c1 = isColorPair ? candidate.colorHexB : candidate.colorHexA
@@ -245,10 +263,41 @@ enum PhotoSyncTaskState: String, Codable, Sendable, Equatable {
     case cancelled
 }
 
+struct CaptureContextSnapshot: Codable, Sendable, Equatable {
+    var schemaVersion: Int = 1
+    let dayKey: String
+    let scope: String // "personal" | "together"
+    let promptId: String
+    let promptTitle: String
+    let englishTitle: String?
+    let promptType: String
+    let catalogVersion: String
+    let visualSeed: Int64
+    let firstPrompt: String?
+    let secondPrompt: String?
+    let colorHexA: String?
+    let colorHexB: String?
+    let captureFormat: String
+    let captureSchedule: String
+    let inspirationMode: String
+    let pairingId: String?
+    let sessionId: String?
+    let assignmentIndex: Int?
+    let assignedPrompt: String?
+    let assignedColor: String?
+    let frameIndex: Int?
+    let exposureIndex: Int?
+    let capturedAt: Date
+    let personalRevealAt: Date
+}
+
 struct PhotoSyncTask: Codable, Identifiable, Sendable, Equatable {
     var id: String { taskId }
     let taskId: String
     let sessionId: String
+    var pairingId: String? = nil
+    var uploaderUserId: String? = nil
+    var assignmentIndex: Int? = nil
     let localCaptureId: String
     var remotePhotoId: String?
     let localFilePath: String
