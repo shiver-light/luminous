@@ -98,10 +98,13 @@ fun HomeScreen(
     }
 
     LaunchedEffect(togetherState?.isPaired, togetherState?.isTogetherScope) {
-        if (togetherState?.isPaired == true && togetherState.isTogetherScope) {
+        if (togetherState?.isPaired == true) {
             while (true) {
                 kotlinx.coroutines.delay(4000L)
-                togetherCoordinator?.loadOrCreateDayContext()
+                val cur = togetherCoordinator?.uiState?.value
+                if (cur?.isTogetherScope == true || cur?.togetherSession != null) {
+                    togetherCoordinator?.loadOrCreateDayContext()
+                }
             }
         }
     }
@@ -221,6 +224,7 @@ fun HomeScreen(
             }
             state.shutter?.state == ShutterState.PENDING_REVEAL -> {
                 PendingRevealStage(revealTimeLabel = state.revealTimeLabel)
+                TogetherPostCaptureSection(togetherState = togetherState)
             }
             state.shutter?.state == ShutterState.REVEALED -> {
                 RevealedStage(
@@ -230,6 +234,7 @@ fun HomeScreen(
                     chromaSignature = state.chromaSignature,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
+                TogetherPostCaptureSection(togetherState = togetherState)
             }
             state.shutter?.state == ShutterState.FAILED_CONSUMED ||
                 state.shutter?.state == ShutterState.DELETED -> {
@@ -1006,6 +1011,72 @@ private fun ThemeCaptureActionButton(onOpenCamera: () -> Unit) {
         }
     } else {
         LuminousButton(text = "前往拍摄", onClick = onOpenCamera)
+    }
+}
+
+@Composable
+private fun TogetherPostCaptureSection(
+    togetherState: app.luminous.core.together.TogetherUiState?,
+) {
+    val ts = togetherState?.togetherSession ?: return
+    if (!togetherState.isPaired) return
+    if (!togetherState.isTogetherScope && ts.userAShotAt == null && ts.userBShotAt == null && togetherState.partnerPhotoBytes == null) {
+        return
+    }
+    val colors = LuminousTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = LuminousSpacing.medium),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "BETWEEN US · 彼此协作",
+            style = LuminousTypography.eyebrow,
+            color = colors.forest,
+        )
+        TogetherStatusDots(
+            leftInitial = togetherState.displayName,
+            rightInitial = togetherState.partnerDisplayInitial,
+            leftShot = ts.userAShotAt != null,
+            rightShot = ts.userBShotAt != null,
+        )
+        val partnerBitmap = remember(togetherState.partnerPhotoBytes) {
+            togetherState.partnerPhotoBytes?.let { bytes ->
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }
+        }
+        if (partnerBitmap != null) {
+            Text(
+                text = "彼此 · 合作影像",
+                style = LuminousTypography.eyebrow,
+                color = colors.forest,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Image(
+                bitmap = partnerBitmap,
+                contentDescription = "彼此合作影像",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+        } else if (ts.userAShotAt != null && ts.userBShotAt != null &&
+            togetherState.sessionPhotos.any { !it.downloadAllowed }
+        ) {
+            Text(
+                text = "双方已拍摄，等待显影完成后同步合作照片",
+                style = LuminousTypography.supporting,
+                color = colors.muted,
+            )
+        } else if ((ts.userAShotAt != null) != (ts.userBShotAt != null)) {
+            Text(
+                text = "等待对方完成今日拍摄",
+                style = LuminousTypography.supporting,
+                color = colors.muted,
+            )
+        }
     }
 }
 

@@ -333,11 +333,13 @@ private struct InspirationScreen: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: "\(togetherCoordinator.isPaired)-\(togetherCoordinator.isTogetherScope)") {
-            guard togetherCoordinator.isPaired && togetherCoordinator.isTogetherScope else { return }
+            guard togetherCoordinator.isPaired else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
                 if Task.isCancelled { break }
-                await togetherCoordinator.loadOrCreateDayContext()
+                if togetherCoordinator.isTogetherScope || togetherCoordinator.togetherSession != nil {
+                    await togetherCoordinator.loadOrCreateDayContext()
+                }
             }
         }
     }
@@ -448,6 +450,8 @@ private struct InspirationScreen: View {
         Text("今天的世界，已被收藏。")
             .font(LuminousTypography.supporting)
             .foregroundStyle(LuminousTheme.muted)
+
+        togetherPostCaptureCard
     }
 
     @ViewBuilder
@@ -498,6 +502,58 @@ private struct InspirationScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("查看摄影日历")
+        }
+
+        togetherPostCaptureCard
+    }
+
+    @ViewBuilder
+    private var togetherPostCaptureCard: some View {
+        if togetherCoordinator.isPaired,
+           let ts = togetherCoordinator.togetherSession,
+           (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil || togetherCoordinator.partnerPhotoData != nil) {
+            let hasPendingUpload = togetherCoordinator.syncTasks.contains {
+                $0.sessionId == ts.sessionId && $0.state != .completed && $0.state != .cancelled
+            }
+            let myIsA = ts.userAId == togetherCoordinator.cachedUserId
+            VStack(alignment: .leading, spacing: 8) {
+                Text("BETWEEN US · 彼此协作")
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.forest)
+                TogetherStatusDotsView(
+                    leftInitial: togetherCoordinator.displayName,
+                    rightInitial: togetherCoordinator.partnerDisplayInitial,
+                    leftShot: ts.userAShotAt != nil,
+                    rightShot: ts.userBShotAt != nil,
+                    leftSyncing: myIsA && hasPendingUpload,
+                    rightSyncing: !myIsA && hasPendingUpload,
+                    leftChromaHex: nil,
+                    rightChromaHex: nil,
+                    accentColor: LuminousTheme.forest
+                )
+                if let partnerData = togetherCoordinator.partnerPhotoData,
+                   let partnerImage = UIImage(data: partnerData) {
+                    Text("彼此 · 合作影像")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(LuminousTheme.forest)
+                        .padding(.top, 4)
+                    Image(uiImage: partnerImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 180)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                } else if ts.userAShotAt != nil && ts.userBShotAt != nil && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
+                    Text("双方已拍摄，等待显影完成后同步合作照片")
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.muted)
+                } else if (ts.userAShotAt != nil) != (ts.userBShotAt != nil) {
+                    Text("等待对方完成今日拍摄")
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.muted)
+                }
+            }
+            .padding(.top, 12)
         }
     }
 
