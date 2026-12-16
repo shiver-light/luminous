@@ -15,6 +15,8 @@ import app.luminous.core.photosync.PhotoSyncService
 import app.luminous.core.photosync.SharedPhotoPayload
 import app.luminous.core.session.SharedSessionPayload
 import app.luminous.core.session.SharedSessionService
+import app.luminous.core.session.TogetherCadencePayload
+import app.luminous.core.session.TogetherSessionPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,9 @@ data class TogetherUiState(
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
     val isTogetherScope: Boolean = false,
     val selectedMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
+    val selectionMode: TogetherSelectionMode = TogetherSelectionMode.THREE_CHOICE,
+    val togetherSession: TogetherSessionPayload? = null,
+    val cadenceState: TogetherCadencePayload? = null,
     val displayName: String = "L.",
     val currentUserId: String? = null,
     val isBusy: Boolean = false,
@@ -96,7 +101,137 @@ class TogetherCoordinator(
     }
 
     fun selectMode(mode: TogetherCaptureMode) {
-        _uiState.update { it.copy(selectedMode = mode) }
+        _uiState.update { state ->
+            val nextSel = if (mode == TogetherCaptureMode.SAME_PROMPT && state.selectionMode == TogetherSelectionMode.PICK_FOR_PARTNER) {
+                TogetherSelectionMode.THREE_CHOICE
+            } else {
+                state.selectionMode
+            }
+            state.copy(selectedMode = mode, selectionMode = nextSel)
+        }
+    }
+
+    fun selectSelectionMode(mode: TogetherSelectionMode) {
+        if (_uiState.value.selectedMode == TogetherCaptureMode.SAME_PROMPT && mode == TogetherSelectionMode.PICK_FOR_PARTNER) return
+        _uiState.update { it.copy(selectionMode = mode) }
+    }
+
+    fun availableSelectionModes(): List<TogetherSelectionMode> =
+        if (_uiState.value.selectedMode == TogetherCaptureMode.TWO_HALVES) {
+            listOf(TogetherSelectionMode.THREE_CHOICE, TogetherSelectionMode.RANDOM, TogetherSelectionMode.FREE, TogetherSelectionMode.PICK_FOR_PARTNER)
+        } else {
+            listOf(TogetherSelectionMode.THREE_CHOICE, TogetherSelectionMode.RANDOM, TogetherSelectionMode.FREE)
+        }
+
+    fun eligibilityBanner(localEligible: Boolean): TogetherEligibilityBanner {
+        if (!localEligible) return TogetherEligibilityBanner.START_TOMORROW
+        return when (_uiState.value.togetherSession?.eligibilitySummary) {
+            "ready_today" -> TogetherEligibilityBanner.START_TODAY
+            "schedule_next_day" -> TogetherEligibilityBanner.START_TOMORROW
+            else -> TogetherEligibilityBanner.WAITING_CONFIRMATION
+        }
+    }
+
+    fun applyTogetherSessionIfNewer(incoming: TogetherSessionPayload) {
+        val activePairing = _uiState.value.pairingStatus?.pairingId ?: return
+        if (incoming.pairingId != activePairing) return
+        val current = _uiState.value.togetherSession
+        if (current != null && current.sessionId == incoming.sessionId && incoming.revision < current.revision) return
+        _uiState.update { it.copy(togetherSession = incoming) }
+    }
+
+    suspend fun startOrJoinTogetherSession(localEligible: Boolean, scheduleNextDayIfIneligible: Boolean = true) {
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val sched = if (localEligible) "today" else if (scheduleNextDayIfIneligible) "next_day" else "today"
+            val dateKey = if (localEligible) LocalDate.now().toString() else LocalDate.now().plusDays(1).toString()
+            val mode = _uiState.value.selectedMode
+            val sel = if (mode == TogetherCaptureMode.SAME_PROMPT && _uiState.value.selectionMode == TogetherSelectionMode.PICK_FOR_PARTNER) {
+                TogetherSelectionMode.THREE_CHOICE
+            } else {
+                _uiState.value.selectionMode
+            }
+            val res = sessionService.createTogetherSession(
+                sessionDate = dateKey,
+                timezone = ZoneId.systemDefault().id,
+                captureFormat = mode.wireCaptureFormat,
+                selectionMode = sel.wireValue,
+                scheduleKind = sched,
+                eligible = localEligible,
+            )
+            applyTogetherSessionIfNewer(res)
+            runCatching { sessionService.getCadence() }.getOrNull()?.let { cad ->
+                _uiState.update { it.copy(cadenceState = cad) }
+            }
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun submitTogetherChoice(choiceId: String) {
+        val session = _uiState.value.togetherSession ?: return
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val updated = sessionService.submitSelection(session.sessionId, choiceId, session.revision)
+            applyTogetherSessionIfNewer(updated)
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun cancelTogetherSession() {
+        val session = _uiState.value.togetherSession ?: return
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val updated = sessionService.cancelTogetherSession(session.sessionId)
+            applyTogetherSessionIfNewer(updated)
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun withdrawTogetherSession() {
+        val session = _uiState.value.togetherSession ?: return
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val updated = sessionService.withdrawTogetherSession(session.sessionId)
+            applyTogetherSessionIfNewer(updated)
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun proposeOrConfirmCadence(mode: TogetherCadenceMode, weekday: Int? = null, confirm: Boolean = false) {
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            identityManager.validAccessToken()
+            val updated = sessionService.updateCadence(mode.wireValue, weekday, confirm)
+            _uiState.update { it.copy(cadenceState = updated) }
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    companion object {
+        fun isLocallyEligibleToday(
+            hasShotToday: Boolean,
+            hasConfirmedPersonalPrompt: Boolean,
+            hasActiveAcrossTimeWork: Boolean,
+        ): Boolean = !hasShotToday && !hasConfirmedPersonalPrompt && !hasActiveAcrossTimeWork
     }
 
     fun setTogetherScope(enabled: Boolean) {

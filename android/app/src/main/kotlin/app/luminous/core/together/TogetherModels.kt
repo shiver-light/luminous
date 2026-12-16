@@ -23,6 +23,38 @@ enum class TogetherCaptureMode(
     TWO_HALVES("halfFrame", "双人半格", "TWO HALVES"),
 }
 
+enum class TogetherSelectionMode(
+    val wireValue: String,
+    val title: String,
+    val ruleDescription: String,
+) {
+    THREE_CHOICE(
+        "threeChoice",
+        "共同三选一",
+        "双方看到相同的三个候选。同选即同题；双人半格异选各拍自己；严格共同命题分歧时由当轮决定者（首次 A，完成后轮换）决定。",
+    ),
+    RANDOM("random", "共同随机", "由服务端一次性固化共同题目快照，双方接受后直接锁定。"),
+    FREE("free", "自由拍摄", "无固定命题，各自记录当下，双方接受后直接锁定。"),
+    PICK_FOR_PARTNER(
+        "pickForPartner",
+        "为你选题",
+        "仅双人半格开放：各自从三个固定候选中为对方选一题，双方提交后互换。",
+    ),
+}
+
+enum class TogetherCadenceMode(val wireValue: String, val title: String) {
+    OCCASIONAL("occasional", "偶尔一起"),
+    DAILY("daily", "每天"),
+    WEEKLY("weekly", "每周指定一天"),
+    WEEKEND("weekend", "周末"),
+}
+
+enum class TogetherEligibilityBanner(val label: String) {
+    START_TODAY("开始今日摄影"),
+    START_TOMORROW("明天开始"),
+    WAITING_CONFIRMATION("等待确认"),
+}
+
 enum class TogetherSessionUiState {
     IDLE,
     AWAITING_PARTNER,

@@ -9,7 +9,7 @@ import app.luminous.core.network.HttpMethod
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.time.ZoneId
+import java.util.TimeZone
 
 @Serializable
 data class SharedSessionPayload(
@@ -32,6 +32,56 @@ data class SharedSessionPayload(
 )
 
 @Serializable
+data class TogetherPromptCandidate(
+    val promptId: String,
+    val promptTitle: String,
+    val promptType: String,
+    val visualSeed: Long,
+    val catalogVersion: String,
+    val fromLabel: String? = null,
+)
+
+@Serializable
+data class TogetherCadencePayload(
+    val cadenceMode: String,
+    val cadenceWeekday: Int? = null,
+    val pendingCadenceMode: String? = null,
+    val pendingCadenceWeekday: Int? = null,
+    val pendingByUserId: String? = null,
+    val deciderTurn: String,
+)
+
+@Serializable
+data class TogetherSessionPayload(
+    val sessionId: String,
+    val pairingId: String,
+    val sessionDate: String,
+    val initiatorUserId: String,
+    val userAId: String,
+    val userBId: String,
+    val captureFormat: String,
+    val selectionMode: String,
+    val scheduleKind: String,
+    val status: String,
+    val revision: Long,
+    val startsAt: String,
+    val expiresAt: String,
+    val sharedSeed: Long,
+    val myCandidates: List<TogetherPromptCandidate> = emptyList(),
+    val myChoiceId: String? = null,
+    val partnerHasChosen: Boolean = false,
+    val partnerEligible: Boolean? = null,
+    val eligibilitySummary: String = "waiting_confirmation",
+    val selectionLockedAt: String? = null,
+    val myResolvedPrompt: TogetherPromptCandidate? = null,
+    val conflictResolvedBy: String? = null,
+    val deciderTurn: String = "A",
+    val userAShotAt: String? = null,
+    val userBShotAt: String? = null,
+    val completedAt: String? = null,
+)
+
+@Serializable
 private data class CreateSessionBody(
     val sessionDate: String,
     val timezone: String,
@@ -46,7 +96,30 @@ private data class CreateSessionBody(
 private data class JoinSessionBody(val timezone: String)
 
 @Serializable
-private data class ShootSessionBody(val localDate: String)
+private data class RecordShotBody(val localDate: String)
+
+@Serializable
+private data class UpdateCadenceBody(
+    val cadenceMode: String,
+    val cadenceWeekday: Int? = null,
+    val confirm: Boolean = false,
+)
+
+@Serializable
+private data class CreateTogetherBody(
+    val sessionDate: String,
+    val timezone: String,
+    val captureFormat: String,
+    val selectionMode: String,
+    val scheduleKind: String,
+    val eligible: Boolean? = null,
+)
+
+@Serializable
+private data class EligibilityBody(val eligible: Boolean)
+
+@Serializable
+private data class SelectionBody(val choiceId: String, val expectedRevision: Long? = null)
 
 class SharedSessionService(
     private val client: ApiClient,
@@ -58,7 +131,11 @@ class SharedSessionService(
 ) {
     suspend fun fetchCurrent(date: String? = null): SharedSessionPayload? {
         val token = requireAccessToken()
-        val path = if (date.isNullOrBlank()) "/api/v1/sessions/current" else "/api/v1/sessions/current?date=$date"
+        val path = if (date.isNullOrBlank()) {
+            "/api/v1/sessions/current"
+        } else {
+            "/api/v1/sessions/current?date=$date"
+        }
         return client.send<ApiEnvelope<SharedSessionPayload?>>(
             ApiEndpoint(path = path, method = HttpMethod.GET, bearerToken = token),
         ).value.data
@@ -66,7 +143,7 @@ class SharedSessionService(
 
     suspend fun createSession(
         sessionDate: String,
-        timezone: String = ZoneId.systemDefault().id,
+        timezone: String = TimeZone.getDefault().id,
         promptId: String,
         promptTitle: String,
         promptType: String,
@@ -75,45 +152,96 @@ class SharedSessionService(
     ): SharedSessionPayload {
         val token = requireAccessToken()
         val body = json.encodeToString(
-            CreateSessionBody(
-                sessionDate = sessionDate,
-                timezone = timezone,
-                promptId = promptId,
-                promptTitle = promptTitle,
-                promptType = promptType,
-                captureFormat = captureFormat,
-                sharedSeed = sharedSeed,
-            ),
+            CreateSessionBody(sessionDate, timezone, promptId, promptTitle, promptType, captureFormat, sharedSeed),
         )
         return client.send<ApiEnvelope<SharedSessionPayload>>(
             ApiEndpoint(path = "/api/v1/sessions", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
 
-    suspend fun joinSession(
-        sessionId: String,
-        timezone: String = ZoneId.systemDefault().id,
-    ): SharedSessionPayload {
+    suspend fun joinSession(sessionId: String, timezone: String = TimeZone.getDefault().id): SharedSessionPayload {
         val token = requireAccessToken()
+        val body = json.encodeToString(JoinSessionBody(timezone = timezone))
         return client.send<ApiEnvelope<SharedSessionPayload>>(
-            ApiEndpoint(
-                path = "/api/v1/sessions/$sessionId/join",
-                method = HttpMethod.POST,
-                bodyJson = json.encodeToString(JoinSessionBody(timezone)),
-                bearerToken = token,
-            ),
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/join", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
 
     suspend fun recordShot(sessionId: String, localDate: String): SharedSessionPayload {
         val token = requireAccessToken()
+        val body = json.encodeToString(RecordShotBody(localDate = localDate))
         return client.send<ApiEnvelope<SharedSessionPayload>>(
-            ApiEndpoint(
-                path = "/api/v1/sessions/$sessionId/shoot",
-                method = HttpMethod.POST,
-                bodyJson = json.encodeToString(ShootSessionBody(localDate)),
-                bearerToken = token,
-            ),
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/shoot", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    // Phase 9: Together Selection, Eligibility & Cadence
+    suspend fun getCadence(): TogetherCadencePayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherCadencePayload>>(
+            ApiEndpoint(path = "/api/v1/together/cadence", method = HttpMethod.GET, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun updateCadence(cadenceMode: String, weekday: Int? = null, confirm: Boolean = false): TogetherCadencePayload {
+        val token = requireAccessToken()
+        val body = json.encodeToString(UpdateCadenceBody(cadenceMode, weekday, confirm))
+        return client.send<ApiEnvelope<TogetherCadencePayload>>(
+            ApiEndpoint(path = "/api/v1/together/cadence", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun createTogetherSession(
+        sessionDate: String,
+        timezone: String = TimeZone.getDefault().id,
+        captureFormat: String = "halfFrame",
+        selectionMode: String = "threeChoice",
+        scheduleKind: String = "today",
+        eligible: Boolean? = null,
+    ): TogetherSessionPayload {
+        val token = requireAccessToken()
+        val body = json.encodeToString(
+            CreateTogetherBody(sessionDate, timezone, captureFormat, selectionMode, scheduleKind, eligible),
+        )
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/together", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun reportEligibility(sessionId: String, eligible: Boolean): TogetherSessionPayload {
+        val token = requireAccessToken()
+        val body = json.encodeToString(EligibilityBody(eligible))
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/eligibility", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun submitSelection(sessionId: String, choiceId: String, expectedRevision: Long? = null): TogetherSessionPayload {
+        val token = requireAccessToken()
+        val body = json.encodeToString(SelectionBody(choiceId, expectedRevision))
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/selection", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun cancelTogetherSession(sessionId: String): TogetherSessionPayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/cancel", method = HttpMethod.POST, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun withdrawTogetherSession(sessionId: String): TogetherSessionPayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/withdraw", method = HttpMethod.POST, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun shootTogether(sessionId: String): TogetherSessionPayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-shoot", method = HttpMethod.POST, bearerToken = token),
         ).value.data
     }
 
