@@ -143,6 +143,21 @@ func NewRouter(
 						if photoSyncHandler != nil {
 							sessionGroup.GET("/:id/photos", photoSyncHandler.ListSessionPhotos)
 						}
+						if sessionHandler.Together != nil {
+							sessionGroup.POST("/together", sessionHandler.Together.CreateTogether)
+							sessionGroup.POST("/:id/eligibility", sessionHandler.Together.ReportEligibility)
+							sessionGroup.POST("/:id/selection", sessionHandler.Together.SubmitSelection)
+							sessionGroup.POST("/:id/cancel", sessionHandler.Together.CancelSession)
+							sessionGroup.POST("/:id/withdraw", sessionHandler.Together.WithdrawSession)
+							sessionGroup.POST("/:id/together-shoot", sessionHandler.Together.ShootTogether)
+						}
+					}
+					if sessionHandler.Together != nil {
+						togetherGroup := protected.Group("/together")
+						{
+							togetherGroup.GET("/cadence", sessionHandler.Together.GetCadence)
+							togetherGroup.POST("/cadence", sessionHandler.Together.UpdateCadence)
+						}
 					}
 				}
 				if photoSyncHandler != nil {

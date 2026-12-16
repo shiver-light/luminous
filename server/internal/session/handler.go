@@ -11,8 +11,9 @@ import (
 )
 
 type Handler struct {
-	store Store
-	now   func() time.Time
+	store    Store
+	now      func() time.Time
+	Together *TogetherHandler
 }
 
 func NewHandler(store Store, now func() time.Time) *Handler {
