@@ -35,9 +35,14 @@ enum class ApiEnvironment(
 
 data class ApiConfiguration(
     val environment: ApiEnvironment = ApiEnvironment.STAGING,
+    val customBaseUrl: String? = null,
     val requestTimeoutMillis: Int = 10_000,
     val appVersion: String = "1.0",
 ) {
     val baseUrl: String
-        get() = environment.baseUrl
+        get() = if (environment == ApiEnvironment.LOCAL && !customBaseUrl.isNullOrBlank()) {
+            customBaseUrl.trim().trimEnd('/')
+        } else {
+            environment.baseUrl
+        }
 }

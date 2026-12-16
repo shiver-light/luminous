@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -111,11 +112,21 @@ fun ServerConnectionScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = state.selectedEnvironment.baseUrl,
+            text = state.effectiveBaseUrl,
             fontFamily = FontFamily.Monospace,
             fontSize = 13.sp,
             color = colors.muted,
         )
+        if (state.selectedEnvironment == ApiEnvironment.LOCAL) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = state.customLocalUrl,
+                onValueChange = { viewModel.updateCustomLocalUrl(it) },
+                label = { Text("本地服务器地址（真机请填 Mac 局域网 IP）") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = state.selectedEnvironment.chineseDescription,

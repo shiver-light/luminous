@@ -54,9 +54,10 @@ fun PairingDebugScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("luminous_debug_network", Context.MODE_PRIVATE) }
     val environment = remember { ApiEnvironment.fromId(prefs.getString("environment", ApiEnvironment.STAGING.id)) }
+    val customLocalUrl = remember { prefs.getString("local_custom_url", defaultLocalUrl()) ?: defaultLocalUrl() }
     val identityStore = remember { DeviceIdentityStore(SharedPrefsCredentialStorage(context)) }
-    val client = remember(environment) {
-        ApiClient(ApiConfiguration(environment = environment, appVersion = BuildConfig.VERSION_NAME))
+    val client = remember(environment, customLocalUrl) {
+        ApiClient(ApiConfiguration(environment = environment, customBaseUrl = customLocalUrl, appVersion = BuildConfig.VERSION_NAME))
     }
     val authService = remember(client) { AuthService(client, identityStore) }
     val pairingService = remember(client) { PairingService(client, identityStore) }
