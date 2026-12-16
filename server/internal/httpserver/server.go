@@ -6,9 +6,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/config"
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
+	"github.com/luminous-photo/luminous/server/internal/pairing"
 	"github.com/luminous-photo/luminous/server/internal/version"
 )
 
@@ -17,6 +19,9 @@ func NewRouter(
 	logger *slog.Logger,
 	healthHandler *health.Handler,
 	versionHandler *version.Handler,
+	authHandler *auth.Handler,
+	pairingHandler *pairing.Handler,
+	tokenVerifier middleware.TokenVerifier,
 ) *gin.Engine {
 	if cfg.Environment == "staging" || cfg.Environment == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -59,6 +64,36 @@ func NewRouter(
 		v1.GET("/version", versionHandler.Version)
 		v1.GET("/ping", versionHandler.Ping)
 		v1.GET("/time", versionHandler.Time)
+
+		if authHandler != nil {
+			authGroup := v1.Group("/auth")
+			{
+				authGroup.POST("/register", authHandler.Register)
+				authGroup.POST("/challenge", authHandler.Challenge)
+				authGroup.POST("/verify", authHandler.Verify)
+				authGroup.POST("/refresh", authHandler.Refresh)
+			}
+		}
+
+		if tokenVerifier != nil {
+			protected := v1.Group("")
+			protected.Use(middleware.RequireAuth(tokenVerifier))
+			{
+				if authHandler != nil {
+					protected.POST("/auth/logout", authHandler.Logout)
+					protected.GET("/auth/me", authHandler.Me)
+				}
+				if pairingHandler != nil {
+					pairingGroup := protected.Group("/pairing")
+					{
+						pairingGroup.GET("/status", pairingHandler.Status)
+						pairingGroup.POST("/invite", pairingHandler.CreateInvite)
+						pairingGroup.POST("/join", pairingHandler.Join)
+						pairingGroup.POST("/dissolve", pairingHandler.Dissolve)
+					}
+				}
+			}
+		}
 	}
 
 	return router

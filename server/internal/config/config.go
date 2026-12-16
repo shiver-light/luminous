@@ -46,6 +46,14 @@ type LoggingConfig struct {
 	Format string `yaml:"format"`
 }
 
+type AuthConfig struct {
+	TokenSecret     string        `yaml:"tokenSecret"`
+	AccessTokenTTL  time.Duration `yaml:"accessTokenTTL"`
+	RefreshTokenTTL time.Duration `yaml:"refreshTokenTTL"`
+	ChallengeTTL    time.Duration `yaml:"challengeTTL"`
+	InviteTTL       time.Duration `yaml:"inviteTTL"`
+}
+
 type AppConfig struct {
 	AppName               string        `yaml:"appName"`
 	Environment           string        `yaml:"environment"`
@@ -63,6 +71,7 @@ type AppConfig struct {
 	Database              DatabaseConfig `yaml:"database"`
 	Storage               StorageConfig  `yaml:"storage"`
 	Logging               LoggingConfig  `yaml:"logging"`
+	Auth                  AuthConfig     `yaml:"auth"`
 }
 
 func Default() AppConfig {
@@ -98,6 +107,13 @@ func Default() AppConfig {
 		Logging: LoggingConfig{
 			Level:  "info",
 			Format: "json",
+		},
+		Auth: AuthConfig{
+			TokenSecret:     "luminous-dev-token-secret-change-in-prod",
+			AccessTokenTTL:  15 * time.Minute,
+			RefreshTokenTTL: 30 * 24 * time.Hour,
+			ChallengeTTL:    5 * time.Minute,
+			InviteTTL:       24 * time.Hour,
 		},
 	}
 }
@@ -163,6 +179,9 @@ func (c AppConfig) Validate() error {
 	if c.Environment == "production" && strings.TrimSpace(c.PublicBaseURL) == "" {
 		return errors.New("publicBaseURL must be configured in production")
 	}
+	if c.Environment == "production" && (len(strings.TrimSpace(c.Auth.TokenSecret)) < 32 || strings.Contains(c.Auth.TokenSecret, "change-in-prod")) {
+		return errors.New("AUTH_TOKEN_SECRET must be at least 32 characters in production")
+	}
 	return nil
 }
 
@@ -209,6 +228,12 @@ func applyEnvOverrides(c *AppConfig) {
 		c.TrustedProxies = proxies
 	}
 	overrideInt(&c.RateLimitPerMinute, "RATE_LIMIT_PER_MINUTE")
+
+	overrideStr(&c.Auth.TokenSecret, "AUTH_TOKEN_SECRET")
+	overrideDur(&c.Auth.AccessTokenTTL, "AUTH_ACCESS_TOKEN_TTL")
+	overrideDur(&c.Auth.RefreshTokenTTL, "AUTH_REFRESH_TOKEN_TTL")
+	overrideDur(&c.Auth.ChallengeTTL, "AUTH_CHALLENGE_TTL")
+	overrideDur(&c.Auth.InviteTTL, "AUTH_INVITE_TTL")
 }
 
 func overrideStr(target *string, key string) {

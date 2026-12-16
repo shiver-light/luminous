@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS pairings;
+DROP TABLE IF EXISTS auth_sessions;
+DROP TABLE IF EXISTS auth_challenges;
+DROP TABLE IF EXISTS devices;
+DROP TABLE IF EXISTS users;

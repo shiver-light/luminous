@@ -34,7 +34,7 @@ func newTestRouter(checker health.ReadinessChecker, rateLimit int, maxBody int64
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	h := health.NewHandler("luminous", checker, logger)
 	v := version.NewHandler("luminous", "0.1.0", NowUTC)
-	return NewRouter(cfg, logger, h, v)
+	return NewRouter(cfg, logger, h, v, nil, nil, nil)
 }
 
 func TestHealthAndReadyEndpoints(t *testing.T) {

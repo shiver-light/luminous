@@ -8,10 +8,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/config"
 	"github.com/luminous-photo/luminous/server/internal/database"
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/httpserver"
+	"github.com/luminous-photo/luminous/server/internal/pairing"
 	"github.com/luminous-photo/luminous/server/internal/storage"
 	"github.com/luminous-photo/luminous/server/internal/version"
 )
@@ -70,7 +72,14 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 	healthHandler := health.NewHandler(cfg.AppName, checker, logger)
 	versionHandler := version.NewHandler(cfg.AppName, cfg.Version, httpserver.NowUTC)
 
-	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler)
+	tokenManager := auth.NewTokenManager(cfg.Auth.TokenSecret, cfg.Auth.AccessTokenTTL, httpserver.NowUTC)
+	authStore := auth.NewGormStore(db.Gorm)
+	authHandler := auth.NewHandler(authStore, tokenManager, cfg.Auth.RefreshTokenTTL, cfg.Auth.ChallengeTTL, httpserver.NowUTC)
+
+	pairingStore := pairing.NewGormStore(db.Gorm)
+	pairingHandler := pairing.NewHandler(pairingStore, cfg.Auth.InviteTTL, httpserver.NowUTC)
+
+	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, tokenManager)
 	srv := httpserver.NewHTTPServer(cfg, router)
 
 	return &Application{

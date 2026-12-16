@@ -75,6 +75,7 @@ func TestProductionRequiresPasswordAndPublicURL(t *testing.T) {
 	cfg.Environment = "production"
 	cfg.Database.Password = "strong-pw"
 	cfg.PublicBaseURL = "https://api.shiverlight.date"
+	cfg.Auth.TokenSecret = "a-real-32-byte-production-secret-key!"
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("expected valid production config, got %v", err)
 	}
