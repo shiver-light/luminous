@@ -22,6 +22,9 @@ Managed via `golang-migrate` (`server/migrations/`):
   - `pairings`: Two-person pairing lifecycle (`id`, `user_a_id`, `user_b_id`, `invite_code`, `status`, `expires_at`, `paired_at`, `dissolved_at`).
 - `000003_phase4_shared_sessions.up.sql` / `.down.sql`:
   - `shared_sessions`: Two-person shared photography session (`id`, `pairing_id`, `session_date`, `shared_seed`, `prompt_id`/`prompt_title`/`prompt_type`, `capture_format`, `initiator_timezone`, `partner_timezone`, `status` [`waiting_partner`/`ready`/`in_progress`/`completed`/`expired`], `user_a_shot_at`, `user_b_shot_at`, `expires_at`, `completed_at`).
+- `000004_phase5_photo_sync.up.sql` / `.down.sql`:
+  - `photo_upload_tickets`: Short-lived authorized upload tickets (`id`, `session_id`, `pairing_id`, `uploader_user_id`, `storage_key`, `max_bytes`, `status`, `expires_at`).
+  - `shared_photos`: Encrypted shared photo records (`id`, `session_id`, `pairing_id`, `uploader_user_id`, `idempotency_key`, `storage_key`, `size_bytes`, `content_sha256`, `encryption_alg`, `encryption_nonce`, `half_frame_slot`, `status` [`developing`/`revealed`/`expired`/`deleted`], `reveal_at`, `expires_at`).
 
 ## Connection Pool Defaults
 

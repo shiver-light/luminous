@@ -27,10 +27,11 @@
 - [x] iOS（`SharedSessionService.swift`）与 Android（`SharedSessionService.kt`）共同摄影会话客户端服务及单元测试。
 - [ ] 重建本地 Docker 容器应用 `000003` 迁移并接入共同摄影会话 UI。
 
-## Phase 5：双人照片同步
-- 端到端/服务端加密传输、预签名上传授权与校验。
-- 离线上传/下载任务队列与幂等重试。
-- 双人半格（Two-Person Half Frame）、共同显影与存储生命周期管理。
+## Phase 5：双人照片同步（服务端与移动端基础层已完成）
+- [x] 数据库迁移 `000004_phase5_photo_sync`（`photo_upload_tickets`、`shared_photos`，含幂等键与 TTL 生命周期字段）。
+- [x] 服务端 `/api/v1/photos/upload-ticket`、`PUT /api/v1/photos/upload/:ticketId`、`GET /api/v1/sessions/:id/photos`、`GET /api/v1/photos/:id/download`（全受 `RequireAuth` 与 `pairing` 成员隔离保护，校验 SHA-256、`developing` 共同显影时间锁与 `AES-256-GCM` 密文透传）。
+- [x] iOS（`PhotoSyncService.swift`：`CryptoKit AES.GCM` + `SHA256` + 离线重试队列）与 Android（`PhotoSyncService.kt`：`AES/GCM/NoPadding` + `SHA-256` + 离线重试队列）及单元测试。
+- [ ] 重建本地 Docker 容器应用 `000003`/`000004` 迁移并接入双人半格/共同显影 UI。
 
 ## Phase 6：双人影集
 - 共同作品元数据与成片聚合。

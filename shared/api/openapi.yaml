@@ -191,6 +191,40 @@ paths:
       responses:
         '200':
           description: Shot recorded (in_progress or completed)
+  /api/v1/sessions/{id}/photos:
+    get:
+      summary: List encrypted shared photos in session with developing/revealed gate
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata list
+  /api/v1/photos/upload-ticket:
+    post:
+      summary: Issue short-lived upload authorization ticket
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Upload ticket issued
+  /api/v1/photos/upload/{ticketId}:
+    put:
+      summary: Upload encrypted photo payload with SHA-256 and idempotency key
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Encrypted photo stored
+  /api/v1/photos/{id}/download:
+    get:
+      summary: Download encrypted photo bytes once revealed
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Encrypted octet stream
+        '409':
+          description: Photo is still developing
 components:
   securitySchemes:
     BearerAuth:
