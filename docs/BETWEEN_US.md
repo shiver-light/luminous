@@ -28,7 +28,13 @@
   - [BetweenUsComponents.kt](file:///Users/raymond/src/Luminous/android/app/src/main/kotlin/app/luminous/features/together/BetweenUsComponents.kt)
   - [BetweenUsScreens.kt](file:///Users/raymond/src/Luminous/android/app/src/main/kotlin/app/luminous/features/together/BetweenUsScreens.kt)
 
-## 4. 跨平台联调步骤（iPhone + Android）
+## 4. 当日加入、预约与双人选题规则
+- **绑定即关系**：绑定不扣快门、不锁题；双方均未核销、无已确认个人命题、无个人跨日待完成作品时，当天即可开始，否则展示「明天开始」，资格未知显示「等待确认」。
+- **共同日窗口**：按绑定双方确认的 IANA 时区计算左闭右开 `[startsAt, expiresAt)`（下一当地午夜，非固定 +24h），兼容夏令时与闰日。
+- **四种选题方式**：`共同三选一`（默认；严格同题分歧由 `deciderTurn` 决定且仅在作品完成后轮换）、`共同随机`、`自由拍摄`、`为你选题`（仅双人半格开放，提交互换并显示 `From L.`/`From R.`；锁题前零泄露）。
+- **防重抽与并发**：`together_daily_prompt_locks` 按 `(pairing_id, session_date)` 保留当日候选；`revision` 校验与事务锁行防止并发冲突。
+
+## 5. 跨平台联调步骤（iPhone + Android）
 1. 确保两端构建为 Debug 或 Staging（连接 `https://dev-api.shiverlight.date`），Release 构建仅连接 `https://api.shiverlight.date`。
 2. 在设备 A 打开「设置 → 彼此 → 创建邀请」，生成 8 位邀请码与本地二维码。
 3. 在设备 B 打开「设置 → 彼此 → 接受邀请」，扫描二维码或输入邀请码并确认绑定。

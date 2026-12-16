@@ -34,6 +34,10 @@ Managed via `golang-migrate` (`server/migrations/`):
   - `same_moment_windows`: Time-boxed same-moment capture windows (`id`, `pairing_id`, `initiator_user_id`, `prompt_title`, `status`, `expires_at`, `responded_by_user_id`, `created_at`, `matched_at`).
   - `shared_paper_boxes`: Shared Polaroid paper boxes with atomic remaining count (`id`, `pairing_id`, `creator_user_id`, `paper_id`, `total_count`, `remaining_count`, `created_at`, `updated_at`).
   - `delayed_letters`: Time-locked delayed letters sealed until `deliver_at` (`id`, `pairing_id`, `sender_user_id`, `recipient_user_id`, `body`, `photo_id`, `deliver_at`, `created_at`).
+- `000007_together_selection_scheduling.up.sql` / `.down.sql`:
+  - Extends `pairings` with `cadence_mode`, `pending_cadence_mode`, `decider_turn`.
+  - Extends `shared_sessions` with `revision`, `starts_at`, `selection_mode`, `schedule_kind`, eligibility & selection columns.
+  - Adds `together_daily_prompt_locks` (`PRIMARY KEY (pairing_id, session_date)`) to prevent re-rolling on cancel/re-invite.
 
 ## Connection Pool Defaults
 

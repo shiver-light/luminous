@@ -349,6 +349,76 @@ paths:
       responses:
         '200':
           description: Metrics exposition text
+
+  /api/v1/together/cadence:
+    get:
+      summary: Get active pairing cadence preference and deciderTurn
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cadence state
+    post:
+      summary: Propose or confirm two-sided cadence change
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Updated cadence state
+
+  /api/v1/sessions/together:
+    post:
+      summary: Create or join a same-day / scheduled Together session with IANA midnight window and daily prompt lock
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Together session created
+
+  /api/v1/sessions/{id}/eligibility:
+    post:
+      summary: Report caller eligibility for today without leaking personal state
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Updated session view
+
+  /api/v1/sessions/{id}/selection:
+    post:
+      summary: Submit single candidate choice (zero leak before lock; swap or deciderTurn conflict resolution)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Updated session view
+
+  /api/v1/sessions/{id}/cancel:
+    post:
+      summary: Cancel Together session before either partner shoots (preserves daily prompt lock)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cancelled session view
+
+  /api/v1/sessions/{id}/withdraw:
+    post:
+      summary: Withdraw unshot partner after other partner already shot (partner keeps personal work)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Withdrawn session view
+
+  /api/v1/sessions/{id}/together-shoot:
+    post:
+      summary: Record Together shot within [startsAt, expiresAt) window and rotate deciderTurn on conflict completion
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Updated session view
 components:
   securitySchemes:
     BearerAuth:
