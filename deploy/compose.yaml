@@ -64,7 +64,7 @@ services:
       PUBLIC_BASE_URL: ${LUMINOUS_PUBLIC_BASE_URL:-http://127.0.0.1:8080}
       LOG_LEVEL: ${LUMINOUS_LOG_LEVEL:-info}
     ports:
-      - "127.0.0.1:${HOST_HTTP_PORT:-8080}:8080"
+      - "${HOST_HTTP_BIND:-127.0.0.1}:${HOST_HTTP_PORT:-8080}:8080"
     volumes:
       - ${DATA_ROOT:-/Users/raymond/LuminousServer}/photos:/data/photos
       - ${DATA_ROOT:-/Users/raymond/LuminousServer}/logs:/data/logs
