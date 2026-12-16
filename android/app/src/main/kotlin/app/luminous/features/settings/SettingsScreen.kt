@@ -41,6 +41,7 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenServerConnection: () -> Unit = {},
+    onOpenPairingDebug: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -222,6 +223,12 @@ fun SettingsScreen(
                 title = "服务器连接",
                 subtitle = "开发者选项 · Local / Cloudflare Tunnel 连通性测试（仅 Debug 可见）",
                 onClick = onOpenServerConnection,
+            )
+            LuminousDivider(subtle = true)
+            LuminousSettingsRow(
+                title = "设备身份与双人绑定",
+                subtitle = "Phase 3 · 匿名设备认证、邀请码与二维码绑定调试（仅 Debug 可见）",
+                onClick = onOpenPairingDebug,
             )
         }
 

@@ -47,6 +47,10 @@ sealed interface LuminousRoute {
         override val route: String = "server_connection"
     }
 
+    data object PairingDebug : LuminousRoute {
+        override val route: String = "pairing_debug"
+    }
+
     data class PhotoDetail(val dayKey: String) : LuminousRoute {
         override val route: String = routeFor(dayKey)
 

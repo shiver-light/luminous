@@ -37,6 +37,7 @@ import app.luminous.features.photodetail.PhotoDetailScreen
 import app.luminous.features.photodetail.PhotoDetailViewModel
 import app.luminous.BuildConfig
 import app.luminous.features.settings.AboutLuminousScreen
+import app.luminous.features.settings.PairingDebugScreen
 import app.luminous.features.settings.ServerConnectionScreen
 import app.luminous.features.settings.AppearanceScreen
 import app.luminous.features.settings.InspirationModeScreen
@@ -159,6 +160,11 @@ fun LuminousNavHost(
                                 navController.navigate(LuminousRoute.ServerConnection.route)
                             }
                         },
+                        onOpenPairingDebug = {
+                            if (BuildConfig.DEBUG) {
+                                navController.navigate(LuminousRoute.PairingDebug.route)
+                            }
+                        },
                     )
                 }
                 composable(LuminousRoute.Appearance.route) {
@@ -205,6 +211,11 @@ fun LuminousNavHost(
                 if (BuildConfig.DEBUG) {
                     composable(LuminousRoute.ServerConnection.route) {
                         ServerConnectionScreen(
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(LuminousRoute.PairingDebug.route) {
+                        PairingDebugScreen(
                             onBack = { navController.popBackStack() },
                         )
                     }
