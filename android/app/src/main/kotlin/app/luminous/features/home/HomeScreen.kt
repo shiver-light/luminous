@@ -44,6 +44,8 @@ import app.luminous.core.acrosstime.CaptureFormat
 import app.luminous.core.acrosstime.PairedPrompt
 import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.shutter.ShutterState
+import app.luminous.core.together.TogetherCaptureMode
+import app.luminous.core.together.TogetherCoordinator
 import app.luminous.designsystem.ChromaMicroSwatch
 import app.luminous.designsystem.LuminousButton
 import app.luminous.designsystem.LuminousConfirmationDialog
@@ -66,11 +68,14 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    togetherCoordinator: TogetherCoordinator? = null,
     onOpenCamera: () -> Unit,
     onOpenPhotoDetail: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenBetweenUs: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val togetherState = togetherCoordinator?.uiState?.collectAsStateWithLifecycle()?.value
     val colors = LuminousTheme.colors
     val metrics = LuminousTheme.metrics
     val variant = LuminousTheme.appearance.layoutVariant
@@ -435,6 +440,7 @@ fun HomeScreen(
             isFormatLocked = state.isFormatLocked,
             hasUnfinishedWork = state.activeAcrossTimeWork != null,
             onSelect = { format ->
+                togetherCoordinator?.setTogetherScope(false)
                 viewModel.selectCaptureFormat(format)
                 showFormatSheet = false
             },
@@ -445,6 +451,22 @@ fun HomeScreen(
                 }
             } else {
                 null
+            },
+            isPaired = togetherState?.isPaired == true,
+            isTogetherScope = togetherState?.isTogetherScope == true,
+            selectedTogetherMode = togetherState?.selectedMode ?: TogetherCaptureMode.TWO_HALVES,
+            onSelectTogetherScope = { togetherCoordinator?.setTogetherScope(it) },
+            onSelectTogetherMode = { mode ->
+                togetherCoordinator?.setTogetherScope(true)
+                togetherCoordinator?.selectMode(mode)
+                viewModel.selectCaptureFormat(
+                    if (mode == TogetherCaptureMode.TWO_HALVES) CaptureFormat.HALF_FRAME else CaptureFormat.SINGLE,
+                )
+                showFormatSheet = false
+            },
+            onInvitePartner = {
+                showFormatSheet = false
+                onOpenBetweenUs()
             },
             onDismiss = { showFormatSheet = false },
         )

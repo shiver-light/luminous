@@ -87,18 +87,22 @@ fun LuminousNavHost(
                     val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory(container))
                     HomeScreen(
                         viewModel = homeViewModel,
+                        togetherCoordinator = container.togetherCoordinator,
                         onOpenCamera = { navController.navigate(LuminousRoute.Camera.route) },
                         onOpenPhotoDetail = { dayKey ->
                             navController.navigate(LuminousRoute.PhotoDetail.routeFor(dayKey))
                         },
                         onOpenSettings = { navController.navigate(LuminousRoute.Settings.route) },
+                        onOpenBetweenUs = { navController.navigate(LuminousRoute.BetweenUs.route) },
                     )
                 }
                 composable(LuminousRoute.Camera.route) {
                     val cameraViewModel: CameraViewModel = viewModel(factory = CameraViewModel.Factory(container))
                     CameraScreen(
                         viewModel = cameraViewModel,
+                        togetherCoordinator = container.togetherCoordinator,
                         onReturn = { navController.popBackStack() },
+                        onOpenBetweenUs = { navController.navigate(LuminousRoute.BetweenUs.route) },
                     )
                 }
                 composable(LuminousRoute.Journal.route) {

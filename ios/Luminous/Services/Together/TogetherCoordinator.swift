@@ -13,6 +13,7 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
+    @Published var isTogetherScope: Bool = false
     @Published var selectedMode: TogetherCaptureMode = .twoHalves
     @Published var displayName: String = "L."
     @Published var isBusy: Bool = false

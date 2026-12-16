@@ -90,6 +90,8 @@ import app.luminous.core.seasonal.TemperatureSource
 import app.luminous.core.sensors.DeviceOrientationObserver
 import app.luminous.core.sensors.MomentLocationProvider
 import app.luminous.core.sensors.MotionLevelMonitor
+import app.luminous.core.together.TogetherCaptureMode
+import app.luminous.core.together.TogetherCoordinator
 import app.luminous.designsystem.LuminousCameraColors
 import app.luminous.designsystem.LuminousMotion
 import app.luminous.designsystem.LuminousRadius
@@ -105,12 +107,15 @@ import kotlin.math.roundToInt
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
+    togetherCoordinator: TogetherCoordinator? = null,
     onReturn: () -> Unit,
+    onOpenBetweenUs: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptics = LocalHapticFeedback.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val togetherState = togetherCoordinator?.uiState?.collectAsStateWithLifecycle()?.value
 
     val controller = remember { CameraXController(context) }
     val cameraState by controller.cameraState.collectAsStateWithLifecycle()
@@ -756,6 +761,7 @@ fun CameraScreen(
             isFormatLocked = state.isFormatLocked,
             hasUnfinishedWork = state.activeAcrossTimeWork != null,
             onSelect = { format ->
+                togetherCoordinator?.setTogetherScope(false)
                 viewModel.selectCaptureFormat(format)
                 showFormatSheet = false
             },
@@ -766,6 +772,22 @@ fun CameraScreen(
                 }
             } else {
                 null
+            },
+            isPaired = togetherState?.isPaired == true,
+            isTogetherScope = togetherState?.isTogetherScope == true,
+            selectedTogetherMode = togetherState?.selectedMode ?: TogetherCaptureMode.TWO_HALVES,
+            onSelectTogetherScope = { togetherCoordinator?.setTogetherScope(it) },
+            onSelectTogetherMode = { mode ->
+                togetherCoordinator?.setTogetherScope(true)
+                togetherCoordinator?.selectMode(mode)
+                viewModel.selectCaptureFormat(
+                    if (mode == TogetherCaptureMode.TWO_HALVES) CaptureFormat.HALF_FRAME else CaptureFormat.SINGLE,
+                )
+                showFormatSheet = false
+            },
+            onInvitePartner = {
+                showFormatSheet = false
+                onOpenBetweenUs()
             },
             onDismiss = { showFormatSheet = false },
         )

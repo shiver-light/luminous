@@ -34,6 +34,7 @@ data class TogetherUiState(
     val sharedArtworks: List<SharedArtworkPayload> = emptyList(),
     val syncTasks: List<PhotoSyncTask> = emptyList(),
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
+    val isTogetherScope: Boolean = false,
     val selectedMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
     val displayName: String = "L.",
     val currentUserId: String? = null,
@@ -96,6 +97,10 @@ class TogetherCoordinator(
 
     fun selectMode(mode: TogetherCaptureMode) {
         _uiState.update { it.copy(selectedMode = mode) }
+    }
+
+    fun setTogetherScope(enabled: Boolean) {
+        _uiState.update { it.copy(isTogetherScope = enabled) }
     }
 
     fun updateDisplayName(name: String) {

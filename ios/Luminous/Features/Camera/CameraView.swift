@@ -73,12 +73,25 @@ struct CameraView: View {
         }
         .sheet(isPresented: $showingFormatSheet) {
             if let viewModel {
+                let together = TogetherCoordinator.shared
                 CaptureFormatSheet(
                     selectedFormat: viewModel.captureFormat,
                     isFormatLocked: viewModel.isFormatLocked,
                     hasUnfinishedWork: viewModel.activeAcrossTimeWork != nil && viewModel.activeAcrossTimeWork?.secondCapture == nil,
-                    onSelect: { viewModel.selectCaptureFormat($0) },
-                    onFinalizeUnfinished: { showingFinalizeConfirm = true }
+                    onSelect: {
+                        together.isTogetherScope = false
+                        viewModel.selectCaptureFormat($0)
+                    },
+                    onFinalizeUnfinished: { showingFinalizeConfirm = true },
+                    isPaired: together.isPaired,
+                    isTogetherScope: together.isTogetherScope,
+                    selectedTogetherMode: together.selectedMode,
+                    onSelectTogetherScope: { together.isTogetherScope = $0 },
+                    onSelectTogetherMode: { mode in
+                        together.isTogetherScope = true
+                        together.selectedMode = mode
+                        viewModel.selectCaptureFormat(mode == .twoHalves ? .halfFrame : .single)
+                    }
                 )
             }
         }

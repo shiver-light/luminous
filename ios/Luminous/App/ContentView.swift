@@ -158,6 +158,7 @@ private struct InspirationScreen: View {
     @State private var candidateToConfirm: PhotoPrompt?
     @State private var pairedCandidateToConfirm: PairedPrompt?
     @State private var showFormatSheet = false
+    @State private var showBetweenUsSheet = false
     @State private var showFinalizeUnfinishedConfirm = false
     @State private var navigateToTodayDetail = false
 
@@ -275,20 +276,42 @@ private struct InspirationScreen: View {
             }
         }
         .sheet(isPresented: $showFormatSheet) {
+            let together = TogetherCoordinator.shared
             CaptureFormatSheet(
                 selectedFormat: viewModel?.captureFormat ?? .single,
                 isFormatLocked: viewModel?.isFormatLocked ?? false,
                 hasUnfinishedWork: viewModel?.activeAcrossTimeWork != nil,
                 onSelect: { format in
+                    together.isTogetherScope = false
                     Task { await viewModel?.selectCaptureFormat(format) }
                     showFormatSheet = false
                 },
                 onFinalizeUnfinished: viewModel?.activeAcrossTimeWork != nil ? {
                     showFormatSheet = false
                     showFinalizeUnfinishedConfirm = true
-                } : nil
+                } : nil,
+                isPaired: together.isPaired,
+                isTogetherScope: together.isTogetherScope,
+                selectedTogetherMode: together.selectedMode,
+                onSelectTogetherScope: { together.isTogetherScope = $0 },
+                onSelectTogetherMode: { mode in
+                    together.isTogetherScope = true
+                    together.selectedMode = mode
+                    let mapped: CaptureFormat = (mode == .twoHalves) ? .halfFrame : .single
+                    Task { await viewModel?.selectCaptureFormat(mapped) }
+                    showFormatSheet = false
+                },
+                onInvitePartner: {
+                    showFormatSheet = false
+                    showBetweenUsSheet = true
+                }
             )
             .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showBetweenUsSheet) {
+            NavigationStack {
+                BetweenUsEntryView(coordinator: TogetherCoordinator.shared)
+            }
         }
         .confirmationDialog("保留这一张？", isPresented: $showFinalizeUnfinishedConfirm) {
             Button("保留为单幅") {
