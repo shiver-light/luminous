@@ -1,0 +1,24 @@
+name: luminous
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2024.12.2
+    container_name: luminous-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token-file /run/secrets/cloudflare_tunnel_token
+    secrets:
+      - cloudflare_tunnel_token
+    networks:
+      - frontend
+    depends_on:
+      api:
+        condition: service_healthy
+
+secrets:
+  cloudflare_tunnel_token:
+    file: ${DATA_ROOT:-/Users/raymond/LuminousServer}/secrets/cloudflare_tunnel_token
+
+networks:
+  frontend:
+    external: true
+    name: luminous_frontend

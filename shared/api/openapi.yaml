@@ -1,0 +1,172 @@
+openapi: 3.0.3
+info:
+  title: Luminous API
+  version: 0.1.0
+  description: |
+    Luminous (灵光摄影) server infrastructure API (Phase 1 & Phase 2).
+    Core photography, daily shutter, Across Time, and CHROMA remain Local First.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local macOS development server
+  - url: https://dev-api.shiverlight.date
+    description: Staging API via Cloudflare Tunnel
+  - url: https://api.shiverlight.date
+    description: Production API (reserved)
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Server process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: luminous
+  /ready:
+    get:
+      summary: Readiness probe (database, migrations, storage)
+      responses:
+        '200':
+          description: Dependencies are ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        '503':
+          description: Dependencies are not ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: not_ready
+  /api/v1/version:
+    get:
+      summary: Server version and API metadata
+      responses:
+        '200':
+          description: Version envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionResponseEnvelope'
+  /api/v1/ping:
+    get:
+      summary: Connectivity ping
+      responses:
+        '200':
+          description: Pong envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PingResponseEnvelope'
+  /api/v1/time:
+    get:
+      summary: Authoritative UTC server time
+      responses:
+        '200':
+          description: Time envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeResponseEnvelope'
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code:
+          type: integer
+          example: 10404
+        message:
+          type: string
+          example: not_found
+        requestId:
+          type: string
+    VersionPayload:
+      type: object
+      required: [service, version, apiVersion, serverTime]
+      properties:
+        service:
+          type: string
+          example: luminous
+        version:
+          type: string
+          example: 0.1.0
+        apiVersion:
+          type: string
+          example: v1
+        serverTime:
+          type: string
+          format: date-time
+    VersionResponseEnvelope:
+      type: object
+      required: [code, data, requestId]
+      properties:
+        code:
+          type: integer
+          example: 0
+        data:
+          $ref: '#/components/schemas/VersionPayload'
+        requestId:
+          type: string
+    PingPayload:
+      type: object
+      required: [message, serverTime]
+      properties:
+        message:
+          type: string
+          example: pong
+        serverTime:
+          type: string
+          format: date-time
+    PingResponseEnvelope:
+      type: object
+      required: [code, data, requestId]
+      properties:
+        code:
+          type: integer
+          example: 0
+        data:
+          $ref: '#/components/schemas/PingPayload'
+        requestId:
+          type: string
+    TimePayload:
+      type: object
+      required: [unixMillis, utc]
+      properties:
+        unixMillis:
+          type: integer
+          format: int64
+        utc:
+          type: string
+          format: date-time
+    TimeResponseEnvelope:
+      type: object
+      required: [code, data, requestId]
+      properties:
+        code:
+          type: integer
+          example: 0
+        data:
+          $ref: '#/components/schemas/TimePayload'
+        requestId:
+          type: string

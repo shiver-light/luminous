@@ -1,0 +1,86 @@
+name: luminous
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: luminous-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-luminous}
+      POSTGRES_USER: ${POSTGRES_USER:-luminous}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TZ: UTC
+    volumes:
+      - ${DATA_ROOT:-/Users/raymond/LuminousServer}/postgres:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-luminous} -d ${POSTGRES_DB:-luminous}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    container_name: luminous-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../server/migrations:/migrations:ro
+    networks:
+      - backend
+    command:
+      [
+        "-path", "/migrations",
+        "-database", "postgres://${POSTGRES_USER:-luminous}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-luminous}?sslmode=disable",
+        "up"
+      ]
+    restart: "no"
+
+  api:
+    build:
+      context: ../server
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${LUMINOUS_VERSION:-0.1.0}
+    image: luminous-api:${LUMINOUS_VERSION:-0.1.0}
+    container_name: luminous-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${LUMINOUS_ENV:-development}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-luminous}
+      DB_USER: ${POSTGRES_USER:-luminous}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      STORAGE_ROOT: /data/photos
+      PUBLIC_BASE_URL: ${LUMINOUS_PUBLIC_BASE_URL:-http://127.0.0.1:8080}
+      LOG_LEVEL: ${LUMINOUS_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${HOST_HTTP_PORT:-8080}:8080"
+    volumes:
+      - ${DATA_ROOT:-/Users/raymond/LuminousServer}/photos:/data/photos
+      - ${DATA_ROOT:-/Users/raymond/LuminousServer}/logs:/data/logs
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/luminous", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+networks:
+  frontend:
+    name: luminous_frontend
+  backend:
+    name: luminous_backend
+    internal: true
