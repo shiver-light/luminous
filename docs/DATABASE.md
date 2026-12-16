@@ -14,6 +14,12 @@ Managed via `golang-migrate` (`server/migrations/`):
 - `000001_init_system_metadata.up.sql` / `.down.sql`:
   - Creates `system_metadata` (`key VARCHAR(128) PRIMARY KEY`, `value TEXT NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`).
   - Seeds `schema_baseline = phase1_phase2`.
+- `000002_phase3_identity_pairing.up.sql` / `.down.sql`:
+  - `users`: Anonymous user records (`id UUID PRIMARY KEY`, `status`, `created_at`, `updated_at`).
+  - `devices`: Per-device ECDSA P-256 SPKI public keys (`id`, `user_id`, `platform`, `device_name`, `public_key`).
+  - `auth_challenges`: Single-use nonces for device signature verification (`id`, `device_id`, `nonce`, `expires_at`, `consumed_at`).
+  - `auth_sessions`: Refresh token SHA-256 hashes with rotation & revocation (`id`, `user_id`, `device_id`, `refresh_token_hash`, `expires_at`, `revoked_at`).
+  - `pairings`: Two-person pairing lifecycle (`id`, `user_a_id`, `user_b_id`, `invite_code`, `status`, `expires_at`, `paired_at`, `dissolved_at`).
 
 ## Connection Pool Defaults
 

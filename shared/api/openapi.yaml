@@ -87,7 +87,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TimeResponseEnvelope'
+  /api/v1/auth/register:
+    post:
+      summary: Register anonymous user and P-256 device identity
+      responses:
+        '201':
+          description: Created anonymous session
+  /api/v1/auth/challenge:
+    post:
+      summary: Request single-use device signature challenge nonce
+      responses:
+        '200':
+          description: Challenge issued
+  /api/v1/auth/verify:
+    post:
+      summary: Verify ECDSA P-256 signature and issue session tokens
+      responses:
+        '200':
+          description: Session issued
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate refresh token and issue fresh access token
+      responses:
+        '200':
+          description: Session refreshed
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke active session
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session revoked
+  /api/v1/auth/me:
+    get:
+      summary: Get current authenticated device identity
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authenticated identity
+  /api/v1/pairing/status:
+    get:
+      summary: Get current pending or active pairing status
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Pairing status
+  /api/v1/pairing/invite:
+    post:
+      summary: Create 8-character invite code and QR payload
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Invite created
+  /api/v1/pairing/join:
+    post:
+      summary: Join an existing pairing invite
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Pairing activated
+  /api/v1/pairing/dissolve:
+    post:
+      summary: Dissolve active or pending pairing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Pairing dissolved
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: HMAC-SHA256
   schemas:
     ErrorResponse:
       type: object
