@@ -17,6 +17,7 @@ import app.luminous.core.storage.UserPreferencesRepository
 import app.luminous.core.storage.db.LuminousDatabase
 import app.luminous.core.time.DayKeyProvider
 import app.luminous.core.time.SystemClock
+import app.luminous.core.together.TogetherCoordinator
 import app.luminous.features.journal.TimeExceptionContentStore
 import app.luminous.models.PhotoPrompt
 import java.io.File
@@ -99,5 +100,9 @@ class LuminousAppContainer(context: Context) {
             catalogProvider = { catalogSnapshot },
             todayKeyProvider = { dayKeys.key(clock.now()) },
         )
+    }
+
+    val togetherCoordinator: TogetherCoordinator by lazy {
+        TogetherCoordinator(appContext)
     }
 }

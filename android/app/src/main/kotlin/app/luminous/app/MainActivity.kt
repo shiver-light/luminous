@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import app.luminous.core.storage.UserSettings
 import app.luminous.designsystem.LuminousAppearance
 import app.luminous.designsystem.LuminousTheme
@@ -21,6 +23,13 @@ import app.luminous.navigation.LuminousNavHost
 class MainActivity : ComponentActivity() {
     private val container by lazy { LuminousAppContainer(applicationContext) }
     private var isCameraRoute by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            container.togetherCoordinator.refreshOnForeground()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

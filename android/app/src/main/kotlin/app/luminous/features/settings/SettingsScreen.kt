@@ -14,7 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import app.luminous.core.together.TogetherCoordinator
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,9 +36,12 @@ import app.luminous.designsystem.LuminousTypography
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    togetherCoordinator: TogetherCoordinator? = null,
     onBack: () -> Unit,
     onOpenAppearance: () -> Unit = {},
     onOpenInspirationMode: () -> Unit = {},
+    onOpenBetweenUs: () -> Unit = {},
+    onOpenSharedPrivacy: () -> Unit = {},
     onOpenSeasonalDevelopment: () -> Unit = {},
     onOpenMomentArchiveSettings: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
@@ -99,10 +105,44 @@ fun SettingsScreen(
             onClick = onOpenInspirationMode,
         )
 
+        if (togetherCoordinator != null) {
+            val togetherState by togetherCoordinator.uiState.collectAsStateWithLifecycle()
+            val scope = rememberCoroutineScope()
+            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+            LuminousSectionHeader(number = "02", englishTitle = "BETWEEN US")
+            LuminousSettingsRow(
+                title = "拍摄伙伴",
+                subtitle = if (togetherState.isPaired) "彼此共同摄影已连接" else "想和你一起记录世界",
+                trailingValue = if (togetherState.isPaired) togetherState.partnerDisplayInitial else "未连接",
+                onClick = onOpenBetweenUs,
+            )
+            if (togetherState.isPaired) {
+                LuminousDivider()
+                LuminousSettingsRow(
+                    title = "共同摄影提醒",
+                    subtitle = "对方完成拍摄或作品显影时提醒",
+                    trailing = {
+                        LuminousSwitch(
+                            checked = togetherState.privacySettings.sharedReminderEnabled,
+                            onCheckedChange = { enabled ->
+                                scope.launch { togetherCoordinator.toggleSharedReminder(enabled) }
+                            },
+                        )
+                    },
+                )
+                LuminousDivider()
+                LuminousSettingsRow(
+                    title = "共享信息",
+                    subtitle = "仅同步必要作品信息",
+                    onClick = onOpenSharedPrivacy,
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-        // 02 / DEVELOPMENT
-        LuminousSectionHeader(number = "02", englishTitle = "DEVELOPMENT")
+        // 03 / DEVELOPMENT
+        LuminousSectionHeader(number = "03", englishTitle = "DEVELOPMENT")
         val isDelayed = state.settings.developmentMode == DevelopmentMode.DELAYED
         LuminousSettingsRow(
             title = "延迟显影",

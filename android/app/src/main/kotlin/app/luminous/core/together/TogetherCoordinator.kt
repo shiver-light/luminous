@@ -1,0 +1,378 @@
+package app.luminous.core.together
+
+import android.content.Context
+import app.luminous.core.album.SharedAlbumService
+import app.luminous.core.album.SharedArtworkPayload
+import app.luminous.core.auth.DeviceIdentityStore
+import app.luminous.core.auth.IdentityManager
+import app.luminous.core.auth.KeystoreCredentialStorage
+import app.luminous.core.network.ApiClient
+import app.luminous.core.network.ApiConfiguration
+import app.luminous.core.network.ApiException
+import app.luminous.core.pairing.PairingService
+import app.luminous.core.pairing.PairingStatusPayload
+import app.luminous.core.photosync.PhotoSyncService
+import app.luminous.core.photosync.SharedPhotoPayload
+import app.luminous.core.session.SharedSessionPayload
+import app.luminous.core.session.SharedSessionService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+data class TogetherUiState(
+    val relationshipState: BetweenUsRelationshipState = BetweenUsRelationshipState.UNREGISTERED,
+    val pairingStatus: PairingStatusPayload? = null,
+    val currentSession: SharedSessionPayload? = null,
+    val sessionPhotos: List<SharedPhotoPayload> = emptyList(),
+    val sharedArtworks: List<SharedArtworkPayload> = emptyList(),
+    val syncTasks: List<PhotoSyncTask> = emptyList(),
+    val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
+    val selectedMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
+    val displayName: String = "L.",
+    val currentUserId: String? = null,
+    val isBusy: Boolean = false,
+    val errorMessage: String? = null,
+) {
+    val isPaired: Boolean
+        get() = relationshipState == BetweenUsRelationshipState.PAIRED && pairingStatus?.status == "active"
+
+    val partnerDisplayInitial: String
+        get() = "R."
+}
+
+class TogetherCoordinator(
+    context: Context,
+    configuration: ApiConfiguration = ApiConfiguration(),
+) {
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("between_us_state", Context.MODE_PRIVATE)
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    val apiClient = ApiClient(configuration)
+    private val credentialStorage = KeystoreCredentialStorage(appContext)
+    private val identityStore = DeviceIdentityStore(credentialStorage)
+    val identityManager = IdentityManager(apiClient, identityStore, credentialStorage)
+    val pairingService = PairingService(apiClient, identityStore)
+    val sessionService = SharedSessionService(apiClient, identityStore)
+    val photoSyncService = PhotoSyncService(apiClient, identityStore)
+    val albumService = SharedAlbumService(apiClient, identityStore)
+    val syncQueue = PhotoSyncQueue(appContext.filesDir, json)
+
+    private val _uiState = MutableStateFlow(loadInitialState())
+    val uiState: StateFlow<TogetherUiState> = _uiState.asStateFlow()
+
+    private fun loadInitialState(): TogetherUiState {
+        val cachedPairing = prefs.getString("cached_pairing_json", null)?.let { raw ->
+            runCatching { json.decodeFromString<PairingStatusPayload>(raw) }.getOrNull()
+        }
+        val privacy = prefs.getString("privacy_settings_json", null)?.let { raw ->
+            runCatching { json.decodeFromString<TogetherPrivacySettings>(raw) }.getOrNull()
+        } ?: TogetherPrivacySettings()
+        val session = identityManager.currentSession()
+        val relState = when (cachedPairing?.status) {
+            "active" -> BetweenUsRelationshipState.PAIRED
+            "pending" -> BetweenUsRelationshipState.INVITATION_PENDING
+            "dissolved", "none" -> BetweenUsRelationshipState.UNPAIRED
+            else -> if (session != null) BetweenUsRelationshipState.UNPAIRED else BetweenUsRelationshipState.UNREGISTERED
+        }
+        return TogetherUiState(
+            relationshipState = relState,
+            pairingStatus = cachedPairing,
+            privacySettings = privacy,
+            displayName = identityManager.displayName(),
+            currentUserId = session?.userId,
+        )
+    }
+
+    fun selectMode(mode: TogetherCaptureMode) {
+        _uiState.update { it.copy(selectedMode = mode) }
+    }
+
+    fun updateDisplayName(name: String) {
+        identityManager.updateDisplayName(name)
+        _uiState.update { it.copy(displayName = identityManager.displayName()) }
+    }
+
+    fun savePrivacySettings(updated: TogetherPrivacySettings) {
+        prefs.edit().putString("privacy_settings_json", json.encodeToString(updated)).apply()
+        _uiState.update { it.copy(privacySettings = updated) }
+    }
+
+    suspend fun toggleSharedReminder(enabled: Boolean, fcmToken: String? = null) {
+        val next = _uiState.value.privacySettings.copy(sharedReminderEnabled = enabled)
+        savePrivacySettings(next)
+        if (identityManager.currentSession() == null) return
+        if (enabled && !fcmToken.isNullOrBlank()) {
+            runCatching {
+                identityManager.validAccessToken()
+                albumService.registerFcmToken(fcmToken)
+            }
+        } else if (!enabled) {
+            runCatching {
+                identityManager.validAccessToken()
+                albumService.disablePushToken()
+            }
+        }
+    }
+
+    suspend fun refreshOnForeground() {
+        if (identityManager.currentSession() == null) return
+        refreshAll()
+    }
+
+    suspend fun enableBetweenUsAndRefresh() {
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        try {
+            val auth = identityManager.ensureAuthenticated()
+            _uiState.update { it.copy(currentUserId = auth.userId, displayName = identityManager.displayName()) }
+            refreshAll()
+        } catch (ex: Exception) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = ex.message,
+                    relationshipState = if (it.relationshipState == BetweenUsRelationshipState.UNREGISTERED) {
+                        BetweenUsRelationshipState.RECOVERABLE_ERROR
+                    } else {
+                        it.relationshipState
+                    },
+                )
+            }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun refreshAll() {
+        try {
+            val auth = identityManager.ensureAuthenticated()
+            val status = pairingService.fetchStatus()
+            applyPairingStatus(status, auth.userId)
+            if (status.status == "active") {
+                val today = LocalDate.now().toString()
+                val session = sessionService.fetchCurrent(today)
+                val photos = if (session != null) {
+                    runCatching { photoSyncService.listSessionPhotos(session.sessionId) }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+                val tasks = if (session != null) {
+                    val key = sessionSymmetricKey(session.sessionId, session.pairingId)
+                    syncQueue.processPending(photoSyncService, key)
+                } else {
+                    syncQueue.allTasks()
+                }
+                val artworks = runCatching { albumService.syncArtworks(null, 50).items }.getOrDefault(emptyList())
+                _uiState.update {
+                    it.copy(
+                        currentSession = session,
+                        sessionPhotos = photos,
+                        syncTasks = tasks,
+                        sharedArtworks = artworks,
+                        errorMessage = null,
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        currentSession = null,
+                        sessionPhotos = emptyList(),
+                        syncTasks = syncQueue.allTasks(),
+                    )
+                }
+            }
+        } catch (ex: ApiException) {
+            val msg = when (ex) {
+                is ApiException.Offline, is ApiException.Timeout, is ApiException.TlsError, is ApiException.Transport ->
+                    "当前离线，已保留本地状态"
+                else -> ex.message
+            }
+            _uiState.update { it.copy(errorMessage = msg) }
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+        }
+    }
+
+    suspend fun createInvitation() {
+        _uiState.update {
+            it.copy(isBusy = true, errorMessage = null, relationshipState = BetweenUsRelationshipState.CREATING_INVITATION)
+        }
+        try {
+            val auth = identityManager.ensureAuthenticated()
+            val invite = pairingService.createInvite()
+            applyPairingStatus(invite, auth.userId)
+        } catch (ex: Exception) {
+            _uiState.update {
+                it.copy(errorMessage = ex.message, relationshipState = BetweenUsRelationshipState.UNPAIRED)
+            }
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun acceptInvitation(codeOrQr: String): Boolean {
+        _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+        return try {
+            val auth = identityManager.ensureAuthenticated()
+            val joined = pairingService.join(codeOrQr)
+            applyPairingStatus(joined, auth.userId)
+            refreshAll()
+            joined.status == "active"
+        } catch (ex: Exception) {
+            _uiState.update { it.copy(errorMessage = ex.message) }
+            false
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun dissolvePairing(): Boolean {
+        _uiState.update {
+            it.copy(isBusy = true, errorMessage = null, relationshipState = BetweenUsRelationshipState.UNPAIRING)
+        }
+        return try {
+            identityManager.validAccessToken()
+            val dissolved = pairingService.dissolve()
+            syncQueue.cancelActiveTasks()
+            applyPairingStatus(dissolved, _uiState.value.currentUserId)
+            _uiState.update {
+                it.copy(
+                    currentSession = null,
+                    sessionPhotos = emptyList(),
+                    syncTasks = syncQueue.allTasks(),
+                )
+            }
+            true
+        } catch (ex: Exception) {
+            _uiState.update {
+                it.copy(
+                    relationshipState = BetweenUsRelationshipState.PAIRED,
+                    errorMessage = "解除绑定未能完成：${ex.message}",
+                )
+            }
+            false
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
+        }
+    }
+
+    suspend fun ensureTodaySession(
+        promptId: String,
+        promptTitle: String,
+        promptType: String,
+        sharedSeed: Long,
+    ): SharedSessionPayload {
+        val auth = identityManager.ensureAuthenticated()
+        val today = LocalDate.now().toString()
+        val existing = sessionService.fetchCurrent(today)
+        if (existing != null) {
+            val session = if (existing.status == "waiting_partner" && existing.initiatorUserId != auth.userId) {
+                sessionService.joinSession(existing.sessionId, ZoneId.systemDefault().id)
+            } else {
+                existing
+            }
+            _uiState.update { it.copy(currentSession = session) }
+            return session
+        }
+        val created = sessionService.createSession(
+            sessionDate = today,
+            timezone = ZoneId.systemDefault().id,
+            promptId = promptId,
+            promptTitle = promptTitle,
+            promptType = promptType,
+            captureFormat = _uiState.value.selectedMode.wireCaptureFormat,
+            sharedSeed = sharedSeed,
+        )
+        _uiState.update { it.copy(currentSession = created) }
+        return created
+    }
+
+    suspend fun recordLocalTogetherShot(
+        session: SharedSessionPayload,
+        localCaptureId: String,
+        sanitizedJpeg: ByteArray,
+        revealDelaySeconds: Int?,
+    ) {
+        val uid = _uiState.value.currentUserId
+        val slot = if (session.captureFormat == "halfFrame") {
+            if (session.initiatorUserId == uid) "left" else "right"
+        } else {
+            null
+        }
+        syncQueue.enqueue(session.sessionId, localCaptureId, sanitizedJpeg, slot, revealDelaySeconds)
+        runCatching {
+            val updated = sessionService.recordShot(session.sessionId, LocalDate.now().toString())
+            _uiState.update { it.copy(currentSession = updated) }
+        }
+        val key = sessionSymmetricKey(session.sessionId, session.pairingId)
+        val tasks = syncQueue.processPending(photoSyncService, key)
+        val photos = runCatching { photoSyncService.listSessionPhotos(session.sessionId) }.getOrDefault(_uiState.value.sessionPhotos)
+        _uiState.update { it.copy(syncTasks = tasks, sessionPhotos = photos) }
+    }
+
+    fun isRevealAllowed(session: SharedSessionPayload, photos: List<SharedPhotoPayload>, now: Instant = Instant.now()): Boolean {
+        if (session.userAShotAt == null || session.userBShotAt == null) return false
+        if (photos.isEmpty()) return false
+        return photos.all { photo ->
+            if (!photo.downloadAllowed) return@all false
+            val revealAt = runCatching { Instant.parse(photo.revealAt) }.getOrNull() ?: return@all false
+            !revealAt.isAfter(now)
+        }
+    }
+
+    fun sessionUiState(): TogetherSessionUiState {
+        val state = _uiState.value
+        val session = state.currentSession ?: return TogetherSessionUiState.IDLE
+        if (session.status == "expired") return TogetherSessionUiState.CANCELLED
+        val isInitiator = session.initiatorUserId == state.currentUserId
+        val myShot = if (isInitiator) session.userAShotAt else session.userBShotAt
+        val partnerShot = if (isInitiator) session.userBShotAt else session.userAShotAt
+        val hasFailed = state.syncTasks.any {
+            it.sessionId == session.sessionId &&
+                (it.state == PhotoSyncTaskState.FAILED || it.state == PhotoSyncTaskState.RETRY_SCHEDULED)
+        }
+        val hasPending = state.syncTasks.any {
+            it.sessionId == session.sessionId &&
+                it.state != PhotoSyncTaskState.COMPLETED && it.state != PhotoSyncTaskState.CANCELLED
+        }
+        return when {
+            hasFailed -> TogetherSessionUiState.SYNC_FAILED
+            hasPending -> TogetherSessionUiState.UPLOADING
+            myShot != null && partnerShot == null -> TogetherSessionUiState.WAITING_FOR_PARTNER
+            myShot != null && partnerShot != null ->
+                if (isRevealAllowed(session, state.sessionPhotos)) TogetherSessionUiState.READY_TO_REVEAL else TogetherSessionUiState.DEVELOPING
+            session.status == "waiting_partner" -> TogetherSessionUiState.AWAITING_PARTNER
+            else -> TogetherSessionUiState.ACTIVE
+        }
+    }
+
+    private fun applyPairingStatus(payload: PairingStatusPayload, userId: String?) {
+        prefs.edit().putString("cached_pairing_json", json.encodeToString(payload)).apply()
+        val relState = when (payload.status) {
+            "active" -> BetweenUsRelationshipState.PAIRED
+            "pending" -> BetweenUsRelationshipState.INVITATION_PENDING
+            "none", "dissolved" -> BetweenUsRelationshipState.UNPAIRED
+            else -> BetweenUsRelationshipState.UNPAIRED
+        }
+        _uiState.update {
+            it.copy(
+                relationshipState = relState,
+                pairingStatus = payload,
+                currentUserId = userId ?: it.currentUserId,
+            )
+        }
+    }
+
+    private fun sessionSymmetricKey(sessionId: String, pairingId: String): ByteArray =
+        MessageDigest.getInstance("SHA-256")
+            .digest("between_us_session_key_$pairingId:$sessionId".toByteArray(Charsets.UTF_8))
+}

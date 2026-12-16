@@ -1,5 +1,7 @@
 package app.luminous.core.network
 
+import app.luminous.BuildConfig
+
 enum class ApiEnvironment(
     val id: String,
     val displayName: String,
@@ -34,7 +36,7 @@ enum class ApiEnvironment(
 }
 
 data class ApiConfiguration(
-    val environment: ApiEnvironment = ApiEnvironment.STAGING,
+    val environment: ApiEnvironment = ApiEnvironment.fromId(BuildConfig.API_ENV),
     val customBaseUrl: String? = null,
     val requestTimeoutMillis: Int = 10_000,
     val appVersion: String = "1.0",

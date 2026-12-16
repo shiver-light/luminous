@@ -56,12 +56,21 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_ENV", "\"staging\"")
+        }
+        create("staging") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            buildConfigField("String", "API_ENV", "\"staging\"")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            buildConfigField("String", "API_ENV", "\"production\"")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -77,6 +86,9 @@ android {
     }
 
     sourceSets {
+        getByName("staging") {
+            kotlin.srcDir("src/release/kotlin")
+        }
         getByName("test") {
             // Expose shared/testdata/ to JVM unit tests for cross-platform test vectors
             resources.srcDir(rootProject.file("../shared/testdata"))
@@ -132,6 +144,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

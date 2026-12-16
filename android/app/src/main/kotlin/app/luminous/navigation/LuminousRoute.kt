@@ -27,6 +27,14 @@ sealed interface LuminousRoute {
         override val route: String = "inspiration_mode"
     }
 
+    data object BetweenUs : LuminousRoute {
+        override val route: String = "between_us"
+    }
+
+    data object SharedPrivacy : LuminousRoute {
+        override val route: String = "shared_privacy"
+    }
+
     data object SeasonalDevelopment : LuminousRoute {
         override val route: String = "seasonal_development"
     }

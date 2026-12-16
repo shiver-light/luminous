@@ -39,6 +39,8 @@ import app.luminous.BuildConfig
 import app.luminous.features.settings.AboutLuminousScreen
 import app.luminous.features.settings.PairingDebugScreen
 import app.luminous.features.settings.ServerConnectionScreen
+import app.luminous.features.together.BetweenUsRouteScreen
+import app.luminous.features.together.SharedPrivacySettingsScreen
 import app.luminous.features.settings.AppearanceScreen
 import app.luminous.features.settings.InspirationModeScreen
 import app.luminous.features.settings.MomentArchiveSettingsScreen
@@ -148,9 +150,12 @@ fun LuminousNavHost(
                     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
                     SettingsScreen(
                         viewModel = settingsViewModel,
+                        togetherCoordinator = container.togetherCoordinator,
                         onBack = { navController.popBackStack() },
                         onOpenAppearance = { navController.navigate(LuminousRoute.Appearance.route) },
                         onOpenInspirationMode = { navController.navigate(LuminousRoute.InspirationMode.route) },
+                        onOpenBetweenUs = { navController.navigate(LuminousRoute.BetweenUs.route) },
+                        onOpenSharedPrivacy = { navController.navigate(LuminousRoute.SharedPrivacy.route) },
                         onOpenSeasonalDevelopment = { navController.navigate(LuminousRoute.SeasonalDevelopment.route) },
                         onOpenMomentArchiveSettings = { navController.navigate(LuminousRoute.MomentArchiveSettings.route) },
                         onOpenPrivacy = { navController.navigate(LuminousRoute.PrivacyAndPermissions.route) },
@@ -178,6 +183,19 @@ fun LuminousNavHost(
                     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
                     InspirationModeScreen(
                         viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.BetweenUs.route) {
+                    BetweenUsRouteScreen(
+                        coordinator = container.togetherCoordinator,
+                        onBack = { navController.popBackStack() },
+                        onOpenSharedPrivacy = { navController.navigate(LuminousRoute.SharedPrivacy.route) },
+                    )
+                }
+                composable(LuminousRoute.SharedPrivacy.route) {
+                    SharedPrivacySettingsScreen(
+                        coordinator = container.togetherCoordinator,
                         onBack = { navController.popBackStack() },
                     )
                 }

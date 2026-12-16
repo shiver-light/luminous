@@ -25,7 +25,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import app.luminous.core.together.TogetherCaptureMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -236,9 +240,16 @@ fun CaptureFormatSheet(
     hasUnfinishedWork: Boolean,
     onSelect: (CaptureFormat) -> Unit,
     onFinalizeUnfinished: (() -> Unit)? = null,
+    isPaired: Boolean = false,
+    isTogetherScope: Boolean = false,
+    selectedTogetherMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
+    onSelectTogetherScope: ((Boolean) -> Unit)? = null,
+    onSelectTogetherMode: ((TogetherCaptureMode) -> Unit)? = null,
+    onInvitePartner: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
+    var activeTogetherTab by remember(isTogetherScope) { mutableStateOf(isTogetherScope) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
@@ -251,8 +262,78 @@ fun CaptureFormatSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(text = "FORMAT", style = LuminousTypography.eyebrow, color = colors.muted)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "FORMAT", style = LuminousTypography.eyebrow, color = colors.muted)
+                Spacer(modifier = Modifier.weight(1f))
+                if (isPaired) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(
+                            text = "个人",
+                            style = LuminousTypography.control.copy(
+                                fontWeight = if (!activeTogetherTab) FontWeight.Medium else FontWeight.Normal,
+                            ),
+                            color = if (!activeTogetherTab) colors.ink else colors.muted,
+                            modifier = Modifier.clickable {
+                                activeTogetherTab = false
+                                onSelectTogetherScope?.invoke(false)
+                            },
+                        )
+                        Text(
+                            text = "彼此",
+                            style = LuminousTypography.control.copy(
+                                fontWeight = if (activeTogetherTab) FontWeight.Medium else FontWeight.Normal,
+                            ),
+                            color = if (activeTogetherTab) colors.ink else colors.muted,
+                            modifier = Modifier.clickable {
+                                activeTogetherTab = true
+                                onSelectTogetherScope?.invoke(true)
+                            },
+                        )
+                    }
+                }
+            }
 
+            if (isPaired && activeTogetherTab) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TogetherCaptureMode.entries.forEach { mode ->
+                        val isSelected = mode == selectedTogetherMode
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(enabled = !isFormatLocked) {
+                                    onSelectTogetherMode?.invoke(mode)
+                                    onDismiss()
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            TogetherFormatLinearIcon(
+                                mode = mode,
+                                color = if (isSelected) colors.forest else colors.muted,
+                            )
+                            Text(
+                                text = mode.title,
+                                style = LuminousTypography.control.copy(
+                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                ),
+                                color = if (isSelected) colors.ink else colors.muted,
+                            )
+                            Text(
+                                text = mode.englishTitle,
+                                style = LuminousTypography.eyebrow.copy(fontSize = 9.sp),
+                                color = colors.tertiary,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(24.dp)
+                                    .height(1.5.dp)
+                                    .background(if (isSelected) colors.forest else Color.Transparent),
+                            )
+                        }
+                    }
+                }
+            } else {
             Row(modifier = Modifier.fillMaxWidth()) {
                 CaptureFormat.entries.forEach { format ->
                     val isSelected = format == selectedFormat
@@ -295,6 +376,7 @@ fun CaptureFormatSheet(
                     }
                 }
             }
+            }
 
             LuminousDivider(subtle = true)
 
@@ -319,6 +401,42 @@ fun CaptureFormatSheet(
                 }) {
                     Text(text = "结束这组作品", color = colors.danger)
                 }
+            }
+
+            if (!isPaired && onInvitePartner != null) {
+                Text(
+                    text = "＋ 邀请一个人",
+                    style = LuminousTypography.control,
+                    color = colors.muted,
+                    modifier = Modifier
+                        .clickable {
+                            onDismiss()
+                            onInvitePartner()
+                        }
+                        .padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TogetherFormatLinearIcon(mode: TogetherCaptureMode, color: Color) {
+    Canvas(modifier = Modifier.size(width = 26.dp, height = 22.dp)) {
+        val stroke = Stroke(width = 1.3.dp.toPx())
+        val radius = CornerRadius(1.5.dp.toPx())
+        when (mode) {
+            TogetherCaptureMode.SAME_PROMPT -> {
+                drawRoundRect(color = color, topLeft = Offset(2.dp.toPx(), 4.dp.toPx()), size = Size(10.dp.toPx(), 14.dp.toPx()), cornerRadius = radius, style = stroke)
+                drawRoundRect(color = color, topLeft = Offset(14.dp.toPx(), 4.dp.toPx()), size = Size(10.dp.toPx(), 14.dp.toPx()), cornerRadius = radius, style = stroke)
+            }
+            TogetherCaptureMode.TWO_HALVES -> {
+                val left = 2.dp.toPx()
+                val top = 4.dp.toPx()
+                val w = 22.dp.toPx()
+                val h = 14.dp.toPx()
+                drawRoundRect(color = color, topLeft = Offset(left, top), size = Size(w, h), cornerRadius = radius, style = stroke)
+                drawLine(color = color, start = Offset(left + w / 2f, top), end = Offset(left + w / 2f, top + h), strokeWidth = stroke.width)
             }
         }
     }
