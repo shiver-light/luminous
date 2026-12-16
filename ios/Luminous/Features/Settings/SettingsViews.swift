@@ -4,6 +4,7 @@ import UserNotifications
 
 struct SettingsScreen: View {
     @State private var appearanceStore = AppearanceStore.shared
+    @StateObject private var togetherCoordinator = TogetherCoordinator.shared
     var viewModel: SettingsViewModel?
 
     @AppStorage("delayReveal") private var delayReveal = false
@@ -57,7 +58,44 @@ struct SettingsScreen: View {
                     .accessibilityLabel("灵感模式，当前为\(viewModel?.todayMode.title ?? "随机灵感")")
                 }
 
-                EditorialSettingsSection(number: "02", englishTitle: "DEVELOPMENT", accessibilityTitle: "显影") {
+                EditorialSettingsSection(number: "02", englishTitle: "BETWEEN US", accessibilityTitle: "彼此") {
+                    NavigationLink {
+                        BetweenUsEntryView(coordinator: togetherCoordinator)
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "拍摄伙伴",
+                            subtitle: togetherCoordinator.isPaired ? togetherCoordinator.partnerDisplayInitial : "未连接",
+                            symbol: "arrow.up.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    if togetherCoordinator.isPaired {
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title: "共同摄影提醒",
+                            isOn: Binding(
+                                get: { togetherCoordinator.privacySettings.sharedReminderEnabled },
+                                set: { enabled in
+                                    Task { await togetherCoordinator.toggleSharedReminder(enabled) }
+                                }
+                            )
+                        )
+                        SettingsDivider()
+                        NavigationLink {
+                            SharedPrivacySettingsView(coordinator: togetherCoordinator)
+                        } label: {
+                            SettingsNavigationRow(
+                                title: "共享信息",
+                                subtitle: "仅同步必要作品信息",
+                                symbol: "arrow.up.right"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                EditorialSettingsSection(number: "03", englishTitle: "DEVELOPMENT", accessibilityTitle: "显影") {
                     SettingsToggleRow(title: "延迟显影", isOn: $delayReveal)
 
                     if delayReveal {

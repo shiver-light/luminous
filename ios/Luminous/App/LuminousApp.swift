@@ -10,6 +10,7 @@ import SwiftData
 
 @MainActor @main
 struct LuminousApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var appearanceStore = AppearanceStore.shared
     let sharedModelContainer: ModelContainer?
     let inspirationViewModel: InspirationViewModel?
@@ -80,6 +81,11 @@ struct LuminousApp: App {
             } else {
                 ContentUnavailableView("本地数据暂时无法读取", systemImage: "externaldrive.badge.exclamationmark",
                                        description: Text("请保留 App 数据，稍后重试或联系支持。卸载 App 可能删除本机照片。"))
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                Task { await TogetherCoordinator.shared.refreshOnForeground() }
             }
         }
     }

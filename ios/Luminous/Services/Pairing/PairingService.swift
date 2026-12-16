@@ -1,6 +1,6 @@
 import Foundation
 
-struct PairingStatusPayload: Decodable, Sendable, Equatable {
+struct PairingStatusPayload: Codable, Sendable, Equatable {
     let pairingId: String?
     let status: String
     let inviteCode: String?

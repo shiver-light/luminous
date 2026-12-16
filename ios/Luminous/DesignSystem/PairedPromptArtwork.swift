@@ -257,16 +257,71 @@ struct CaptureFormatSheet: View {
     let hasUnfinishedWork: Bool
     let onSelect: (CaptureFormat) -> Void
     var onFinalizeUnfinished: (() -> Void)? = nil
+    var isPaired: Bool = false
+    var isTogetherScope: Bool = false
+    var selectedTogetherMode: TogetherCaptureMode = .twoHalves
+    var onSelectTogetherScope: ((Bool) -> Void)? = nil
+    var onSelectTogetherMode: ((TogetherCaptureMode) -> Void)? = nil
+    var onInvitePartner: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @State private var activeTogetherTab: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("FORMAT")
-                .font(LuminousTypography.eyebrow)
-                .tracking(1.6)
-                .foregroundStyle(LuminousTheme.muted)
+            HStack {
+                Text("FORMAT")
+                    .font(LuminousTypography.eyebrow)
+                    .tracking(1.6)
+                    .foregroundStyle(LuminousTheme.muted)
+                Spacer()
+                if isPaired {
+                    HStack(spacing: 16) {
+                        Button("个人") { activeTogetherTab = false; onSelectTogetherScope?(false) }
+                            .font(.system(size: 13, weight: !activeTogetherTab ? .medium : .regular))
+                            .foregroundStyle(!activeTogetherTab ? LuminousTheme.ink : LuminousTheme.muted)
+                        Button("彼此") { activeTogetherTab = true; onSelectTogetherScope?(true) }
+                            .font(.system(size: 13, weight: activeTogetherTab ? .medium : .regular))
+                            .foregroundStyle(activeTogetherTab ? LuminousTheme.ink : LuminousTheme.muted)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
 
+            if isPaired && activeTogetherTab {
+                HStack(spacing: 0) {
+                    ForEach(TogetherCaptureMode.allCases, id: \.self) { mode in
+                        let isSelected = mode == selectedTogetherMode
+                        Button {
+                            guard !isFormatLocked else { return }
+                            onSelectTogetherMode?(mode)
+                            dismiss()
+                        } label: {
+                            VStack(spacing: 8) {
+                                TogetherFormatIcon(
+                                    mode: mode,
+                                    color: isSelected ? LuminousTheme.forest : LuminousTheme.muted
+                                )
+                                Text(mode.title)
+                                    .font(.system(size: 15, weight: isSelected ? .medium : .regular))
+                                    .foregroundStyle(isSelected ? LuminousTheme.ink : LuminousTheme.muted)
+                                Text(mode.englishTitle)
+                                    .font(.system(size: 9.5, weight: .medium))
+                                    .tracking(0.8)
+                                    .foregroundStyle(LuminousTheme.tertiary)
+                                Rectangle()
+                                    .fill(isSelected ? LuminousTheme.forest : Color.clear)
+                                    .frame(width: 24, height: 1.5)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isFormatLocked && !isSelected)
+                    }
+                }
+            } else {
             HStack(spacing: 0) {
                 ForEach(CaptureFormat.allCases) { format in
                     let isSelected = format == selectedFormat
@@ -305,6 +360,7 @@ struct CaptureFormatSheet: View {
                     .accessibilityLabel("\(format.chineseName)，\(format.shortDescriptionZh)")
                 }
             }
+            }
 
             Divider().overlay(LuminousTheme.divider)
 
@@ -330,13 +386,53 @@ struct CaptureFormatSheet: View {
                 .buttonStyle(.plain)
                 .padding(.top, 4)
             }
+
+            if !isPaired, let onInvitePartner {
+                Button {
+                    dismiss()
+                    onInvitePartner()
+                } label: {
+                    Text("＋ 邀请一个人")
+                        .font(.subheadline)
+                        .foregroundStyle(LuminousTheme.muted)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            }
         }
+        .onAppear { activeTogetherTab = isTogetherScope }
         .padding(.horizontal, 24)
         .padding(.top, 24)
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LuminousTheme.paper.ignoresSafeArea())
-        .presentationDetents([.height(hasUnfinishedWork ? 300 : 250)])
+        .presentationDetents([.height(hasUnfinishedWork ? 320 : 280)])
         .presentationDragIndicator(.visible)
+    }
+}
+
+private struct TogetherFormatIcon: View {
+    let mode: TogetherCaptureMode
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let stroke = StrokeStyle(lineWidth: 1.3)
+            switch mode {
+            case .samePrompt:
+                let rect1 = CGRect(x: 2, y: 4, width: 10, height: 14)
+                let rect2 = CGRect(x: 14, y: 4, width: 10, height: 14)
+                context.stroke(Path(roundedRect: rect1, cornerRadius: 1.5), with: .color(color), style: stroke)
+                context.stroke(Path(roundedRect: rect2, cornerRadius: 1.5), with: .color(color), style: stroke)
+            case .twoHalves:
+                let outer = CGRect(x: 2, y: 4, width: 22, height: 14)
+                context.stroke(Path(roundedRect: outer, cornerRadius: 1.5), with: .color(color), style: stroke)
+                var mid = Path()
+                mid.move(to: CGPoint(x: outer.midX, y: outer.minY))
+                mid.addLine(to: CGPoint(x: outer.midX, y: outer.maxY))
+                context.stroke(mid, with: .color(color), style: stroke)
+            }
+        }
+        .frame(width: 26, height: 22)
     }
 }

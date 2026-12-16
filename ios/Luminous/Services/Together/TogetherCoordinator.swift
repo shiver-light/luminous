@@ -1,0 +1,365 @@
+import CryptoKit
+import Foundation
+import SwiftUI
+import UserNotifications
+
+@MainActor
+final class TogetherCoordinator: ObservableObject {
+    static let shared = TogetherCoordinator()
+    @Published private(set) var relationshipState: BetweenUsRelationshipState = .unregistered
+    @Published private(set) var pairingStatus: PairingStatusPayload?
+    @Published private(set) var currentSession: SharedSessionPayload?
+    @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
+    @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
+    @Published private(set) var syncTasks: [PhotoSyncTask] = []
+    @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
+    @Published var selectedMode: TogetherCaptureMode = .twoHalves
+    @Published var displayName: String = "L."
+    @Published var isBusy: Bool = false
+    @Published var errorMessage: String?
+
+    let apiClient: APIClient
+    let identityManager: IdentityManager
+    let pairingService: PairingService
+    let sessionService: SharedSessionService
+    let photoSyncService: PhotoSyncService
+    let albumService: SharedAlbumService
+    let syncQueue: PhotoSyncQueue
+
+    private let pairingCacheKey = "between_us_cached_pairing_json"
+    private let privacyKey = "between_us_privacy_settings_json"
+    private let sessionKeySeedPrefix = "between_us_session_key_"
+    private let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private let isoFallback = ISO8601DateFormatter()
+
+    init(configuration: APIConfiguration = .default()) {
+        let client = APIClient(configuration: configuration)
+        let identityStore = DeviceIdentityService()
+        self.apiClient = client
+        self.identityManager = IdentityManager(client: client, identityStore: identityStore)
+        self.pairingService = PairingService(client: client, identity: identityStore)
+        self.sessionService = SharedSessionService(client: client, identity: identityStore)
+        self.photoSyncService = PhotoSyncService(client: client, identity: identityStore)
+        self.albumService = SharedAlbumService(client: client, identity: identityStore)
+        self.syncQueue = PhotoSyncQueue()
+        loadCachedState()
+    }
+
+    var isPaired: Bool {
+        relationshipState == .paired && pairingStatus?.status == "active"
+    }
+
+    var currentUserId: String? {
+        nil // Resolved asynchronously via identityManager when needed; use cachedUserId below
+    }
+
+    @Published private(set) var cachedUserId: String?
+
+    var partnerDisplayInitial: String {
+        guard let partnerId = pairingStatus?.partnerUserId, !partnerId.isEmpty else {
+            return "R."
+        }
+        return "R."
+    }
+
+    func loadCachedState() {
+        if let data = UserDefaults.standard.data(forKey: pairingCacheKey),
+           let cached = try? JSONDecoder().decode(PairingStatusPayload.self, from: data) {
+            self.pairingStatus = cached
+            switch cached.status {
+            case "active": self.relationshipState = .paired
+            case "pending": self.relationshipState = .invitationPending
+            case "dissolved": self.relationshipState = .unpaired
+            default: self.relationshipState = .unpaired
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: privacyKey),
+           let decoded = try? JSONDecoder().decode(TogetherPrivacySettings.self, from: data) {
+            self.privacySettings = decoded
+        }
+        Task {
+            let session = await identityManager.currentSession()
+            self.cachedUserId = session?.userId
+            self.displayName = await identityManager.displayName()
+            self.syncTasks = await syncQueue.allTasks()
+            if session != nil && self.relationshipState == .unregistered {
+                self.relationshipState = .unpaired
+            }
+        }
+    }
+
+    func updateDisplayName(_ newName: String) {
+        Task {
+            await identityManager.updateDisplayName(newName)
+            self.displayName = await identityManager.displayName()
+        }
+    }
+
+    func savePrivacySettings(_ updated: TogetherPrivacySettings) {
+        self.privacySettings = updated
+        if let data = try? JSONEncoder().encode(updated) {
+            UserDefaults.standard.set(data, forKey: privacyKey)
+        }
+    }
+
+    func toggleSharedReminder(_ enabled: Bool) async {
+        var next = privacySettings
+        if enabled {
+            let center = UNUserNotificationCenter.current()
+            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            next.sharedReminderEnabled = granted
+            savePrivacySettings(next)
+            if granted {
+                // Register push token if APNs device token was cached by AppDelegate; otherwise foreground sync remains active
+                if let cachedToken = UserDefaults.standard.string(forKey: "luminous_apns_device_token"), !cachedToken.isEmpty {
+                    _ = try? await identityManager.validAccessToken()
+                    _ = try? await albumService.registerAPNsToken(cachedToken)
+                }
+            }
+        } else {
+            next.sharedReminderEnabled = false
+            savePrivacySettings(next)
+            if await identityManager.currentSession() != nil {
+                _ = try? await identityManager.validAccessToken()
+                _ = try? await albumService.disablePushToken()
+            }
+        }
+    }
+
+    /// Only runs automatically when user has already enabled BETWEEN US (Local First).
+    func refreshOnForeground() async {
+        guard await identityManager.currentSession() != nil else { return }
+        await refreshAll()
+    }
+
+    func enableBetweenUsAndRefresh() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            let auth = try await identityManager.ensureAuthenticated()
+            self.cachedUserId = auth.userId
+            self.displayName = await identityManager.displayName()
+            await refreshAll()
+        } catch {
+            self.errorMessage = error.localizedDescription
+            if relationshipState == .unregistered {
+                self.relationshipState = .recoverableError
+            }
+        }
+    }
+
+    func refreshAll() async {
+        do {
+            let auth = try await identityManager.ensureAuthenticated()
+            self.cachedUserId = auth.userId
+            let status = try await pairingService.fetchStatus()
+            applyPairingStatus(status)
+
+            if status.status == "active" {
+                let today = Self.todayDayKey()
+                let session = try await sessionService.fetchCurrent(date: today)
+                self.currentSession = session
+                if let session {
+                    self.sessionPhotos = (try? await photoSyncService.listSessionPhotos(sessionId: session.sessionId)) ?? []
+                    let key = sessionSymmetricKey(sessionId: session.sessionId, pairingId: session.pairingId)
+                    self.syncTasks = await syncQueue.processPending(using: photoSyncService, encryptionKey: key)
+                } else {
+                    self.sessionPhotos = []
+                }
+                if let page = try? await albumService.syncArtworks(since: nil, limit: 50) {
+                    self.sharedArtworks = page.items
+                }
+            } else {
+                self.currentSession = nil
+                self.sessionPhotos = []
+            }
+        } catch let error as APIError {
+            switch error {
+            case .offline, .timeout, .tlsError, .transport:
+                // Never demote paired -> unpaired on transient offline error
+                self.errorMessage = "当前离线，已保留本地状态"
+            default:
+                self.errorMessage = error.localizedDescription
+            }
+        } catch {
+            self.errorMessage = error.localizedDescription
+        }
+    }
+
+    func createInvitation() async {
+        isBusy = true
+        errorMessage = nil
+        relationshipState = .creatingInvitation
+        defer { isBusy = false }
+        do {
+            let auth = try await identityManager.ensureAuthenticated()
+            self.cachedUserId = auth.userId
+            let invite = try await pairingService.createInvite()
+            applyPairingStatus(invite)
+        } catch {
+            self.errorMessage = error.localizedDescription
+            relationshipState = .unpaired
+        }
+    }
+
+    func acceptInvitation(codeOrQR: String) async -> Bool {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            let auth = try await identityManager.ensureAuthenticated()
+            self.cachedUserId = auth.userId
+            let joined = try await pairingService.join(inviteCodeOrQR: codeOrQR)
+            applyPairingStatus(joined)
+            await refreshAll()
+            return joined.status == "active"
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func dissolvePairing() async -> Bool {
+        isBusy = true
+        errorMessage = nil
+        relationshipState = .unpairing
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let dissolved = try await pairingService.dissolve()
+            await syncQueue.cancelActiveTasks()
+            self.syncTasks = await syncQueue.allTasks()
+            self.currentSession = nil
+            self.sessionPhotos = []
+            applyPairingStatus(dissolved)
+            return true
+        } catch {
+            // Do not fake unpairing on network failure
+            self.relationshipState = .paired
+            self.errorMessage = "解除绑定未能完成：\(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func ensureTodaySession(promptId: String, promptTitle: String, promptType: String, sharedSeed: Int64) async throws -> SharedSessionPayload {
+        _ = try await identityManager.validAccessToken()
+        let today = Self.todayDayKey()
+        if let existing = try await sessionService.fetchCurrent(date: today) {
+            if existing.status == "waiting_partner", existing.initiatorUserId != cachedUserId {
+                let joined = try await sessionService.joinSession(
+                    sessionId: existing.sessionId,
+                    timezone: TimeZone.current.identifier
+                )
+                self.currentSession = joined
+                return joined
+            }
+            self.currentSession = existing
+            return existing
+        }
+        let created = try await sessionService.createSession(
+            sessionDate: today,
+            timezone: TimeZone.current.identifier,
+            promptId: promptId,
+            promptTitle: promptTitle,
+            promptType: promptType,
+            captureFormat: selectedMode.wireCaptureFormat,
+            sharedSeed: sharedSeed
+        )
+        self.currentSession = created
+        return created
+    }
+
+    func recordLocalTogetherShot(
+        session: SharedSessionPayload,
+        localCaptureId: String,
+        sanitizedJPEG: Data,
+        revealDelaySeconds: Int?
+    ) async {
+        let slot: String? = if session.captureFormat == "halfFrame" {
+            (session.initiatorUserId == cachedUserId) ? "left" : "right"
+        } else {
+            nil
+        }
+        if let task = try? await syncQueue.enqueue(
+            sessionId: session.sessionId,
+            localCaptureId: localCaptureId,
+            sanitizedJPEG: sanitizedJPEG,
+            halfFrameSlot: slot,
+            revealDelaySeconds: revealDelaySeconds
+        ) {
+            self.syncTasks = await syncQueue.allTasks()
+            _ = task
+        }
+
+        // Best-effort remote shoot + upload; if offline, queue will retry automatically
+        if let updated = try? await sessionService.recordShot(sessionId: session.sessionId, localDate: Self.todayDayKey()) {
+            self.currentSession = updated
+        }
+        let key = sessionSymmetricKey(sessionId: session.sessionId, pairingId: session.pairingId)
+        self.syncTasks = await syncQueue.processPending(using: photoSyncService, encryptionKey: key)
+        if let photos = try? await photoSyncService.listSessionPhotos(sessionId: session.sessionId) {
+            self.sessionPhotos = photos
+        }
+    }
+
+    func isRevealAllowed(session: SharedSessionPayload, now: Date = Date()) -> Bool {
+        guard session.userAShotAt != nil && session.userBShotAt != nil else { return false }
+        guard !sessionPhotos.isEmpty else { return false }
+        return sessionPhotos.allSatisfy { photo in
+            guard photo.downloadAllowed else { return false }
+            let revealDate = isoFractional.date(from: photo.revealAt) ?? isoFallback.date(from: photo.revealAt)
+            return (revealDate ?? .distantFuture) <= now
+        }
+    }
+
+    func sessionUIState() -> TogetherSessionUIState {
+        guard let session = currentSession else { return .idle }
+        if session.status == "expired" { return .cancelled }
+        let isInitiator = (session.initiatorUserId == cachedUserId)
+        let myShot = isInitiator ? session.userAShotAt : session.userBShotAt
+        let partnerShot = isInitiator ? session.userBShotAt : session.userAShotAt
+        let hasPendingUpload = syncTasks.contains { $0.sessionId == session.sessionId && $0.state != .completed && $0.state != .cancelled }
+        let hasFailedUpload = syncTasks.contains { $0.sessionId == session.sessionId && ($0.state == .failed || $0.state == .retryScheduled) }
+
+        if hasFailedUpload { return .syncFailed }
+        if hasPendingUpload { return .uploading }
+        if myShot != nil && partnerShot == nil { return .waitingForPartner }
+        if myShot != nil && partnerShot != nil {
+            return isRevealAllowed(session: session) ? .readyToReveal : .developing
+        }
+        return session.status == "waiting_partner" ? .awaitingPartner : .active
+    }
+
+    private func applyPairingStatus(_ payload: PairingStatusPayload) {
+        self.pairingStatus = payload
+        if let data = try? JSONEncoder().encode(payload) {
+            UserDefaults.standard.set(data, forKey: pairingCacheKey)
+        }
+        switch payload.status {
+        case "active": self.relationshipState = .paired
+        case "pending": self.relationshipState = .invitationPending
+        case "none", "dissolved": self.relationshipState = .unpaired
+        default: self.relationshipState = .unpaired
+        }
+    }
+
+    private func sessionSymmetricKey(sessionId: String, pairingId: String) -> SymmetricKey {
+        let seed = "\(sessionKeySeedPrefix)\(pairingId):\(sessionId)"
+        let digest = SHA256.hash(data: Data(seed.utf8))
+        return SymmetricKey(data: digest)
+    }
+
+    private static func todayDayKey() -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+}

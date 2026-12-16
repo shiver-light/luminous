@@ -70,8 +70,16 @@ struct APIConfiguration: Sendable {
         return environment.baseURL
     }
 
+    static var currentBuildEnvironment: APIEnvironment {
+        #if DEBUG || STAGING
+        return .staging
+        #else
+        return .production
+        #endif
+    }
+
     static func `default`(
-        environment: APIEnvironment = .staging,
+        environment: APIEnvironment = APIConfiguration.currentBuildEnvironment,
         customBaseURL: URL? = nil,
         requestTimeout: TimeInterval = 10.0,
         bundle: Bundle = .main
