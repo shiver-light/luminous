@@ -211,6 +211,16 @@ struct SettingsScreen: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    SettingsDivider()
+                    NavigationLink {
+                        PairingDebugView()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "设备身份与双人绑定",
+                            subtitle: "Phase 3 · 匿名设备认证、邀请码与二维码绑定调试（仅 Debug 可见）"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
                 #endif
 

@@ -106,6 +106,7 @@
 		F3000000000000000000000F /* Services/Auth/AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000010 /* Services/Auth/AuthService.swift */; };
 		F30000000000000000000011 /* Services/Pairing/PairingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000012 /* Services/Pairing/PairingService.swift */; };
 		F30000000000000000000013 /* Phase3AuthPairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000014 /* Phase3AuthPairingTests.swift */; };
+		F30000000000000000000015 /* Features/Settings/PairingDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000016 /* Features/Settings/PairingDebugView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -228,6 +229,7 @@
 		F30000000000000000000010 /* Services/Auth/AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/AuthService.swift; sourceTree = "<group>"; };
 		F30000000000000000000012 /* Services/Pairing/PairingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Pairing/PairingService.swift; sourceTree = "<group>"; };
 		F30000000000000000000014 /* Phase3AuthPairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase3AuthPairingTests.swift; sourceTree = "<group>"; };
+		F30000000000000000000016 /* Features/Settings/PairingDebugView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/PairingDebugView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -307,6 +309,7 @@
 				F3000000000000000000000E /* Services/Auth/DeviceIdentityService.swift */,
 				F30000000000000000000010 /* Services/Auth/AuthService.swift */,
 				F30000000000000000000012 /* Services/Pairing/PairingService.swift */,
+				F30000000000000000000016 /* Features/Settings/PairingDebugView.swift */,
 				B2000000000000000000000C /* Features/Camera/CameraModels.swift */,
 				B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */,
 				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
@@ -572,6 +575,7 @@
 				F3000000000000000000000D /* Services/Auth/DeviceIdentityService.swift in Sources */,
 				F3000000000000000000000F /* Services/Auth/AuthService.swift in Sources */,
 				F30000000000000000000011 /* Services/Pairing/PairingService.swift in Sources */,
+				F30000000000000000000015 /* Features/Settings/PairingDebugView.swift in Sources */,
 				B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */,
 				B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */,
 				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
