@@ -19,8 +19,32 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
     @Published var isTogetherScope: Bool = false
+    @Published var draftCaptureFormat: TogetherCaptureMode = .samePrompt
     @Published var selectedMode: TogetherCaptureMode = .samePrompt
     @Published var captureSchedule: CaptureSchedule = .sameDay
+
+    var isCaptureFormatLocked: Bool {
+        togetherSession?.captureFormatLocked == true
+    }
+
+    var confirmedCaptureFormat: TogetherCaptureMode? {
+        guard isCaptureFormatLocked, let raw = togetherSession?.confirmedCaptureFormat ?? togetherSession?.captureFormat else {
+            return nil
+        }
+        return Self.modeFromWire(raw)
+    }
+
+    var effectiveCaptureFormat: TogetherCaptureMode {
+        confirmedCaptureFormat ?? draftCaptureFormat
+    }
+
+    private static func modeFromWire(_ raw: String) -> TogetherCaptureMode {
+        switch raw {
+        case "halfFrame": return .twoHalves
+        case "doubleExposure": return .doubleExposure
+        default: return .samePrompt
+        }
+    }
     @Published var togetherInspirationMode: TogetherInspirationMode = .chooseOneOfThree
     @Published var selectionMode: TogetherSelectionMode = .threeChoice
     @Published var statusBanner: String?
@@ -382,12 +406,15 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     func selectCaptureMode(_ mode: TogetherCaptureMode) {
+        if isCaptureFormatLocked {
+            statusBanner = "今日摄影形式已确定。"
+            return
+        }
+        draftCaptureFormat = mode
         selectedMode = mode
-        if mode == .samePrompt {
-            captureSchedule = .sameDay
-            if selectionMode == .pickForPartner {
-                selectionMode = .threeChoice
-            }
+        captureSchedule = .sameDay
+        if selectionMode == .pickForPartner && mode == .samePrompt {
+            selectionMode = .threeChoice
         }
     }
 
@@ -536,15 +563,22 @@ final class TogetherCoordinator: ObservableObject {
         defer { isBusy = false }
         do {
             _ = try await identityManager.validAccessToken()
+            let chosenMode = effectiveCaptureFormat
             let updated = try await sessionService.confirmFirstWins(
                 sessionId: session.sessionId,
                 choiceId: choiceId,
-                format: selectedMode.wireCaptureFormat,
-                schedule: captureSchedule.rawValue,
-                expectedRevision: session.revision
+                format: chosenMode.wireCaptureFormat,
+                schedule: CaptureSchedule.sameDay.rawValue,
+                expectedRevision: session.revision,
+                idempotencyKey: "confirm-\(session.sessionId)-\(choiceId ?? "auto")"
             )
             if updated.alreadyConfirmed == true {
-                statusBanner = "今天的灵感已经选好了"
+                let lockedMode = Self.modeFromWire(updated.confirmedCaptureFormat ?? updated.captureFormat)
+                if let title = updated.myResolvedPrompt?.promptTitle, !title.isEmpty {
+                    statusBanner = "对方选定了「\(title)」· \(lockedMode == .samePrompt ? "单幅" : lockedMode.title)"
+                } else {
+                    statusBanner = "今日灵感与摄影形式已确定。"
+                }
             } else {
                 statusBanner = nil
             }
@@ -552,6 +586,21 @@ final class TogetherCoordinator: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func lockCaptureFormatForFirstShotIfNeeded() async throws {
+        guard isPaired, let session = togetherSession else { return }
+        if session.captureFormatLocked == true { return }
+        _ = try await identityManager.validAccessToken()
+        let updated = try await sessionService.confirmFirstWins(
+            sessionId: session.sessionId,
+            choiceId: nil,
+            format: effectiveCaptureFormat.wireCaptureFormat,
+            schedule: CaptureSchedule.sameDay.rawValue,
+            expectedRevision: session.revision,
+            idempotencyKey: "lockfmt-\(session.sessionId)"
+        )
+        applyTogetherSessionIfNewer(updated)
     }
 
     func updateTogetherInspirationMode(_ mode: TogetherInspirationMode) async {
@@ -605,13 +654,25 @@ final class TogetherCoordinator: ObservableObject {
         let isA = (incoming.userAId == myId)
         let partnerShotBefore = isA ? (current?.userBShotAt != nil) : (current?.userAShotAt != nil)
         let partnerShotNow = isA ? (incoming.userBShotAt != nil) : (incoming.userAShotAt != nil)
+        let lockedFormatNow = (incoming.captureFormatLocked == true)
+        let lockedFormatBefore = (current?.captureFormatLocked == true)
+        if lockedFormatNow {
+            let syncedMode = Self.modeFromWire(incoming.confirmedCaptureFormat ?? incoming.captureFormat)
+            self.selectedMode = syncedMode
+        }
         if partnerShotNow && !partnerShotBefore {
             statusBanner = "对方已完成今日拍摄"
-        } else if let selector = incoming.selectedByUserId,
-                  selector != myId,
-                  current?.selectedByUserId != selector,
-                  let title = incoming.myResolvedPrompt?.promptTitle {
-            statusBanner = "对方已确认今日灵感：《\(title)》"
+        } else if (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
+                    (incoming.selectedByUserId != nil &&
+                     incoming.selectedByUserId != myId &&
+                     current?.selectedByUserId != incoming.selectedByUserId) {
+            let lockedMode = Self.modeFromWire(incoming.confirmedCaptureFormat ?? incoming.captureFormat)
+            let modeLabel = lockedMode == .samePrompt ? "单幅" : lockedMode.title
+            if let title = incoming.myResolvedPrompt?.promptTitle, !title.isEmpty {
+                statusBanner = "对方选定了「\(title)」· \(modeLabel)"
+            } else {
+                statusBanner = "今日灵感与摄影形式已确定。"
+            }
         }
         togetherSession = incoming
     }

@@ -375,10 +375,21 @@ final class CameraViewModel {
             let preRevealAt = revealDate(after: clock.now)
             let hasPendingPersonalWork = (try? acrossTime.activePendingWork(todayKey: preDayKey)) != nil
             let isTogetherCapture = !hasPendingPersonalWork && TogetherCoordinator.shared.isPaired
+            if isTogetherCapture && !TogetherCoordinator.shared.isCaptureFormatLocked {
+                do {
+                    try await TogetherCoordinator.shared.lockCaptureFormatForFirstShotIfNeeded()
+                } catch {
+                    status = "等待共同灵感与摄影形式同步，快门尚未使用。"
+                    return
+                }
+            }
+            let effectiveFormatStr = isTogetherCapture
+                ? TogetherCoordinator.shared.effectiveCaptureFormat.wireCaptureFormat
+                : captureFormat.rawValue
             let frozenTogetherSnapshot: CaptureContextSnapshot? = isTogetherCapture
                 ? TogetherCoordinator.shared.makeCaptureContextSnapshot(
                     dayKey: preDayKey,
-                    captureFormat: captureFormat.rawValue,
+                    captureFormat: effectiveFormatStr,
                     capturedAt: clock.now,
                     personalRevealAt: preRevealAt
                 )

@@ -153,4 +153,13 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
         let decoded = try JSONDecoder().decode(CaptureContextSnapshot.self, from: encoded)
         XCTAssertEqual(decoded, snap)
     }
+
+    @MainActor
+    func testDraftAndConfirmedCaptureFormatLocking() {
+        let coord = TogetherCoordinator(configuration: APIConfiguration(environment: .staging))
+        coord.selectCaptureMode(.twoHalves)
+        XCTAssertEqual(coord.draftCaptureFormat, .twoHalves)
+        XCTAssertEqual(coord.effectiveCaptureFormat, .twoHalves)
+        XCTAssertFalse(coord.isCaptureFormatLocked)
+    }
 }

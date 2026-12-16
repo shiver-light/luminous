@@ -280,10 +280,9 @@ private struct InspirationScreen: View {
             let together = TogetherCoordinator.shared
             CaptureFormatSheet(
                 selectedFormat: viewModel?.captureFormat ?? .single,
-                isFormatLocked: viewModel?.isFormatLocked ?? false,
+                isFormatLocked: (viewModel?.isFormatLocked ?? false) || (together.isPaired && together.isCaptureFormatLocked),
                 hasUnfinishedWork: viewModel?.activeAcrossTimeWork != nil,
                 onSelect: { format in
-                    together.isTogetherScope = false
                     Task { await viewModel?.selectCaptureFormat(format) }
                     showFormatSheet = false
                 },
@@ -292,23 +291,15 @@ private struct InspirationScreen: View {
                     showFinalizeUnfinishedConfirm = true
                 } : nil,
                 isPaired: together.isPaired,
-                isTogetherScope: together.isTogetherScope,
-                selectedTogetherMode: together.selectedMode,
-                selectedTogetherSchedule: together.captureSchedule,
-                onSelectTogetherScope: { together.isTogetherScope = $0 },
+                isTogetherScope: together.isPaired,
+                selectedTogetherMode: together.effectiveCaptureFormat,
+                selectedTogetherSchedule: .sameDay,
+                onSelectTogetherScope: { _ in },
                 onSelectTogetherMode: { mode in
-                    together.isTogetherScope = true
                     together.selectCaptureMode(mode)
-                    let mapped: CaptureFormat = switch mode {
-                    case .twoHalves: .halfFrame
-                    case .doubleExposure: .doubleExposure
-                    case .samePrompt: .single
-                    }
-                    Task { await viewModel?.selectCaptureFormat(mapped) }
-                    if mode == .samePrompt { showFormatSheet = false }
+                    showFormatSheet = false
                 },
-                onSelectTogetherSchedule: { sched in
-                    together.selectCaptureSchedule(sched)
+                onSelectTogetherSchedule: { _ in
                     showFormatSheet = false
                 },
                 onInvitePartner: {
@@ -317,6 +308,9 @@ private struct InspirationScreen: View {
                 }
             )
             .presentationDetents([.medium])
+            .onChange(of: together.isCaptureFormatLocked) { _, locked in
+                if locked { showFormatSheet = false }
+            }
         }
         .sheet(isPresented: $showBetweenUsSheet) {
             NavigationStack {
@@ -579,24 +573,39 @@ private struct InspirationScreen: View {
         HStack {
             Text(
                 isTogetherActive
-                    ? "BETWEEN US · \(togetherCoordinator.selectedMode.englishTitle)"
+                    ? "BETWEEN US · \(togetherCoordinator.effectiveCaptureFormat.englishTitle)"
                     : (currentFormat.isAcrossTime ? "\(currentFormat.englishName) · 跨日灵光" : "今日灵光")
             )
             .font(LuminousTypography.eyebrow)
             .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.muted)
             Spacer()
             Button {
-                showFormatSheet = true
+                if isTogetherActive && togetherCoordinator.isCaptureFormatLocked {
+                    togetherCoordinator.statusBanner = "今日摄影形式已确定。"
+                } else {
+                    showFormatSheet = true
+                }
             } label: {
+                let effectiveTogetherMode = togetherCoordinator.effectiveCaptureFormat
+                let pillTitle = isTogetherActive
+                    ? (effectiveTogetherMode == .samePrompt ? "单幅" : effectiveTogetherMode.title)
+                    : currentFormat.chineseName
                 HStack(spacing: 5) {
                     CaptureFormatIcon(
-                        format: currentFormat,
+                        format: isTogetherActive
+                            ? (effectiveTogetherMode == .twoHalves ? .halfFrame : (effectiveTogetherMode == .doubleExposure ? .doubleExposure : .single))
+                            : currentFormat,
                         size: 13,
                         color: (isTogetherActive || currentFormat.isAcrossTime) ? LuminousTheme.forest : LuminousTheme.muted
                     )
-                    Text(isTogetherActive ? togetherCoordinator.selectedMode.title : currentFormat.chineseName)
+                    Text(pillTitle)
                         .font(LuminousTypography.eyebrow)
                         .foregroundStyle((isTogetherActive || currentFormat.isAcrossTime) ? LuminousTheme.forest : LuminousTheme.muted)
+                    if isTogetherActive && togetherCoordinator.isCaptureFormatLocked {
+                        Image(systemName: "lock")
+                            .font(.system(size: 10, weight: .regular))
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -684,6 +693,9 @@ private struct InspirationScreen: View {
                     Text("选择今日共同灵感（先确认先生效）")
                         .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)
+                    Text("选定灵感时，将同时确定摄影形式。")
+                        .font(.caption)
+                        .foregroundStyle(LuminousTheme.tertiary)
                     ForEach(candidates) { cand in
                         Button {
                             Task { await togetherCoordinator.confirmFirstWins(choiceId: cand.promptId) }

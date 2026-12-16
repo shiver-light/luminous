@@ -75,6 +75,10 @@ struct TogetherSessionPayload: Codable, Sendable, Equatable {
     let userAId: String
     let userBId: String
     let captureFormat: String
+    var confirmedCaptureFormat: String? = nil
+    var promptLocked: Bool? = nil
+    var captureFormatLocked: Bool? = nil
+    var selectionLocked: Bool? = nil
     let captureSchedule: String?
     let selectionMode: String
     let scheduleKind: String
@@ -214,13 +218,19 @@ final class SharedSessionService: @unchecked Sendable {
         sessionId: String,
         choiceId: String?,
         format: String,
-        schedule: String,
-        expectedRevision: Int64? = nil
+        schedule: String = "sameDay",
+        expectedRevision: Int64? = nil,
+        idempotencyKey: String? = nil
     ) async throws -> TogetherSessionPayload {
         let token = try requireAccessToken()
-        var dict: [String: Any] = ["format": format, "schedule": schedule]
+        var dict: [String: Any] = [
+            "captureFormat": format,
+            "format": format,
+            "schedule": schedule
+        ]
         if let choiceId { dict["choiceId"] = choiceId }
         if let expectedRevision { dict["expectedRevision"] = expectedRevision }
+        if let idempotencyKey { dict["idempotencyKey"] = idempotencyKey }
         let body = try JSONSerialization.data(withJSONObject: dict)
         let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/confirm", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
@@ -286,9 +296,14 @@ final class SharedSessionService: @unchecked Sendable {
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 
-    func shootTogether(sessionId: String) async throws -> TogetherSessionPayload {
+    func shootTogether(sessionId: String, captureFormat: String? = nil) async throws -> TogetherSessionPayload {
         let token = try requireAccessToken()
-        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-shoot", method: .post, bearerToken: token)
+        let body: Data? = if let captureFormat {
+            try? JSONSerialization.data(withJSONObject: ["captureFormat": captureFormat])
+        } else {
+            nil
+        }
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-shoot", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 

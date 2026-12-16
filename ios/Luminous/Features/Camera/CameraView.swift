@@ -76,32 +76,25 @@ struct CameraView: View {
                 let together = TogetherCoordinator.shared
                 CaptureFormatSheet(
                     selectedFormat: viewModel.captureFormat,
-                    isFormatLocked: viewModel.isFormatLocked,
+                    isFormatLocked: viewModel.isFormatLocked || (together.isPaired && together.isCaptureFormatLocked),
                     hasUnfinishedWork: viewModel.activeAcrossTimeWork != nil && viewModel.activeAcrossTimeWork?.secondCapture == nil,
                     onSelect: {
-                        together.isTogetherScope = false
                         viewModel.selectCaptureFormat($0)
                     },
                     onFinalizeUnfinished: { showingFinalizeConfirm = true },
                     isPaired: together.isPaired,
-                    isTogetherScope: together.isTogetherScope,
-                    selectedTogetherMode: together.selectedMode,
-                    selectedTogetherSchedule: together.captureSchedule,
-                    onSelectTogetherScope: { together.isTogetherScope = $0 },
+                    isTogetherScope: together.isPaired,
+                    selectedTogetherMode: together.effectiveCaptureFormat,
+                    selectedTogetherSchedule: .sameDay,
+                    onSelectTogetherScope: { _ in },
                     onSelectTogetherMode: { mode in
-                        together.isTogetherScope = true
                         together.selectCaptureMode(mode)
-                        let mapped: CaptureFormat = switch mode {
-                        case .twoHalves: .halfFrame
-                        case .doubleExposure: .doubleExposure
-                        case .samePrompt: .single
-                        }
-                        viewModel.selectCaptureFormat(mapped)
                     },
-                    onSelectTogetherSchedule: { sched in
-                        together.selectCaptureSchedule(sched)
-                    }
+                    onSelectTogetherSchedule: { _ in }
                 )
+                .onChange(of: together.isCaptureFormatLocked) { _, locked in
+                    if locked { showingFormatSheet = false }
+                }
             }
         }
         .alert("保留这一张？", isPresented: $showingFinalizeConfirm) {
