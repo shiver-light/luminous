@@ -3,6 +3,7 @@ import Foundation
 enum HTTPMethod: String, Sendable {
     case get = "GET"
     case post = "POST"
+    case put = "PUT"
 }
 
 struct APIEndpoint: Sendable {
@@ -11,19 +12,25 @@ struct APIEndpoint: Sendable {
     let queryItems: [URLQueryItem]
     let body: Data?
     let bearerToken: String?
+    let extraHeaders: [String: String]
+    let contentType: String?
 
     init(
         path: String,
         method: HTTPMethod = .get,
         queryItems: [URLQueryItem] = [],
         body: Data? = nil,
-        bearerToken: String? = nil
+        bearerToken: String? = nil,
+        extraHeaders: [String: String] = [:],
+        contentType: String? = nil
     ) {
         self.path = path
         self.method = method
         self.queryItems = queryItems
         self.body = body
         self.bearerToken = bearerToken
+        self.extraHeaders = extraHeaders
+        self.contentType = contentType
     }
 
     static let health = APIEndpoint(path: "/health")
@@ -140,10 +147,36 @@ final class APIClient: @unchecked Sendable {
         self.decoder = decoder
     }
 
+    func sendRaw(_ endpoint: APIEndpoint) async throws -> APIResponse<Data> {
+        let (data, httpResponse, latencyMs) = try await performRequest(endpoint)
+        return APIResponse(
+            value: data,
+            statusCode: httpResponse.statusCode,
+            requestID: httpResponse.value(forHTTPHeaderField: "X-Request-Id"),
+            latencyMs: latencyMs
+        )
+    }
+
     func send<T: Decodable & Sendable>(
         _ endpoint: APIEndpoint,
         as type: T.Type
     ) async throws -> APIResponse<T> {
+        let (data, httpResponse, latencyMs) = try await performRequest(endpoint)
+        let headerRequestID = httpResponse.value(forHTTPHeaderField: "X-Request-Id")
+        do {
+            let decoded = try decoder.decode(T.self, from: data)
+            return APIResponse(
+                value: decoded,
+                statusCode: httpResponse.statusCode,
+                requestID: headerRequestID,
+                latencyMs: latencyMs
+            )
+        } catch {
+            throw APIError.decoding(error.localizedDescription)
+        }
+    }
+
+    private func performRequest(_ endpoint: APIEndpoint) async throws -> (Data, HTTPURLResponse, Int) {
         guard let url = endpoint.url(relativeTo: configuration.baseURL) else {
             throw APIError.invalidURL
         }
@@ -158,10 +191,13 @@ final class APIClient: @unchecked Sendable {
         request.setValue(UUID().uuidString.lowercased(), forHTTPHeaderField: "X-Request-Id")
         if let body = endpoint.body {
             request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(endpoint.contentType ?? "application/json", forHTTPHeaderField: "Content-Type")
         }
         if let bearerToken = endpoint.bearerToken, !bearerToken.isEmpty {
             request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        }
+        for (k, v) in endpoint.extraHeaders {
+            request.setValue(v, forHTTPHeaderField: k)
         }
 
         let start = Date()
@@ -190,18 +226,7 @@ final class APIClient: @unchecked Sendable {
                 requestID: errorPayload?.requestId ?? headerRequestID
             )
         }
-
-        do {
-            let decoded = try decoder.decode(T.self, from: data)
-            return APIResponse(
-                value: decoded,
-                statusCode: httpResponse.statusCode,
-                requestID: headerRequestID,
-                latencyMs: latencyMs
-            )
-        } catch {
-            throw APIError.decoding(error.localizedDescription)
-        }
+        return (data, httpResponse, latencyMs)
     }
 
     private func mapURLError(_ error: URLError) -> APIError {

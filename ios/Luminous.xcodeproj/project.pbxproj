@@ -109,6 +109,8 @@
 		F30000000000000000000015 /* Features/Settings/PairingDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000016 /* Features/Settings/PairingDebugView.swift */; };
 		F30000000000000000000017 /* Services/Session/SharedSessionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000018 /* Services/Session/SharedSessionService.swift */; };
 		F30000000000000000000019 /* Phase4SharedSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000001A /* Phase4SharedSessionTests.swift */; };
+		F3000000000000000000001B /* Services/PhotoSync/PhotoSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000001C /* Services/PhotoSync/PhotoSyncService.swift */; };
+		F3000000000000000000001D /* Phase5PhotoSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000001E /* Phase5PhotoSyncTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -234,6 +236,8 @@
 		F30000000000000000000016 /* Features/Settings/PairingDebugView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/PairingDebugView.swift; sourceTree = "<group>"; };
 		F30000000000000000000018 /* Services/Session/SharedSessionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Session/SharedSessionService.swift; sourceTree = "<group>"; };
 		F3000000000000000000001A /* Phase4SharedSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase4SharedSessionTests.swift; sourceTree = "<group>"; };
+		F3000000000000000000001C /* Services/PhotoSync/PhotoSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PhotoSync/PhotoSyncService.swift; sourceTree = "<group>"; };
+		F3000000000000000000001E /* Phase5PhotoSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase5PhotoSyncTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -315,6 +319,7 @@
 				F30000000000000000000012 /* Services/Pairing/PairingService.swift */,
 				F30000000000000000000016 /* Features/Settings/PairingDebugView.swift */,
 				F30000000000000000000018 /* Services/Session/SharedSessionService.swift */,
+				F3000000000000000000001C /* Services/PhotoSync/PhotoSyncService.swift */,
 				B2000000000000000000000C /* Features/Camera/CameraModels.swift */,
 				B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */,
 				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
@@ -399,6 +404,7 @@
 				F3000000000000000000000A /* ServerNetworkTests.swift */,
 				F30000000000000000000014 /* Phase3AuthPairingTests.swift */,
 				F3000000000000000000001A /* Phase4SharedSessionTests.swift */,
+				F3000000000000000000001E /* Phase5PhotoSyncTests.swift */,
 			);
 			path = LuminousTests;
 			sourceTree = "<group>";
@@ -583,6 +589,7 @@
 				F30000000000000000000011 /* Services/Pairing/PairingService.swift in Sources */,
 				F30000000000000000000015 /* Features/Settings/PairingDebugView.swift in Sources */,
 				F30000000000000000000017 /* Services/Session/SharedSessionService.swift in Sources */,
+				F3000000000000000000001B /* Services/PhotoSync/PhotoSyncService.swift in Sources */,
 				B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */,
 				B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */,
 				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
@@ -647,6 +654,7 @@
 				F30000000000000000000009 /* ServerNetworkTests.swift in Sources */,
 				F30000000000000000000013 /* Phase3AuthPairingTests.swift in Sources */,
 				F30000000000000000000019 /* Phase4SharedSessionTests.swift in Sources */,
+				F3000000000000000000001D /* Phase5PhotoSyncTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
