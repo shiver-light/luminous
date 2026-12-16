@@ -17,6 +17,7 @@ enum class HttpMethod(val rawValue: String) {
     GET("GET"),
     POST("POST"),
     PUT("PUT"),
+    DELETE("DELETE"),
 }
 
 data class ApiEndpoint(
