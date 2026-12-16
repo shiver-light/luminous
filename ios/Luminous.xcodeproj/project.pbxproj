@@ -113,6 +113,8 @@
 		F3000000000000000000001D /* Phase5PhotoSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000001E /* Phase5PhotoSyncTests.swift */; };
 		F3000000000000000000001F /* Services/Album/SharedAlbumService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000020 /* Services/Album/SharedAlbumService.swift */; };
 		F30000000000000000000021 /* Phase6SharedAlbumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000022 /* Phase6SharedAlbumTests.swift */; };
+		F30000000000000000000023 /* Services/ExtendedPlay/ExtendedPlayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000024 /* Services/ExtendedPlay/ExtendedPlayService.swift */; };
+		F30000000000000000000025 /* Phase7ExtendedPlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000026 /* Phase7ExtendedPlayTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -242,6 +244,8 @@
 		F3000000000000000000001E /* Phase5PhotoSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase5PhotoSyncTests.swift; sourceTree = "<group>"; };
 		F30000000000000000000020 /* Services/Album/SharedAlbumService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Album/SharedAlbumService.swift; sourceTree = "<group>"; };
 		F30000000000000000000022 /* Phase6SharedAlbumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase6SharedAlbumTests.swift; sourceTree = "<group>"; };
+		F30000000000000000000024 /* Services/ExtendedPlay/ExtendedPlayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ExtendedPlay/ExtendedPlayService.swift; sourceTree = "<group>"; };
+		F30000000000000000000026 /* Phase7ExtendedPlayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase7ExtendedPlayTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -325,6 +329,7 @@
 				F30000000000000000000018 /* Services/Session/SharedSessionService.swift */,
 				F3000000000000000000001C /* Services/PhotoSync/PhotoSyncService.swift */,
 				F30000000000000000000020 /* Services/Album/SharedAlbumService.swift */,
+				F30000000000000000000024 /* Services/ExtendedPlay/ExtendedPlayService.swift */,
 				B2000000000000000000000C /* Features/Camera/CameraModels.swift */,
 				B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */,
 				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
@@ -411,6 +416,7 @@
 				F3000000000000000000001A /* Phase4SharedSessionTests.swift */,
 				F3000000000000000000001E /* Phase5PhotoSyncTests.swift */,
 				F30000000000000000000022 /* Phase6SharedAlbumTests.swift */,
+				F30000000000000000000026 /* Phase7ExtendedPlayTests.swift */,
 			);
 			path = LuminousTests;
 			sourceTree = "<group>";
@@ -597,6 +603,7 @@
 				F30000000000000000000017 /* Services/Session/SharedSessionService.swift in Sources */,
 				F3000000000000000000001B /* Services/PhotoSync/PhotoSyncService.swift in Sources */,
 				F3000000000000000000001F /* Services/Album/SharedAlbumService.swift in Sources */,
+				F30000000000000000000023 /* Services/ExtendedPlay/ExtendedPlayService.swift in Sources */,
 				B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */,
 				B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */,
 				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
@@ -663,6 +670,7 @@
 				F30000000000000000000019 /* Phase4SharedSessionTests.swift in Sources */,
 				F3000000000000000000001D /* Phase5PhotoSyncTests.swift in Sources */,
 				F30000000000000000000021 /* Phase6SharedAlbumTests.swift in Sources */,
+				F30000000000000000000025 /* Phase7ExtendedPlayTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
