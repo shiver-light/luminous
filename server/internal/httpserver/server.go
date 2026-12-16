@@ -145,7 +145,9 @@ func NewRouter(
 						}
 						if sessionHandler.Together != nil {
 							sessionGroup.GET("/together/current", sessionHandler.Together.GetCurrentTogether)
+							sessionGroup.GET("/together/context", sessionHandler.Together.GetOrCreateDayContext)
 							sessionGroup.POST("/together", sessionHandler.Together.CreateTogether)
+							sessionGroup.POST("/:id/confirm", sessionHandler.Together.ConfirmSelectionFirstWins)
 							sessionGroup.POST("/:id/eligibility", sessionHandler.Together.ReportEligibility)
 							sessionGroup.POST("/:id/selection", sessionHandler.Together.SubmitSelection)
 							sessionGroup.POST("/:id/cancel", sessionHandler.Together.CancelSession)
@@ -156,6 +158,8 @@ func NewRouter(
 					if sessionHandler.Together != nil {
 						togetherGroup := protected.Group("/together")
 						{
+							togetherGroup.GET("/preferences", sessionHandler.Together.GetPreferences)
+							togetherGroup.POST("/preferences", sessionHandler.Together.UpdatePreferences)
 							togetherGroup.GET("/cadence", sessionHandler.Together.GetCadence)
 							togetherGroup.POST("/cadence", sessionHandler.Together.UpdateCadence)
 						}

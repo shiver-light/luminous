@@ -26,17 +26,23 @@ type TogetherSessionView struct {
 	InitiatorUserID    string            `json:"initiatorUserId"`
 	UserAID            string            `json:"userAId"`
 	UserBID            string            `json:"userBId"`
-	CaptureFormat      string            `json:"captureFormat"`
-	SelectionMode      string            `json:"selectionMode"`
-	ScheduleKind       string            `json:"scheduleKind"`
-	Status             string            `json:"status"`
-	Revision           int64             `json:"revision"`
-	StartsAt           string            `json:"startsAt"`
-	ExpiresAt          string            `json:"expiresAt"`
-	SharedSeed         int64             `json:"sharedSeed"`
-	MyCandidates       []PromptCandidate `json:"myCandidates,omitempty"`
-	MyChoiceID         *string           `json:"myChoiceId"`
-	PartnerHasChosen   bool              `json:"partnerHasChosen"`
+	CaptureFormat      string                  `json:"captureFormat"`
+	CaptureSchedule    string                  `json:"captureSchedule"`
+	SelectionMode      string                  `json:"selectionMode"`
+	ScheduleKind       string                  `json:"scheduleKind"`
+	Status             string                  `json:"status"`
+	LifecycleState     string                  `json:"lifecycleState"`
+	Revision           int64                   `json:"revision"`
+	StartsAt           string                  `json:"startsAt"`
+	ExpiresAt          string                  `json:"expiresAt"`
+	SharedSeed         int64                   `json:"sharedSeed"`
+	MyCandidates       []PromptCandidate       `json:"myCandidates,omitempty"`
+	MyChoiceID         *string                 `json:"myChoiceId"`
+	SelectedByUserID   *string                 `json:"selectedByUserId,omitempty"`
+	AlreadyConfirmed   bool                    `json:"alreadyConfirmed,omitempty"`
+	Assignments        []ParticipantAssignment `json:"assignments,omitempty"`
+	RoleTurn           string                  `json:"roleTurn"`
+	PartnerHasChosen   bool                    `json:"partnerHasChosen"`
 	PartnerEligible    *bool             `json:"partnerEligible,omitempty"`
 	EligibilitySummary string            `json:"eligibilitySummary"`
 	SelectionLockedAt  *string           `json:"selectionLockedAt"`
@@ -62,6 +68,7 @@ type TogetherCreateInput struct {
 type TogetherService struct {
 	mu           sync.Mutex
 	cadences     map[string]*CadenceState
+	preferences  map[string]*TogetherPreferences
 	dailyLocks   map[string]*dailyPromptLock
 	sessions     map[string]*togetherSessionRecord
 	pairingUsers map[string][2]string
@@ -84,9 +91,11 @@ type togetherSessionRecord struct {
 	UserAID            string
 	UserBID            string
 	CaptureFormat      string
+	CaptureSchedule    string
 	SelectionMode      string
 	ScheduleKind       string
 	Status             string
+	LifecycleState     string
 	Revision           int64
 	StartsAt           time.Time
 	ExpiresAt          time.Time
@@ -96,6 +105,9 @@ type togetherSessionRecord struct {
 	UserBEligible      *bool
 	UserAChoiceID      *string
 	UserBChoiceID      *string
+	SelectedByUserID   *string
+	Assignments        []ParticipantAssignment
+	RoleRotated        bool
 	UserAPrompt        *PromptCandidate
 	UserBPrompt        *PromptCandidate
 	SelectionLockedAt  *time.Time
@@ -114,6 +126,7 @@ func NewTogetherService(now func() time.Time) *TogetherService {
 	}
 	return &TogetherService{
 		cadences:     make(map[string]*CadenceState),
+		preferences:  make(map[string]*TogetherPreferences),
 		dailyLocks:   make(map[string]*dailyPromptLock),
 		sessions:     make(map[string]*togetherSessionRecord),
 		pairingUsers: make(map[string][2]string),
@@ -506,7 +519,12 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "session_not_found", "requestId": middleware.GetRequestID(c)})
 		return
 	}
-	if rec.Status == StatusExpired || rec.Status == StatusCancelled || !IsInSessionWindow(now, rec.StartsAt, rec.ExpiresAt) {
+	if rec.Status == StatusExpired || rec.Status == StatusCancelled {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "session_expired", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	isAcrossSecondTurn := rec.CaptureSchedule == ScheduleAcrossDays && (rec.UserAShotAt != nil || rec.UserBShotAt != nil) && !now.Before(rec.StartsAt)
+	if !isAcrossSecondTurn && !IsInSessionWindow(now, rec.StartsAt, rec.ExpiresAt) {
 		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "session_expired", "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -526,6 +544,7 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	cadence := h.svc.ensureCadenceLocked(rec.PairingID)
 	if rec.UserAShotAt != nil && rec.UserBShotAt != nil {
 		rec.Status = StatusCompleted
+		rec.LifecycleState = LifecycleCompleted
 		rec.CompletedAt = &now
 		if rec.ConflictResolvedBy != nil {
 			if cadence.DeciderTurn == "A" {
@@ -534,11 +553,301 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 				cadence.DeciderTurn = "A"
 			}
 		}
+		if !rec.RoleRotated && (rec.CaptureFormat == "halfFrame" || rec.CaptureFormat == "doubleExposure" || (rec.UserAPrompt != nil && rec.UserAPrompt.FirstPrompt != "")) {
+			pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+			if pref.RoleTurn == "A" {
+				pref.RoleTurn = "B"
+			} else {
+				pref.RoleTurn = "A"
+			}
+			rec.RoleRotated = true
+		}
 	} else {
 		rec.Status = StatusInProgress
+		rec.LifecycleState = LifecyclePartial
 	}
 	rec.Revision++
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": rec.viewForUser(userID, cadence.DeciderTurn), "requestId": middleware.GetRequestID(c)})
+	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+	view := rec.viewForUser(userID, cadence.DeciderTurn)
+	view.RoleTurn = pref.RoleTurn
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+}
+
+func (s *TogetherService) ensurePreferencesLocked(pairingID string) *TogetherPreferences {
+	p := s.preferences[pairingID]
+	if p == nil {
+		p = &TogetherPreferences{
+			InspirationMode: SelectionChooseOneOf3,
+			RoleTurn:        "A",
+		}
+		s.preferences[pairingID] = p
+	}
+	return p
+}
+
+func (h *TogetherHandler) GetPreferences(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	pairingID, _, _, ok := h.resolve(c.Request.Context(), userID)
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "no_active_pairing", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	pref := h.svc.ensurePreferencesLocked(pairingID)
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": pref, "requestId": middleware.GetRequestID(c)})
+}
+
+type preferencesRequest struct {
+	InspirationMode string `json:"inspirationMode"`
+}
+
+func (h *TogetherHandler) UpdatePreferences(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	pairingID, _, _, ok := h.resolve(c.Request.Context(), userID)
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "no_active_pairing", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	var req preferencesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_request_body", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	switch req.InspirationMode {
+	case SelectionChooseOneOf3, SelectionRandom, SelectionFree:
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_inspiration_mode", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	pref := h.svc.ensurePreferencesLocked(pairingID)
+	pref.InspirationMode = req.InspirationMode
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": pref, "requestId": middleware.GetRequestID(c)})
+}
+
+// GetOrCreateDayContext lazily prepares today's PairDayContext without locking or consuming shutters.
+func (h *TogetherHandler) GetOrCreateDayContext(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	pairingID, userA, userB, ok := h.resolve(c.Request.Context(), userID)
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "no_active_pairing", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	now := h.svc.now().UTC()
+	tz := strings.TrimSpace(c.DefaultQuery("timezone", "UTC"))
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_timezone", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	dateKey := strings.TrimSpace(c.Query("date"))
+	if dateKey == "" {
+		dateKey = now.In(loc).Format("2006-01-02")
+	}
+	if !isValidDateKey(dateKey) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_date_format", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	startsAt, expiresAt, _ := ComputeSessionWindow(dateKey, tz)
+
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	h.svc.pairingUsers[pairingID] = [2]string{userA, userB}
+	pref := h.svc.ensurePreferencesLocked(pairingID)
+	cadence := h.svc.ensureCadenceLocked(pairingID)
+
+	for _, existing := range h.svc.sessions {
+		if existing.PairingID == pairingID && existing.SessionDate == dateKey &&
+			existing.Status != StatusCancelled && existing.Status != StatusExpired {
+			view := existing.viewForUser(userID, cadence.DeciderTurn)
+			view.RoleTurn = pref.RoleTurn
+			c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+			return
+		}
+	}
+
+	lockKey := pairingID + ":" + dateKey
+	lock := h.svc.dailyLocks[lockKey]
+	if lock == nil {
+		seed, _ := resolveSeed(nil)
+		bundle := TogetherCandidateBundle{}
+		switch pref.InspirationMode {
+		case SelectionRandom:
+			bundle.Shared = DrawCandidates(seed, "random", 1)
+		case SelectionFree:
+			bundle.Shared = []PromptCandidate{{PromptID: "free", PromptTitle: "自由拍摄", EnglishTitle: "FREE", PromptType: "free", CatalogVersion: "1.0"}}
+		default:
+			bundle.Shared = DrawCandidates(seed, "threeChoice", 3)
+		}
+		lock = &dailyPromptLock{
+			PairingID:     pairingID,
+			SessionDate:   dateKey,
+			SelectionMode: pref.InspirationMode,
+			SharedSeed:    seed,
+			Bundle:        bundle,
+		}
+		h.svc.dailyLocks[lockKey] = lock
+	}
+
+	id, _ := auth.NewUUIDv4()
+	format := strings.TrimSpace(c.DefaultQuery("format", "halfFrame"))
+	if format != "single" && format != "halfFrame" && format != "doubleExposure" {
+		format = "halfFrame"
+	}
+	schedule := strings.TrimSpace(c.DefaultQuery("schedule", ScheduleSameDay))
+	if format == "single" || (schedule != ScheduleSameDay && schedule != ScheduleAcrossDays) {
+		schedule = ScheduleSameDay
+	}
+
+	rec := &togetherSessionRecord{
+		SessionID:       id,
+		PairingID:       pairingID,
+		SessionDate:     dateKey,
+		InitiatorUserID: userID,
+		UserAID:         userA,
+		UserBID:         userB,
+		CaptureFormat:   format,
+		CaptureSchedule: schedule,
+		SelectionMode:   lock.SelectionMode,
+		ScheduleKind:    ScheduleToday,
+		Status:          StatusWaitingPartner,
+		LifecycleState:  LifecycleAvailable,
+		Revision:        1,
+		StartsAt:        startsAt,
+		ExpiresAt:       expiresAt,
+		SharedSeed:      lock.SharedSeed,
+		Bundle:          lock.Bundle,
+	}
+	if lock.SelectionMode == SelectionRandom || lock.SelectionMode == SelectionFree {
+		if len(lock.Bundle.Shared) > 0 {
+			p := lock.Bundle.Shared[0]
+			rec.UserAPrompt = &p
+			rec.UserBPrompt = &p
+		}
+	}
+	h.svc.sessions[id] = rec
+	view := rec.viewForUser(userID, cadence.DeciderTurn)
+	view.RoleTurn = pref.RoleTurn
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+}
+
+type confirmFirstWinsRequest struct {
+	ChoiceID         string `json:"choiceId"`
+	Format           string `json:"format"`
+	Schedule         string `json:"schedule"`
+	ExpectedRevision *int64 `json:"expectedRevision"`
+}
+
+// ConfirmSelectionFirstWins implements First-Confirm-Wins for chooseOneOfThree / random / free.
+// If another partner already confirmed, returns the winning locked snapshot with alreadyConfirmed=true.
+func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	var req confirmFirstWinsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_request_body", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	now := h.svc.now().UTC()
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	rec, ok := h.svc.sessions[c.Param("id")]
+	if !ok || (rec.UserAID != userID && rec.UserBID != userID) {
+		c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "session_not_found", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+	cadence := h.svc.ensureCadenceLocked(rec.PairingID)
+
+	// If already locked (first-confirm-wins), return the winning snapshot without overwriting!
+	if rec.SelectionLockedAt != nil {
+		view := rec.viewForUser(userID, cadence.DeciderTurn)
+		view.RoleTurn = pref.RoleTurn
+		view.AlreadyConfirmed = rec.SelectedByUserID != nil && *rec.SelectedByUserID != userID
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
+
+	if rec.Status == StatusExpired || rec.Status == StatusCancelled || !rec.ExpiresAt.After(now) {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "session_expired", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+
+	var chosen *PromptCandidate
+	if rec.SelectionMode == SelectionRandom || rec.SelectionMode == SelectionFree {
+		if len(rec.Bundle.Shared) > 0 {
+			p := rec.Bundle.Shared[0]
+			chosen = &p
+		}
+	} else {
+		choiceID := strings.TrimSpace(req.ChoiceID)
+		chosen = findCandidate(rec.Bundle.Shared, choiceID)
+		if chosen == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": ErrInvalidCandidateChoice.Error(), "requestId": middleware.GetRequestID(c)})
+			return
+		}
+	}
+
+	if f := strings.TrimSpace(req.Format); f == "single" || f == "halfFrame" || f == "doubleExposure" {
+		rec.CaptureFormat = f
+	}
+	if s := strings.TrimSpace(req.Schedule); (s == ScheduleSameDay || s == ScheduleAcrossDays) && rec.CaptureFormat != "single" {
+		rec.CaptureSchedule = s
+	} else if rec.CaptureFormat == "single" {
+		rec.CaptureSchedule = ScheduleSameDay
+	}
+
+	rec.SelectionLockedAt = &now
+	rec.SelectedByUserID = &userID
+	rec.Status = StatusReady
+	rec.LifecycleState = LifecycleConfigured
+	if chosen != nil {
+		rec.UserAChoiceID = &chosen.PromptID
+		rec.UserBChoiceID = &chosen.PromptID
+		rec.UserAPrompt = chosen
+		rec.UserBPrompt = chosen
+		rec.Assignments = buildParticipantAssignments(rec.UserAID, rec.UserBID, pref.RoleTurn, rec.CaptureSchedule, *chosen)
+	}
+	rec.Revision++
+	view := rec.viewForUser(userID, cadence.DeciderTurn)
+	view.RoleTurn = pref.RoleTurn
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+}
+
+func buildParticipantAssignments(userA, userB, roleTurn, schedule string, prompt PromptCandidate) []ParticipantAssignment {
+	firstUser, secondUser := userA, userB
+	if roleTurn == "B" {
+		firstUser, secondUser = userB, userA
+	}
+	p0, p1 := prompt.PromptTitle, prompt.PromptTitle
+	if prompt.FirstPrompt != "" && prompt.SecondPrompt != "" {
+		p0, p1 = prompt.FirstPrompt, prompt.SecondPrompt
+	}
+	day0, day1 := "today", "today"
+	if schedule == ScheduleAcrossDays {
+		day1 = "tomorrow"
+	}
+	return []ParticipantAssignment{
+		{
+			UserID:           firstUser,
+			AssignmentIndex:  0,
+			FrameIndex:       0,
+			ExposureIndex:    0,
+			AssignedPrompt:   p0,
+			AssignedColorHex: prompt.ColorHexA,
+			ScheduledDay:     day0,
+		},
+		{
+			UserID:           secondUser,
+			AssignmentIndex:  1,
+			FrameIndex:       1,
+			ExposureIndex:    1,
+			AssignedPrompt:   p1,
+			AssignedColorHex: prompt.ColorHexB,
+			ScheduledDay:     day1,
+		},
+	}
 }
 
 func (s *TogetherService) ensureCadenceLocked(pairingID string) *CadenceState {
@@ -654,6 +963,14 @@ func (r *togetherSessionRecord) viewForUser(userID, deciderTurn string) Together
 		userBShotStr = &s
 	}
 	_ = json.Marshal // keep encoding/json ready if needed for audit
+	sched := r.CaptureSchedule
+	if sched == "" {
+		sched = ScheduleSameDay
+	}
+	life := r.LifecycleState
+	if life == "" {
+		life = LifecycleAvailable
+	}
 	return TogetherSessionView{
 		SessionID:          r.SessionID,
 		PairingID:          r.PairingID,
@@ -662,15 +979,19 @@ func (r *togetherSessionRecord) viewForUser(userID, deciderTurn string) Together
 		UserAID:            r.UserAID,
 		UserBID:            r.UserBID,
 		CaptureFormat:      r.CaptureFormat,
+		CaptureSchedule:    sched,
 		SelectionMode:      r.SelectionMode,
 		ScheduleKind:       r.ScheduleKind,
 		Status:             r.Status,
+		LifecycleState:     life,
 		Revision:           r.Revision,
 		StartsAt:           r.StartsAt.UTC().Format(time.RFC3339),
 		ExpiresAt:          r.ExpiresAt.UTC().Format(time.RFC3339),
 		SharedSeed:         r.SharedSeed,
 		MyCandidates:       r.candidatesForUser(userID),
 		MyChoiceID:         myChoice,
+		SelectedByUserID:   r.SelectedByUserID,
+		Assignments:        r.Assignments,
 		PartnerHasChosen:   partnerChosen,
 		PartnerEligible:    partnerEligible,
 		EligibilitySummary: summary,
