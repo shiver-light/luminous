@@ -275,7 +275,8 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 var workIdToSave: String? = null
                 var frameIndexToSave: Int? = null
 
-                if (pendingWork != null && pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND && pendingWork.firstCapture != null) {
+                val isTogetherCapture = container.togetherCoordinator.uiState.value.isTogetherScope
+                if (!isTogetherCapture && pendingWork != null && pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND && pendingWork.firstCapture != null) {
                     val firstCap = pendingWork.firstCapture
                     val secondCap = CaptureRecordSnapshot(
                         captureID = UUID.randomUUID().toString(),
@@ -354,7 +355,7 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                             ),
                         )
                     }
-                } else if (current.captureFormat.isAcrossTime) {
+                } else if (!isTogetherCapture && current.captureFormat.isAcrossTime) {
                     val newWorkId = UUID.randomUUID().toString()
                     val firstCap = CaptureRecordSnapshot(
                         captureID = UUID.randomUUID().toString(),
@@ -408,6 +409,16 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     frameIndex = frameIndexToSave,
                 )
                 container.database.artworkDao().insert(artwork)
+                if (isTogetherCapture) {
+                    val delaySeconds = ((effectiveRevealMillis - snapshot.consumedAt.toEpochMilli()) / 1000L)
+                        .coerceAtLeast(0L)
+                        .toInt()
+                    container.togetherCoordinator.recordLocalTogetherCapture(
+                        localCaptureId = snapshot.dayKey,
+                        jpegBytes = bytes,
+                        revealDelaySeconds = delaySeconds,
+                    )
+                }
                 val isPendingReveal = container.clock.now().toEpochMilli() < effectiveRevealMillis
                 container.shutterGate.markSaved(snapshot.dayKey, pendingReveal = isPendingReveal)
 

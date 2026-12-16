@@ -1,6 +1,9 @@
 package app.luminous.features.home
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -351,6 +354,41 @@ fun HomeScreen(
                                 leftShot = ts.userAShotAt != null,
                                 rightShot = ts.userBShotAt != null,
                             )
+                            val partnerBitmap = remember(togetherState.partnerPhotoBytes) {
+                                togetherState.partnerPhotoBytes?.let { bytes ->
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                }
+                            }
+                            if (partnerBitmap != null) {
+                                Column(
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "彼此 · 合作影像",
+                                        style = LuminousTypography.eyebrow,
+                                        color = colors.forest,
+                                    )
+                                    Image(
+                                        bitmap = partnerBitmap,
+                                        contentDescription = "彼此合作影像",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(180.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                    )
+                                }
+                            } else if (ts.userAShotAt != null && ts.userBShotAt != null &&
+                                togetherState.sessionPhotos.any { !it.downloadAllowed }
+                            ) {
+                                Text(
+                                    text = "双方已拍摄，等待显影完成后同步合作照片",
+                                    style = LuminousTypography.supporting,
+                                    color = colors.muted,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
                         } else if (ts != null && ts.myCandidates.isNotEmpty()) {
                             Text("选择今日共同灵感（先确认先生效）", style = LuminousTypography.supporting, color = colors.muted)
                             ts.myCandidates.forEach { cand ->

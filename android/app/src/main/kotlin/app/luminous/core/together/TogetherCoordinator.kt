@@ -34,6 +34,7 @@ data class TogetherUiState(
     val pairingStatus: PairingStatusPayload? = null,
     val currentSession: SharedSessionPayload? = null,
     val sessionPhotos: List<SharedPhotoPayload> = emptyList(),
+    val partnerPhotoBytes: ByteArray? = null,
     val sharedArtworks: List<SharedArtworkPayload> = emptyList(),
     val syncTasks: List<PhotoSyncTask> = emptyList(),
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
@@ -64,6 +65,7 @@ class TogetherCoordinator(
 ) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("between_us_state", Context.MODE_PRIVATE)
+    private var downloadedPartnerPhotoId: String? = null
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -136,6 +138,7 @@ class TogetherCoordinator(
                 schedule = cur.captureSchedule.wireValue,
             )
             applyTogetherSessionIfNewer(ctx)
+            syncTogetherSessionPhotos(ctx)
         } catch (ex: Exception) {
             _uiState.update { it.copy(errorMessage = ex.message) }
         } finally {
@@ -421,6 +424,7 @@ class TogetherCoordinator(
                 }
                 if (togetherSess != null) {
                     applyTogetherSessionIfNewer(togetherSess)
+                    syncTogetherSessionPhotos(togetherSess)
                 }
             } else {
                 _uiState.update {
@@ -558,6 +562,55 @@ class TogetherCoordinator(
         val tasks = syncQueue.processPending(photoSyncService, key)
         val photos = runCatching { photoSyncService.listSessionPhotos(session.sessionId) }.getOrDefault(_uiState.value.sessionPhotos)
         _uiState.update { it.copy(syncTasks = tasks, sessionPhotos = photos) }
+    }
+
+    suspend fun recordLocalTogetherCapture(
+        localCaptureId: String,
+        jpegBytes: ByteArray,
+        revealDelaySeconds: Int?,
+    ) {
+        if (_uiState.value.togetherSession == null) {
+            loadOrCreateDayContext()
+        }
+        val ts = _uiState.value.togetherSession ?: return
+        val slot = if (ts.captureFormat == "halfFrame") {
+            if (ts.userAId == _uiState.value.currentUserId) "left" else "right"
+        } else {
+            null
+        }
+        syncQueue.enqueue(ts.sessionId, localCaptureId, jpegBytes, slot, revealDelaySeconds)
+        runCatching {
+            val updated = sessionService.shootTogether(ts.sessionId)
+            applyTogetherSessionIfNewer(updated)
+        }
+        syncTogetherSessionPhotos(_uiState.value.togetherSession ?: ts)
+    }
+
+    suspend fun syncTogetherSessionPhotos(ts: TogetherSessionPayload) {
+        val key = sessionSymmetricKey(ts.sessionId, ts.pairingId)
+        val tasks = syncQueue.processPending(photoSyncService, key)
+        val photos = runCatching { photoSyncService.listSessionPhotos(ts.sessionId) }
+            .getOrDefault(_uiState.value.sessionPhotos)
+        val myId = _uiState.value.currentUserId
+        var partnerBytes = _uiState.value.partnerPhotoBytes
+        if (myId != null) {
+            val partnerPhoto = photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed }
+            if (partnerPhoto != null && (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerBytes == null)) {
+                val secretKey = javax.crypto.spec.SecretKeySpec(key, "AES")
+                val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }.getOrNull()
+                if (downloaded != null) {
+                    partnerBytes = downloaded
+                    downloadedPartnerPhotoId = partnerPhoto.photoId
+                }
+            }
+        }
+        _uiState.update {
+            it.copy(
+                syncTasks = tasks,
+                sessionPhotos = photos,
+                partnerPhotoBytes = partnerBytes,
+            )
+        }
     }
 
     fun isRevealAllowed(session: SharedSessionPayload, photos: List<SharedPhotoPayload>, now: Instant = Instant.now()): Boolean {
