@@ -4,6 +4,11 @@ import SwiftUI
 
 struct PairingDebugView: View {
     @AppStorage("debugServerEnvironment") private var storedEnvironmentRaw = APIEnvironment.staging.rawValue
+    #if targetEnvironment(simulator)
+    @AppStorage("debugServerLocalURL") private var customLocalURLString = "http://127.0.0.1:8080"
+    #else
+    @AppStorage("debugServerLocalURL") private var customLocalURLString = "http://192.168.55.177:8080"
+    #endif
     @State private var session: StoredAuthSession? = DeviceIdentityService().loadSession()
     @State private var pairingStatus: PairingStatusPayload?
     @State private var inviteInput = ""
@@ -152,7 +157,8 @@ struct PairingDebugView: View {
     }
 
     private func makeClient() -> APIClient {
-        APIClient(configuration: APIConfiguration.default(environment: environment))
+        let customURL = environment == .local ? URL(string: customLocalURLString.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
+        return APIClient(configuration: APIConfiguration.default(environment: environment, customBaseURL: customURL))
     }
 
     private func runAuthAction(isRegister: Bool) {

@@ -797,6 +797,7 @@
 				DEVELOPMENT_TEAM = P5XP9MKCP2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Luminous/Debug-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "仅在您开启光照、天气或位置记录时获取当前位置。";
@@ -830,6 +831,7 @@
 				DEVELOPMENT_TEAM = P5XP9MKCP2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Luminous/Debug-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "仅在您开启光照、天气或位置记录时获取当前位置。";

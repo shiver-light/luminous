@@ -47,21 +47,39 @@ enum APIEnvironment: String, CaseIterable, Identifiable, Sendable {
 
 struct APIConfiguration: Sendable {
     let environment: APIEnvironment
+    let customBaseURL: URL?
     let requestTimeout: TimeInterval
     let appVersion: String
 
+    init(
+        environment: APIEnvironment,
+        customBaseURL: URL? = nil,
+        requestTimeout: TimeInterval = 10.0,
+        appVersion: String = "1.0"
+    ) {
+        self.environment = environment
+        self.customBaseURL = customBaseURL
+        self.requestTimeout = requestTimeout
+        self.appVersion = appVersion
+    }
+
     var baseURL: URL {
-        environment.baseURL
+        if environment == .local, let customBaseURL {
+            return customBaseURL
+        }
+        return environment.baseURL
     }
 
     static func `default`(
         environment: APIEnvironment = .staging,
+        customBaseURL: URL? = nil,
         requestTimeout: TimeInterval = 10.0,
         bundle: Bundle = .main
     ) -> APIConfiguration {
         let shortVersion = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         return APIConfiguration(
             environment: environment,
+            customBaseURL: customBaseURL,
             requestTimeout: requestTimeout,
             appVersion: shortVersion
         )

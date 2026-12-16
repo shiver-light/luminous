@@ -3,12 +3,22 @@ import SwiftUI
 
 struct ServerConnectionView: View {
     @AppStorage("debugServerEnvironment") private var storedEnvironmentRaw = APIEnvironment.staging.rawValue
+    #if targetEnvironment(simulator)
+    @AppStorage("debugServerLocalURL") private var customLocalURLString = "http://127.0.0.1:8080"
+    #else
+    @AppStorage("debugServerLocalURL") private var customLocalURLString = "http://192.168.55.177:8080"
+    #endif
     @State private var isTesting = false
     @State private var report: ServerConnectionReport?
     @State private var showTechnicalDetails = false
 
     private var selectedEnvironment: APIEnvironment {
         APIEnvironment(rawValue: storedEnvironmentRaw) ?? .staging
+    }
+
+    private var effectiveConfiguration: APIConfiguration {
+        let customURL = selectedEnvironment == .local ? URL(string: customLocalURLString.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
+        return APIConfiguration.default(environment: selectedEnvironment, customBaseURL: customURL)
     }
 
     var body: some View {
@@ -43,10 +53,23 @@ struct ServerConnectionView: View {
                             }
                         }
 
-                        Text(selectedEnvironment.baseURL.absoluteString)
+                        Text(effectiveConfiguration.baseURL.absoluteString)
                             .font(.system(size: 13, weight: .regular, design: .monospaced))
                             .foregroundStyle(LuminousTheme.muted)
                             .textSelection(.enabled)
+
+                        if selectedEnvironment == .local {
+                            TextField("http://192.168.55.177:8080", text: $customLocalURLString)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .font(.system(size: 13, design: .monospaced))
+                                .padding(10)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .fill(LuminousTheme.muted.opacity(0.12))
+                                )
+                        }
 
                         Text(selectedEnvironment.chineseDescription)
                             .font(LuminousTypography.eyebrow)
@@ -187,7 +210,7 @@ struct ServerConnectionView: View {
     private func runConnectionTest() {
         guard !isTesting else { return }
         isTesting = true
-        let config = APIConfiguration.default(environment: selectedEnvironment)
+        let config = effectiveConfiguration
         let service = ServerHealthService(configuration: config)
         Task {
             let result = await service.testConnection()
