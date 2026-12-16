@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.luminous.BuildConfig
 import app.luminous.core.storage.DevelopmentMode
 import app.luminous.designsystem.LuminousConfirmationDialog
 import app.luminous.designsystem.LuminousDivider
@@ -35,9 +36,11 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAppearance: () -> Unit = {},
     onOpenInspirationMode: () -> Unit = {},
+    onOpenSeasonalDevelopment: () -> Unit = {},
     onOpenMomentArchiveSettings: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenServerConnection: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -139,6 +142,13 @@ fun SettingsScreen(
             )
         }
 
+        LuminousDivider(subtle = true)
+        LuminousSettingsRow(
+            title = "季节显影",
+            trailingValue = state.settings.seasonalDevelopmentMode.titleZh,
+            onClick = onOpenSeasonalDevelopment,
+        )
+
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
         // 03 / CAMERA
@@ -204,6 +214,16 @@ fun SettingsScreen(
             title = "关于灵光摄影",
             onClick = onOpenAbout,
         )
+
+        if (BuildConfig.DEBUG) {
+            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+            LuminousSectionHeader(number = "DEBUG", englishTitle = "DEVELOPER")
+            LuminousSettingsRow(
+                title = "服务器连接",
+                subtitle = "开发者选项 · Local / Cloudflare Tunnel 连通性测试（仅 Debug 可见）",
+                onClick = onOpenServerConnection,
+            )
+        }
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
         LuminousDivider(subtle = true)

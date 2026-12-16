@@ -35,11 +35,14 @@ import app.luminous.features.momentarchive.MomentArchiveScreen
 import app.luminous.features.momentarchive.MomentArchiveViewModel
 import app.luminous.features.photodetail.PhotoDetailScreen
 import app.luminous.features.photodetail.PhotoDetailViewModel
+import app.luminous.BuildConfig
 import app.luminous.features.settings.AboutLuminousScreen
+import app.luminous.features.settings.ServerConnectionScreen
 import app.luminous.features.settings.AppearanceScreen
 import app.luminous.features.settings.InspirationModeScreen
 import app.luminous.features.settings.MomentArchiveSettingsScreen
 import app.luminous.features.settings.PrivacyAndPermissionsScreen
+import app.luminous.features.settings.SeasonalDevelopmentScreen
 import app.luminous.features.settings.SettingsScreen
 import app.luminous.features.settings.SettingsViewModel
 
@@ -147,9 +150,15 @@ fun LuminousNavHost(
                         onBack = { navController.popBackStack() },
                         onOpenAppearance = { navController.navigate(LuminousRoute.Appearance.route) },
                         onOpenInspirationMode = { navController.navigate(LuminousRoute.InspirationMode.route) },
+                        onOpenSeasonalDevelopment = { navController.navigate(LuminousRoute.SeasonalDevelopment.route) },
                         onOpenMomentArchiveSettings = { navController.navigate(LuminousRoute.MomentArchiveSettings.route) },
                         onOpenPrivacy = { navController.navigate(LuminousRoute.PrivacyAndPermissions.route) },
                         onOpenAbout = { navController.navigate(LuminousRoute.AboutLuminous.route) },
+                        onOpenServerConnection = {
+                            if (BuildConfig.DEBUG) {
+                                navController.navigate(LuminousRoute.ServerConnection.route)
+                            }
+                        },
                     )
                 }
                 composable(LuminousRoute.Appearance.route) {
@@ -162,6 +171,13 @@ fun LuminousNavHost(
                 composable(LuminousRoute.InspirationMode.route) {
                     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
                     InspirationModeScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.SeasonalDevelopment.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    SeasonalDevelopmentScreen(
                         viewModel = settingsViewModel,
                         onBack = { navController.popBackStack() },
                     )
@@ -185,6 +201,13 @@ fun LuminousNavHost(
                     AboutLuminousScreen(
                         onBack = { navController.popBackStack() },
                     )
+                }
+                if (BuildConfig.DEBUG) {
+                    composable(LuminousRoute.ServerConnection.route) {
+                        ServerConnectionScreen(
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
                 }
             }
 

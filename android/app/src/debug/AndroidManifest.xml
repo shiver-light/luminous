@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <application android:usesCleartextTraffic="true">
         <activity
             android:name="app.luminous.features.journal.TimeExceptionGalleryActivity"
             android:exported="true"
@@ -11,5 +11,10 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:label="Theme Gallery" />
+        <activity
+            android:name="app.luminous.features.settings.DebugSeasonalPreviewActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:label="Seasonal Development Preview" />
     </application>
 </manifest>

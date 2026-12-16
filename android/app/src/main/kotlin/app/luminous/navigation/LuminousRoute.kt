@@ -27,6 +27,10 @@ sealed interface LuminousRoute {
         override val route: String = "inspiration_mode"
     }
 
+    data object SeasonalDevelopment : LuminousRoute {
+        override val route: String = "seasonal_development"
+    }
+
     data object MomentArchiveSettings : LuminousRoute {
         override val route: String = "moment_archive_settings"
     }
@@ -37,6 +41,10 @@ sealed interface LuminousRoute {
 
     data object AboutLuminous : LuminousRoute {
         override val route: String = "about_luminous"
+    }
+
+    data object ServerConnection : LuminousRoute {
+        override val route: String = "server_connection"
     }
 
     data class PhotoDetail(val dayKey: String) : LuminousRoute {
