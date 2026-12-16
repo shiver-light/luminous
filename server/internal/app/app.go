@@ -14,6 +14,7 @@ import (
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/httpserver"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
+	"github.com/luminous-photo/luminous/server/internal/session"
 	"github.com/luminous-photo/luminous/server/internal/storage"
 	"github.com/luminous-photo/luminous/server/internal/version"
 )
@@ -79,7 +80,10 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 	pairingStore := pairing.NewGormStore(db.Gorm)
 	pairingHandler := pairing.NewHandler(pairingStore, cfg.Auth.InviteTTL, httpserver.NowUTC)
 
-	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, tokenManager)
+	sessionStore := session.NewGormStore(db.Gorm)
+	sessionHandler := session.NewHandler(sessionStore, httpserver.NowUTC)
+
+	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, sessionHandler, tokenManager)
 	srv := httpserver.NewHTTPServer(cfg, router)
 
 	return &Application{

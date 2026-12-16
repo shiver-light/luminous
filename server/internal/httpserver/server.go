@@ -11,6 +11,7 @@ import (
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
+	"github.com/luminous-photo/luminous/server/internal/session"
 	"github.com/luminous-photo/luminous/server/internal/version"
 )
 
@@ -21,6 +22,7 @@ func NewRouter(
 	versionHandler *version.Handler,
 	authHandler *auth.Handler,
 	pairingHandler *pairing.Handler,
+	sessionHandler *session.Handler,
 	tokenVerifier middleware.TokenVerifier,
 ) *gin.Engine {
 	if cfg.Environment == "staging" || cfg.Environment == "production" {
@@ -90,6 +92,15 @@ func NewRouter(
 						pairingGroup.POST("/invite", pairingHandler.CreateInvite)
 						pairingGroup.POST("/join", pairingHandler.Join)
 						pairingGroup.POST("/dissolve", pairingHandler.Dissolve)
+					}
+				}
+				if sessionHandler != nil {
+					sessionGroup := protected.Group("/sessions")
+					{
+						sessionGroup.GET("/current", sessionHandler.Current)
+						sessionGroup.POST("", sessionHandler.Create)
+						sessionGroup.POST("/:id/join", sessionHandler.Join)
+						sessionGroup.POST("/:id/shoot", sessionHandler.Shoot)
 					}
 				}
 			}
