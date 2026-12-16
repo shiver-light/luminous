@@ -522,8 +522,21 @@ final class TogetherCoordinator: ObservableObject {
 
     func applyTogetherSessionIfNewer(_ incoming: TogetherSessionPayload) {
         guard let activePairing = pairingStatus?.pairingId, incoming.pairingId == activePairing else { return }
-        if let current = togetherSession, current.sessionId == incoming.sessionId, incoming.revision < current.revision {
+        let current = togetherSession
+        if let current, current.sessionId == incoming.sessionId, incoming.revision < current.revision {
             return
+        }
+        let myId = cachedUserId
+        let isA = (incoming.userAId == myId)
+        let partnerShotBefore = isA ? (current?.userBShotAt != nil) : (current?.userAShotAt != nil)
+        let partnerShotNow = isA ? (incoming.userBShotAt != nil) : (incoming.userAShotAt != nil)
+        if partnerShotNow && !partnerShotBefore {
+            statusBanner = "对方已完成今日拍摄"
+        } else if let selector = incoming.selectedByUserId,
+                  selector != myId,
+                  current?.selectedByUserId != selector,
+                  let title = incoming.myResolvedPrompt?.promptTitle {
+            statusBanner = "对方已确认今日灵感：《\(title)》"
         }
         togetherSession = incoming
     }

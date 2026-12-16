@@ -227,11 +227,15 @@ fun HomeScreen(
                 TogetherPostCaptureSection(togetherState = togetherState)
             }
             state.shutter?.state == ShutterState.REVEALED -> {
+                val togetherTitleOverride = togetherState?.takeIf {
+                    it.isPaired && (it.isTogetherScope || it.togetherSession?.userAShotAt != null || it.togetherSession?.userBShotAt != null)
+                }?.let { togetherCoordinator?.currentAssignment()?.fullTitle }?.takeIf { it.isNotBlank() }
                 RevealedStage(
                     dailyPrompt = state.dailyPrompt,
                     revealedBitmap = state.revealedBitmap,
                     filmName = state.catalogSnapshot?.filmPresets?.firstOrNull { it.id == state.artwork?.filmPresetId }?.name,
                     chromaSignature = state.chromaSignature,
+                    titleOverride = togetherTitleOverride,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
                 TogetherPostCaptureSection(togetherState = togetherState)
@@ -1030,6 +1034,13 @@ private fun TogetherPostCaptureSection(
             .padding(top = LuminousSpacing.medium),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (!togetherState.statusBanner.isNullOrBlank()) {
+            Text(
+                text = togetherState.statusBanner,
+                style = LuminousTypography.supporting,
+                color = colors.forest,
+            )
+        }
         Text(
             text = "BETWEEN US · 彼此协作",
             style = LuminousTypography.eyebrow,
@@ -1133,13 +1144,14 @@ private fun RevealedStage(
     revealedBitmap: Bitmap?,
     filmName: String?,
     chromaSignature: ChromaSignature?,
+    titleOverride: String? = null,
     onOpenDetail: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
-    val title = if (dailyPrompt?.mode == InspirationMode.FREESTYLE) {
-        "无题"
-    } else {
-        dailyPrompt?.prompt?.title ?: "今日作品"
+    val title = when {
+        !titleOverride.isNullOrBlank() -> titleOverride
+        dailyPrompt?.mode == InspirationMode.FREESTYLE -> "无题"
+        else -> dailyPrompt?.prompt?.title ?: "今日作品"
     }
     Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium)) {
         Text(

@@ -224,7 +224,20 @@ class TogetherCoordinator(
         if (incoming.pairingId != activePairing) return
         val current = _uiState.value.togetherSession
         if (current != null && current.sessionId == incoming.sessionId && incoming.revision < current.revision) return
-        _uiState.update { it.copy(togetherSession = incoming) }
+        val myId = _uiState.value.currentUserId
+        val isA = incoming.userAId == myId
+        val partnerShotBefore = if (isA) current?.userBShotAt != null else current?.userAShotAt != null
+        val partnerShotNow = if (isA) incoming.userBShotAt != null else incoming.userAShotAt != null
+        val newBanner = when {
+            partnerShotNow && !partnerShotBefore -> "对方已完成今日拍摄"
+            incoming.selectedByUserId != null &&
+                incoming.selectedByUserId != myId &&
+                current?.selectedByUserId != incoming.selectedByUserId &&
+                incoming.myResolvedPrompt != null ->
+                "对方已确认今日灵感：《${incoming.myResolvedPrompt.promptTitle}》"
+            else -> _uiState.value.statusBanner
+        }
+        _uiState.update { it.copy(togetherSession = incoming, statusBanner = newBanner) }
     }
 
     suspend fun startOrJoinTogetherSession(localEligible: Boolean, scheduleNextDayIfIneligible: Boolean = true) {

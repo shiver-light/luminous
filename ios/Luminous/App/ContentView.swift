@@ -451,6 +451,13 @@ private struct InspirationScreen: View {
             .font(LuminousTypography.supporting)
             .foregroundStyle(LuminousTheme.muted)
 
+        if let banner = togetherCoordinator.statusBanner, togetherCoordinator.isPaired {
+            Text(banner)
+                .font(.caption)
+                .foregroundStyle(LuminousTheme.forest)
+                .padding(.top, 4)
+        }
+
         togetherPostCaptureCard
     }
 
@@ -987,6 +994,13 @@ private struct InspirationScreen: View {
     }
 
     @MainActor private var artworkTitle: String {
+        if togetherCoordinator.isPaired,
+           let ts = togetherCoordinator.togetherSession,
+           (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil),
+           let assignment = togetherCoordinator.currentAssignment(),
+           !assignment.fullTitle.isEmpty {
+            return assignment.fullTitle
+        }
         if viewModel?.mode == .freestyle {
             return "无题"
         }
@@ -997,7 +1011,12 @@ private struct InspirationScreen: View {
         let timeStr = (viewModel?.todayCapturedAt ?? viewModel?.todayDate)
             .map { $0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
         let typeLabel: String
-        if viewModel?.mode == .freestyle {
+        if togetherCoordinator.isPaired,
+           let ts = togetherCoordinator.togetherSession,
+           (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil),
+           let assignment = togetherCoordinator.currentAssignment() {
+            typeLabel = assignment.englishTitle.isEmpty ? "BETWEEN US" : "BETWEEN US / \(assignment.englishTitle)"
+        } else if viewModel?.mode == .freestyle {
             typeLabel = "UNTITLED"
         } else if let type = viewModel?.prompt?.themeType {
             typeLabel = "\(type.chineseName) / \(type.englishName)"
