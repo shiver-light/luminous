@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/luminous-photo/luminous/server/internal/album"
 	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/config"
 	"github.com/luminous-photo/luminous/server/internal/database"
@@ -15,6 +16,7 @@ import (
 	"github.com/luminous-photo/luminous/server/internal/httpserver"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
 	"github.com/luminous-photo/luminous/server/internal/photosync"
+	"github.com/luminous-photo/luminous/server/internal/push"
 	"github.com/luminous-photo/luminous/server/internal/session"
 	"github.com/luminous-photo/luminous/server/internal/storage"
 	"github.com/luminous-photo/luminous/server/internal/version"
@@ -87,7 +89,13 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 	photoSyncStore := photosync.NewGormStore(db.Gorm)
 	photoSyncHandler := photosync.NewHandler(photoSyncStore, store, cfg.Storage.MaxFileSizeBytes, httpserver.NowUTC)
 
-	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, sessionHandler, photoSyncHandler, tokenManager)
+	pushStore := push.NewGormStore(db.Gorm)
+	pushHandler := push.NewHandler(pushStore, httpserver.NowUTC)
+
+	albumStore := album.NewGormStore(db.Gorm)
+	albumHandler := album.NewHandler(albumStore, push.NoopDispatcher{}, httpserver.NowUTC)
+
+	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, sessionHandler, photoSyncHandler, albumHandler, pushHandler, tokenManager)
 	srv := httpserver.NewHTTPServer(cfg, router)
 
 	return &Application{

@@ -6,12 +6,14 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/luminous-photo/luminous/server/internal/album"
 	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/config"
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
 	"github.com/luminous-photo/luminous/server/internal/photosync"
+	"github.com/luminous-photo/luminous/server/internal/push"
 	"github.com/luminous-photo/luminous/server/internal/session"
 	"github.com/luminous-photo/luminous/server/internal/version"
 )
@@ -25,6 +27,8 @@ func NewRouter(
 	pairingHandler *pairing.Handler,
 	sessionHandler *session.Handler,
 	photoSyncHandler *photosync.Handler,
+	albumHandler *album.Handler,
+	pushHandler *push.Handler,
 	tokenVerifier middleware.TokenVerifier,
 ) *gin.Engine {
 	if cfg.Environment == "staging" || cfg.Environment == "production" {
@@ -114,6 +118,22 @@ func NewRouter(
 						photoGroup.POST("/upload-ticket", photoSyncHandler.IssueUploadTicket)
 						photoGroup.PUT("/upload/:ticketId", photoSyncHandler.UploadEncryptedPhoto)
 						photoGroup.GET("/:id/download", photoSyncHandler.DownloadPhoto)
+					}
+				}
+				if albumHandler != nil {
+					albumGroup := protected.Group("/album")
+					{
+						albumGroup.POST("/artworks", albumHandler.UpsertArtwork)
+						albumGroup.GET("/sync", albumHandler.Sync)
+						albumGroup.POST("/artworks/:id/letters", albumHandler.AddLetter)
+						albumGroup.GET("/artworks/:id/letters", albumHandler.ListLetters)
+					}
+				}
+				if pushHandler != nil {
+					pushGroup := protected.Group("/push")
+					{
+						pushGroup.POST("/register-token", pushHandler.RegisterToken)
+						pushGroup.DELETE("/token", pushHandler.UnregisterToken)
 					}
 				}
 			}

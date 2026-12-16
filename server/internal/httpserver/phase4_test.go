@@ -179,6 +179,8 @@ func TestPhase4SharedSessionStateMachineAndTimezone(t *testing.T) {
 		pairing.NewHandler(pairingStore, 24*time.Hour, NowUTC),
 		session.NewHandler(sessionStore, NowUTC),
 		nil,
+		nil,
+		nil,
 		tokens,
 	)
 
