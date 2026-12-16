@@ -21,10 +21,11 @@
 - [x] iOS（`KeychainStore` + `CryptoKit P256` + `AuthService` + `PairingService`）与 Android（`DeviceIdentityStore` `secp256r1` + `AuthService` + `PairingService`）客户端基础层及单元测试。
 - [ ] 重建本地 Docker 容器应用 `000002` 迁移并完成双人绑定 UI 与公网联调验收。
 
-## Phase 4：共同摄影会话
-- 共同命题下发、共同随机种子协商。
-- 共同摄影 Session 状态机（创建、等待双方就绪、进行中、完成、过期）。
-- 跨用户/跨时区与拍摄自然日（`YYYY-MM-DD`）一致性校验。
+## Phase 4：共同摄影会话（服务端与移动端基础层已完成）
+- [x] 数据库迁移 `000003_phase4_shared_sessions`（`shared_sessions`，含唯一活跃会话约束与双人时间戳）。
+- [x] 服务端 `/api/v1/sessions/*`（受 `RequireAuth` 保护：共同命题、64-bit 随机种子协商、`waiting_partner → ready → in_progress → completed / expired` 状态机、跨时区 ±1 天自然日校验）。
+- [x] iOS（`SharedSessionService.swift`）与 Android（`SharedSessionService.kt`）共同摄影会话客户端服务及单元测试。
+- [ ] 重建本地 Docker 容器应用 `000003` 迁移并接入共同摄影会话 UI。
 
 ## Phase 5：双人照片同步
 - 端到端/服务端加密传输、预签名上传授权与校验。

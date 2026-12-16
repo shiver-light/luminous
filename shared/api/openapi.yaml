@@ -159,6 +159,38 @@ paths:
       responses:
         '200':
           description: Pairing dissolved
+  /api/v1/sessions/current:
+    get:
+      summary: Get current shared photography session for active pairing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current shared session or null
+  /api/v1/sessions:
+    post:
+      summary: Create shared photography session with prompt, seed, and timezone
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Shared session created
+  /api/v1/sessions/{id}/join:
+    post:
+      summary: Partner joins shared session and confirms timezone
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session transitioned to ready
+  /api/v1/sessions/{id}/shoot:
+    post:
+      summary: Record participant shot with local shooting date check
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Shot recorded (in_progress or completed)
 components:
   securitySchemes:
     BearerAuth:

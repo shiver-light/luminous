@@ -20,6 +20,8 @@ Managed via `golang-migrate` (`server/migrations/`):
   - `auth_challenges`: Single-use nonces for device signature verification (`id`, `device_id`, `nonce`, `expires_at`, `consumed_at`).
   - `auth_sessions`: Refresh token SHA-256 hashes with rotation & revocation (`id`, `user_id`, `device_id`, `refresh_token_hash`, `expires_at`, `revoked_at`).
   - `pairings`: Two-person pairing lifecycle (`id`, `user_a_id`, `user_b_id`, `invite_code`, `status`, `expires_at`, `paired_at`, `dissolved_at`).
+- `000003_phase4_shared_sessions.up.sql` / `.down.sql`:
+  - `shared_sessions`: Two-person shared photography session (`id`, `pairing_id`, `session_date`, `shared_seed`, `prompt_id`/`prompt_title`/`prompt_type`, `capture_format`, `initiator_timezone`, `partner_timezone`, `status` [`waiting_partner`/`ready`/`in_progress`/`completed`/`expired`], `user_a_shot_at`, `user_b_shot_at`, `expires_at`, `completed_at`).
 
 ## Connection Pool Defaults
 
