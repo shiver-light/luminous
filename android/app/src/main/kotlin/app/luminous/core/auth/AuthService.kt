@@ -32,7 +32,7 @@ data class LogoutPayload(
 
 @Serializable
 private data class RegisterBody(
-    val platform: String = "android",
+    val platform: String,
     val deviceName: String,
     val devicePublicKey: String,
 )
@@ -54,11 +54,15 @@ private data class RefreshBody(val refreshToken: String)
 class AuthService(
     private val client: ApiClient,
     private val identity: DeviceIdentityStore,
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val json: Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    },
 ) {
     suspend fun registerAnonymous(deviceName: String = "Android"): StoredAuthSession {
         val body = json.encodeToString(
             RegisterBody(
+                platform = "android",
                 deviceName = deviceName,
                 devicePublicKey = identity.publicKeySpkiBase64(),
             ),
