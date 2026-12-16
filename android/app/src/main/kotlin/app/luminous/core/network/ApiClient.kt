@@ -16,13 +16,16 @@ import javax.net.ssl.SSLException
 enum class HttpMethod(val rawValue: String) {
     GET("GET"),
     POST("POST"),
+    PUT("PUT"),
 }
 
 data class ApiEndpoint(
     val path: String,
     val method: HttpMethod = HttpMethod.GET,
     val bodyJson: String? = null,
+    val rawBody: ByteArray? = null,
     val bearerToken: String? = null,
+    val extraHeaders: Map<String, String> = emptyMap(),
 ) {
     fun resolveUrl(baseUrl: String): String {
         val trimmedBase = baseUrl.trimEnd('/')
@@ -81,6 +84,12 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     class Decoding(detail: String, cause: Throwable) : ApiException("响应解析失败：$detail", cause)
 }
 
+data class RawBytesResponse(
+    val statusCode: Int,
+    val body: ByteArray,
+    val headers: Map<String, String>,
+)
+
 interface HttpTransport {
     suspend fun execute(
         url: String,
@@ -89,6 +98,17 @@ interface HttpTransport {
         bodyJson: String?,
         timeoutMillis: Int,
     ): RawHttpResponse
+
+    suspend fun executeRaw(
+        url: String,
+        method: String,
+        headers: Map<String, String>,
+        bodyBytes: ByteArray?,
+        timeoutMillis: Int,
+    ): RawBytesResponse {
+        val textRes = execute(url, method, headers, bodyBytes?.toString(Charsets.UTF_8), timeoutMillis)
+        return RawBytesResponse(textRes.statusCode, textRes.body.toByteArray(Charsets.UTF_8), textRes.headers)
+    }
 }
 
 data class RawHttpResponse(
@@ -104,7 +124,18 @@ class UrlConnectionHttpTransport : HttpTransport {
         headers: Map<String, String>,
         bodyJson: String?,
         timeoutMillis: Int,
-    ): RawHttpResponse = withContext(Dispatchers.IO) {
+    ): RawHttpResponse {
+        val res = executeRaw(url, method, headers, bodyJson?.toByteArray(Charsets.UTF_8), timeoutMillis)
+        return RawHttpResponse(res.statusCode, res.body.toString(Charsets.UTF_8), res.headers)
+    }
+
+    override suspend fun executeRaw(
+        url: String,
+        method: String,
+        headers: Map<String, String>,
+        bodyBytes: ByteArray?,
+        timeoutMillis: Int,
+    ): RawBytesResponse = withContext(Dispatchers.IO) {
         val parsedUrl = try {
             URL(url)
         } catch (e: Exception) {
@@ -121,22 +152,24 @@ class UrlConnectionHttpTransport : HttpTransport {
             conn.readTimeout = timeoutMillis
             conn.useCaches = false
             headers.forEach { (key, value) -> conn.setRequestProperty(key, value) }
-            if (bodyJson != null) {
+            if (bodyBytes != null) {
                 conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.outputStream.use { it.write(bodyJson.toByteArray(Charsets.UTF_8)) }
+                if (!headers.containsKey("Content-Type")) {
+                    conn.setRequestProperty("Content-Type", "application/json")
+                }
+                conn.outputStream.use { it.write(bodyBytes) }
             }
 
             val statusCode = conn.responseCode
             val stream = if (statusCode in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val body = stream?.readBytes() ?: ByteArray(0)
             val responseHeaders = mutableMapOf<String, String>()
             conn.headerFields.forEach { (k, v) ->
                 if (k != null && !v.isNullOrEmpty()) {
                     responseHeaders[k.lowercase()] = v.first()
                 }
             }
-            RawHttpResponse(statusCode = statusCode, body = body, headers = responseHeaders)
+            RawBytesResponse(statusCode = statusCode, body = body, headers = responseHeaders)
         } catch (e: SocketTimeoutException) {
             throw ApiException.Timeout(e)
         } catch (e: UnknownHostException) {
@@ -156,7 +189,7 @@ class ApiClient(
     val transport: HttpTransport = UrlConnectionHttpTransport(),
     val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    suspend inline fun <reified T> send(endpoint: ApiEndpoint): ApiResponse<T> {
+    suspend fun sendRaw(endpoint: ApiEndpoint): ApiResponse<ByteArray> {
         val url = endpoint.resolveUrl(configuration.baseUrl)
         val headers = buildMap {
             put("Accept", "application/json")
@@ -166,20 +199,23 @@ class ApiClient(
             if (!endpoint.bearerToken.isNullOrBlank()) {
                 put("Authorization", "Bearer ${endpoint.bearerToken}")
             }
+            putAll(endpoint.extraHeaders)
         }
+        val bodyBytes = endpoint.rawBody ?: endpoint.bodyJson?.toByteArray(Charsets.UTF_8)
         val started = System.nanoTime()
-        val raw = transport.execute(
+        val raw = transport.executeRaw(
             url = url,
             method = endpoint.method.rawValue,
             headers = headers,
-            bodyJson = endpoint.bodyJson,
+            bodyBytes = bodyBytes,
             timeoutMillis = configuration.requestTimeoutMillis,
         )
         val latencyMs = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
         val headerRequestId = raw.headers["x-request-id"]
 
         if (raw.statusCode !in 200..299) {
-            val payload = runCatching { json.decodeFromString<ApiErrorPayload>(raw.body) }.getOrNull()
+            val bodyText = raw.body.toString(Charsets.UTF_8)
+            val payload = runCatching { json.decodeFromString<ApiErrorPayload>(bodyText) }.getOrNull()
             throw ApiException.HttpStatus(
                 statusCode = raw.statusCode,
                 errorCode = payload?.code,
@@ -188,8 +224,18 @@ class ApiClient(
             )
         }
 
+        return ApiResponse(
+            value = raw.body,
+            statusCode = raw.statusCode,
+            requestId = headerRequestId,
+            latencyMs = latencyMs,
+        )
+    }
+
+    suspend inline fun <reified T> send(endpoint: ApiEndpoint): ApiResponse<T> {
+        val raw = sendRaw(endpoint)
         val decoded = try {
-            json.decodeFromString<T>(raw.body)
+            json.decodeFromString<T>(raw.value.toString(Charsets.UTF_8))
         } catch (e: Exception) {
             throw ApiException.Decoding(e.message ?: "JSON decode error", e)
         }
@@ -197,8 +243,8 @@ class ApiClient(
         return ApiResponse(
             value = decoded,
             statusCode = raw.statusCode,
-            requestId = headerRequestId,
-            latencyMs = latencyMs,
+            requestId = raw.requestId,
+            latencyMs = raw.latencyMs,
         )
     }
 }
