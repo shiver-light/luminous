@@ -75,6 +75,16 @@ class LuminousAppContainer(context: Context) {
                     else pairedPromptRepository.selection(dayKey, format, settings.inspirationMode).confirmed
                 }
             },
+            captureContextReadyProvider = { dayKey ->
+                val pending = acrossTimeCoordinator.activePendingWork(dayKey, clock.now().toEpochMilli())
+                if (pending != null) {
+                    null
+                } else if (togetherCoordinator.uiState.value.isPaired) {
+                    togetherCoordinator.canShootTogether(dayKey)
+                } else {
+                    null
+                }
+            },
         )
     }
 

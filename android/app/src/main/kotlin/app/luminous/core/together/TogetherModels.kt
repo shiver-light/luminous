@@ -75,10 +75,25 @@ object PromptAssignmentResolver {
 
         val isFree = candidate.promptType == "free"
         val hasDualPrompt = !candidate.firstPrompt.isNullOrBlank() && !candidate.secondPrompt.isNullOrBlank()
-        val isColorPair = candidate.promptType == "colorPair" && candidate.colorHexA != null && candidate.colorHexB != null
+        val isColorPair = candidate.promptType == "colorPair" &&
+            !candidate.colorHexA.isNullOrBlank() && !candidate.colorHexB.isNullOrBlank()
 
-        val p0 = if (hasDualPrompt) candidate.firstPrompt!! else if (isFree) "自由拍摄" else candidate.promptTitle
-        val p1 = if (hasDualPrompt) candidate.secondPrompt!! else if (isFree) "自由拍摄" else candidate.promptTitle
+        val p0 = when {
+            isColorPair -> candidate.colorNameA?.takeIf { it.isNotBlank() }
+                ?: candidate.firstPrompt?.takeIf { it.isNotBlank() }
+                ?: candidate.promptTitle
+            hasDualPrompt -> candidate.firstPrompt!!
+            isFree -> "无题"
+            else -> candidate.promptTitle
+        }
+        val p1 = when {
+            isColorPair -> candidate.colorNameB?.takeIf { it.isNotBlank() }
+                ?: candidate.secondPrompt?.takeIf { it.isNotBlank() }
+                ?: candidate.promptTitle
+            hasDualPrompt -> candidate.secondPrompt!!
+            isFree -> "无题"
+            else -> candidate.promptTitle
+        }
 
         val c0 = candidate.colorHexA
         val c1 = if (isColorPair) candidate.colorHexB else candidate.colorHexA
@@ -193,9 +208,41 @@ enum class PhotoSyncTaskState {
 }
 
 @Serializable
+data class CaptureContextSnapshot(
+    val schemaVersion: Int = 1,
+    val dayKey: String,
+    val scope: String, // "personal" | "together"
+    val promptId: String,
+    val promptTitle: String,
+    val englishTitle: String? = null,
+    val promptType: String,
+    val catalogVersion: String,
+    val visualSeed: Long = 0L,
+    val firstPrompt: String? = null,
+    val secondPrompt: String? = null,
+    val colorHexA: String? = null,
+    val colorHexB: String? = null,
+    val captureFormat: String,
+    val captureSchedule: String,
+    val inspirationMode: String,
+    val pairingId: String? = null,
+    val sessionId: String? = null,
+    val assignmentIndex: Int? = null,
+    val assignedPrompt: String? = null,
+    val assignedColor: String? = null,
+    val frameIndex: Int? = null,
+    val exposureIndex: Int? = null,
+    val capturedAtEpochMillis: Long,
+    val personalRevealAtEpochMillis: Long,
+)
+
+@Serializable
 data class PhotoSyncTask(
     val taskId: String,
     val sessionId: String,
+    val pairingId: String? = null,
+    val uploaderUserId: String? = null,
+    val assignmentIndex: Int? = null,
     val localCaptureId: String,
     val remotePhotoId: String? = null,
     val localFilePath: String,

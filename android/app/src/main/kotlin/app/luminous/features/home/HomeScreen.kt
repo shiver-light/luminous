@@ -97,14 +97,24 @@ fun HomeScreen(
         viewModel.refresh()
     }
 
-    LaunchedEffect(togetherState?.isPaired, togetherState?.isTogetherScope) {
+    LaunchedEffect(
+        togetherState?.isPaired,
+        togetherState?.togetherSession?.sessionId,
+        togetherState?.togetherSession?.status,
+    ) {
         if (togetherState?.isPaired == true) {
+            if (togetherState.togetherSession == null) {
+                togetherCoordinator?.loadOrCreateDayContext()
+            }
             while (true) {
-                kotlinx.coroutines.delay(4000L)
                 val cur = togetherCoordinator?.uiState?.value
-                if (cur?.isTogetherScope == true || cur?.togetherSession != null) {
-                    togetherCoordinator?.loadOrCreateDayContext()
-                }
+                val ts = cur?.togetherSession
+                val isDone = ts?.status == "completed" &&
+                    (cur.partnerPhotoBytes != null || cur.sessionPhotos.isEmpty())
+                if (isDone) break
+                val delayMs = if (ts?.selectionLockedAt == null) 4000L else 12000L
+                kotlinx.coroutines.delay(delayMs)
+                togetherCoordinator?.loadOrCreateDayContext()
             }
         }
     }
@@ -227,15 +237,21 @@ fun HomeScreen(
                 TogetherPostCaptureSection(togetherState = togetherState)
             }
             state.shutter?.state == ShutterState.REVEALED -> {
-                val togetherTitleOverride = togetherState?.takeIf {
-                    it.isPaired && (it.isTogetherScope || it.togetherSession?.userAShotAt != null || it.togetherSession?.userBShotAt != null)
-                }?.let { togetherCoordinator?.currentAssignment()?.fullTitle }?.takeIf { it.isNotBlank() }
+                val snapshotTitle = remember(state.artwork?.captureContextJson) {
+                    state.artwork?.captureContextJson?.let { raw ->
+                        runCatching {
+                            kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                .decodeFromString<app.luminous.core.together.CaptureContextSnapshot>(raw)
+                                .promptTitle
+                        }.getOrNull()
+                    }?.takeIf { it.isNotBlank() }
+                }
                 RevealedStage(
                     dailyPrompt = state.dailyPrompt,
                     revealedBitmap = state.revealedBitmap,
                     filmName = state.catalogSnapshot?.filmPresets?.firstOrNull { it.id == state.artwork?.filmPresetId }?.name,
                     chromaSignature = state.chromaSignature,
-                    titleOverride = togetherTitleOverride,
+                    titleOverride = snapshotTitle,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
                 TogetherPostCaptureSection(togetherState = togetherState)
@@ -289,39 +305,6 @@ fun HomeScreen(
                 }
 
                 val isTogetherHome = togetherState?.isPaired == true && togetherState.isTogetherScope
-                if (togetherState?.isPaired == true) {
-                    val scopeScope = rememberCoroutineScope()
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        modifier = Modifier.padding(bottom = LuminousSpacing.small),
-                    ) {
-                        listOf(false to "个人", true to "彼此").forEach { (isTogetherTab, label) ->
-                            val active = togetherState.isTogetherScope == isTogetherTab
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickable {
-                                    togetherCoordinator?.setTogetherScope(isTogetherTab)
-                                    if (isTogetherTab) {
-                                        scopeScope.launch { togetherCoordinator?.loadOrCreateDayContext() }
-                                    }
-                                },
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = LuminousTypography.control,
-                                    color = if (active) colors.ink else colors.muted,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(22.dp)
-                                        .height(1.dp)
-                                        .background(if (active) colors.ink else Color.Transparent),
-                                )
-                            }
-                        }
-                    }
-                }
                 val pendingWork = state.activeAcrossTimeWork
                 if (isTogetherHome) {
                     val ts = togetherState!!.togetherSession

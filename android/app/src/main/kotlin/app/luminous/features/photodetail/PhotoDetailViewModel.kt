@@ -81,18 +81,11 @@ class PhotoDetailViewModel(
                         createdAtEpochMillis = entity.createdAtEpochMillis,
                     )
                 }
-                val togetherState = container.togetherCoordinator.uiState.value
-                val togetherSession = togetherState.togetherSession
-                val togetherTitle = if (togetherState.isPaired &&
-                    togetherSession?.sessionDate == dayKey &&
-                    (togetherState.isTogetherScope || togetherSession.userAShotAt != null || togetherSession.userBShotAt != null)
-                ) {
-                    container.togetherCoordinator.currentAssignment()?.fullTitle?.takeIf { it.isNotBlank() }
-                } else {
-                    null
+                val ctxSnap = artwork?.captureContextJson?.let {
+                    runCatching { json.decodeFromString<app.luminous.core.together.CaptureContextSnapshot>(it) }.getOrNull()
                 }
-                val prompt = if (togetherTitle != null && loadedPrompt != null) {
-                    loadedPrompt.copy(prompt = loadedPrompt.prompt.copy(title = togetherTitle))
+                val prompt = if (ctxSnap != null && loadedPrompt != null) {
+                    loadedPrompt.copy(prompt = loadedPrompt.prompt.copy(title = ctxSnap.promptTitle))
                 } else {
                     loadedPrompt
                 }

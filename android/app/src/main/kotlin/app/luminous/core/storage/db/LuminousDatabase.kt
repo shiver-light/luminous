@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ArtworkEntity::class,
         AcrossTimeWorkEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class LuminousDatabase : RoomDatabase() {
@@ -53,6 +53,12 @@ abstract class LuminousDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE artworks ADD COLUMN captureContextJson TEXT")
+            }
+        }
+
         fun getInstance(context: Context): LuminousDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -60,7 +66,7 @@ abstract class LuminousDatabase : RoomDatabase() {
                     LuminousDatabase::class.java,
                     "luminous.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

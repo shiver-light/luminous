@@ -39,7 +39,7 @@ data class TogetherUiState(
     val syncTasks: List<PhotoSyncTask> = emptyList(),
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
     val isTogetherScope: Boolean = false,
-    val selectedMode: TogetherCaptureMode = TogetherCaptureMode.TWO_HALVES,
+    val selectedMode: TogetherCaptureMode = TogetherCaptureMode.SAME_PROMPT,
     val captureSchedule: CaptureSchedule = CaptureSchedule.SAME_DAY,
     val togetherInspirationMode: TogetherInspirationMode = TogetherInspirationMode.CHOOSE_ONE_OF_THREE,
     val selectionMode: TogetherSelectionMode = TogetherSelectionMode.THREE_CHOICE,
@@ -220,9 +220,13 @@ class TogetherCoordinator(
     }
 
     fun applyTogetherSessionIfNewer(incoming: TogetherSessionPayload) {
-        val activePairing = _uiState.value.pairingStatus?.pairingId ?: return
+        val state = _uiState.value
+        if (!state.isPaired) return
+        val activePairing = state.pairingStatus?.pairingId ?: return
         if (incoming.pairingId != activePairing) return
-        val current = _uiState.value.togetherSession
+        val today = LocalDate.now().toString()
+        if (incoming.sessionDate != today && incoming.captureSchedule != "acrossDays") return
+        val current = state.togetherSession
         if (current != null && current.sessionId == incoming.sessionId && incoming.revision < current.revision) return
         val myId = _uiState.value.currentUserId
         val isA = incoming.userAId == myId
@@ -501,11 +505,15 @@ class TogetherCoordinator(
             identityManager.validAccessToken()
             val dissolved = pairingService.dissolve()
             syncQueue.cancelActiveTasks()
+            downloadedPartnerPhotoId = null
             applyPairingStatus(dissolved, _uiState.value.currentUserId)
             _uiState.update {
                 it.copy(
                     currentSession = null,
+                    togetherSession = null,
+                    partnerPhotoBytes = null,
                     sessionPhotos = emptyList(),
+                    statusBanner = null,
                     syncTasks = syncQueue.allTasks(),
                 )
             }
@@ -566,7 +574,15 @@ class TogetherCoordinator(
         } else {
             null
         }
-        syncQueue.enqueue(session.sessionId, localCaptureId, sanitizedJpeg, slot, revealDelaySeconds)
+        syncQueue.enqueue(
+            sessionId = session.sessionId,
+            pairingId = session.pairingId,
+            uploaderUserId = uid,
+            localCaptureId = localCaptureId,
+            sanitizedJpeg = sanitizedJpeg,
+            halfFrameSlot = slot,
+            revealDelaySeconds = revealDelaySeconds,
+        )
         runCatching {
             val updated = sessionService.recordShot(session.sessionId, LocalDate.now().toString())
             _uiState.update { it.copy(currentSession = updated) }
@@ -577,31 +593,105 @@ class TogetherCoordinator(
         _uiState.update { it.copy(syncTasks = tasks, sessionPhotos = photos) }
     }
 
+    fun canShootTogether(dayKey: String): Boolean {
+        val state = _uiState.value
+        val ts = state.togetherSession ?: return false
+        if (!state.isPaired || ts.sessionDate != dayKey) return false
+        if (ts.status == "expired" || ts.status == "cancelled") return false
+        val myIsA = ts.userAId == state.currentUserId
+        val myShotAt = if (myIsA) ts.userAShotAt else ts.userBShotAt
+        if (myShotAt != null) return false
+        if (ts.selectionMode == "chooseOneOfThree" && ts.selectionLockedAt == null) return false
+        return true
+    }
+
+    fun makeCaptureContextSnapshot(
+        dayKey: String,
+        capturedAtEpochMillis: Long,
+        personalRevealAtEpochMillis: Long,
+    ): CaptureContextSnapshot? {
+        val state = _uiState.value
+        val ts = state.togetherSession ?: return null
+        if (!state.isPaired || ts.sessionDate != dayKey) return null
+        val resolved = ts.myResolvedPrompt ?: return null
+        val assignment = currentAssignment()
+        val myIsA = ts.userAId == state.currentUserId
+        val myAssign = ts.assignments.firstOrNull { it.userId == state.currentUserId }
+        val idx = myAssign?.assignmentIndex ?: if (myIsA) 0 else 1
+        return CaptureContextSnapshot(
+            schemaVersion = 1,
+            dayKey = dayKey,
+            scope = "together",
+            promptId = resolved.promptId,
+            promptTitle = resolved.promptTitle,
+            englishTitle = resolved.englishTitle,
+            promptType = resolved.promptType,
+            catalogVersion = resolved.catalogVersion,
+            visualSeed = resolved.visualSeed,
+            firstPrompt = resolved.firstPrompt,
+            secondPrompt = resolved.secondPrompt,
+            colorHexA = resolved.colorHexA,
+            colorHexB = resolved.colorHexB,
+            captureFormat = ts.captureFormat,
+            captureSchedule = ts.captureSchedule,
+            inspirationMode = ts.selectionMode,
+            pairingId = ts.pairingId,
+            sessionId = ts.sessionId,
+            assignmentIndex = idx,
+            assignedPrompt = assignment?.myPrompt ?: resolved.promptTitle,
+            assignedColor = assignment?.myColorHex ?: resolved.colorHexA,
+            frameIndex = myAssign?.frameIndex ?: idx,
+            exposureIndex = myAssign?.exposureIndex ?: idx,
+            capturedAtEpochMillis = capturedAtEpochMillis,
+            personalRevealAtEpochMillis = personalRevealAtEpochMillis,
+        )
+    }
+
     suspend fun recordLocalTogetherCapture(
+        sessionId: String,
+        pairingId: String,
+        assignmentIndex: Int?,
+        captureFormat: String,
         localCaptureId: String,
         jpegBytes: ByteArray,
         revealDelaySeconds: Int?,
     ) {
-        if (_uiState.value.togetherSession == null) {
-            loadOrCreateDayContext()
-        }
-        val ts = _uiState.value.togetherSession ?: return
-        val slot = if (ts.captureFormat == "halfFrame") {
-            if (ts.userAId == _uiState.value.currentUserId) "left" else "right"
+        val slot = if (captureFormat == "halfFrame") {
+            if (assignmentIndex == 0) "left" else "right"
         } else {
             null
         }
-        syncQueue.enqueue(ts.sessionId, localCaptureId, jpegBytes, slot, revealDelaySeconds)
+        syncQueue.enqueue(
+            sessionId = sessionId,
+            pairingId = pairingId,
+            uploaderUserId = _uiState.value.currentUserId,
+            assignmentIndex = assignmentIndex,
+            localCaptureId = localCaptureId,
+            sanitizedJpeg = jpegBytes,
+            halfFrameSlot = slot,
+            revealDelaySeconds = revealDelaySeconds,
+        )
         runCatching {
-            val updated = sessionService.shootTogether(ts.sessionId)
+            val updated = sessionService.shootTogether(sessionId)
             applyTogetherSessionIfNewer(updated)
         }
-        syncTogetherSessionPhotos(_uiState.value.togetherSession ?: ts)
+        val ts = _uiState.value.togetherSession
+        if (ts != null && ts.sessionId == sessionId) {
+            syncTogetherSessionPhotos(ts)
+        }
     }
 
     suspend fun syncTogetherSessionPhotos(ts: TogetherSessionPayload) {
-        val key = sessionSymmetricKey(ts.sessionId, ts.pairingId)
-        val tasks = syncQueue.processPending(photoSyncService, key)
+        val activePairing = _uiState.value.pairingStatus?.pairingId
+        val fallbackKey = sessionSymmetricKey(ts.sessionId, ts.pairingId)
+        val tasks = syncQueue.processPending(
+            photoSync = photoSyncService,
+            encryptionKey = fallbackKey,
+            activePairingId = activePairing,
+            keyForTask = { task ->
+                sessionSymmetricKey(task.sessionId, task.pairingId ?: ts.pairingId)
+            },
+        )
         val photos = runCatching { photoSyncService.listSessionPhotos(ts.sessionId) }
             .getOrDefault(_uiState.value.sessionPhotos)
         val myId = _uiState.value.currentUserId
@@ -609,7 +699,7 @@ class TogetherCoordinator(
         if (myId != null) {
             val partnerPhoto = photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed }
             if (partnerPhoto != null && (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerBytes == null)) {
-                val secretKey = javax.crypto.spec.SecretKeySpec(key, "AES")
+                val secretKey = javax.crypto.spec.SecretKeySpec(fallbackKey, "AES")
                 val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }.getOrNull()
                 if (downloaded != null) {
                     partnerBytes = downloaded
@@ -670,11 +760,20 @@ class TogetherCoordinator(
             "none", "dissolved" -> BetweenUsRelationshipState.UNPAIRED
             else -> BetweenUsRelationshipState.UNPAIRED
         }
+        val isPairedNow = relState == BetweenUsRelationshipState.PAIRED
+        if (!isPairedNow) {
+            downloadedPartnerPhotoId = null
+        }
         _uiState.update {
             it.copy(
                 relationshipState = relState,
+                isTogetherScope = isPairedNow,
                 pairingStatus = payload,
                 currentUserId = userId ?: it.currentUserId,
+                togetherSession = if (isPairedNow) it.togetherSession else null,
+                partnerPhotoBytes = if (isPairedNow) it.partnerPhotoBytes else null,
+                sessionPhotos = if (isPairedNow) it.sessionPhotos else emptyList(),
+                statusBanner = if (isPairedNow) it.statusBanner else null,
             )
         }
     }

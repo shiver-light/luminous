@@ -93,6 +93,7 @@ class ShutterGate(
     private val dayKeys: DayKeyProvider = DayKeyProvider(zoneProvider),
     private val promptValidator: DailyPromptValidator? = null,
     private val acrossTimeReadyProvider: (suspend (String) -> Boolean)? = null,
+    private val captureContextReadyProvider: (suspend (String) -> Boolean?)? = null,
     private val beforeClaimSave: (suspend () -> Unit)? = null,
 ) {
     private val mutex = Mutex()
@@ -108,8 +109,11 @@ class ShutterGate(
             val now = clock.now()
             val key = dayKeys.key(now)
 
+            val overrideReady = captureContextReadyProvider?.invoke(key)
             val acrossTimeReady = acrossTimeReadyProvider?.invoke(key) == true
-            if (!acrossTimeReady && promptValidator != null) {
+            if (overrideReady != null) {
+                if (!overrideReady) throw ShutterException.PromptNotSelected
+            } else if (!acrossTimeReady && promptValidator != null) {
                 val ready = promptValidator.validateBeforeClaim(key)
                 if (!ready) throw ShutterException.PromptNotSelected
             }

@@ -266,37 +266,14 @@ fun CaptureFormatSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "FORMAT", style = LuminousTypography.eyebrow, color = colors.muted)
+                Text(text = "CAPTURE FORMAT", style = LuminousTypography.eyebrow, color = colors.muted)
                 Spacer(modifier = Modifier.weight(1f))
                 if (isPaired) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(
-                            text = "个人",
-                            style = LuminousTypography.control.copy(
-                                fontWeight = if (!activeTogetherTab) FontWeight.Medium else FontWeight.Normal,
-                            ),
-                            color = if (!activeTogetherTab) colors.ink else colors.muted,
-                            modifier = Modifier.clickable {
-                                activeTogetherTab = false
-                                onSelectTogetherScope?.invoke(false)
-                            },
-                        )
-                        Text(
-                            text = "彼此",
-                            style = LuminousTypography.control.copy(
-                                fontWeight = if (activeTogetherTab) FontWeight.Medium else FontWeight.Normal,
-                            ),
-                            color = if (activeTogetherTab) colors.ink else colors.muted,
-                            modifier = Modifier.clickable {
-                                activeTogetherTab = true
-                                onSelectTogetherScope?.invoke(true)
-                            },
-                        )
-                    }
+                    Text(text = "明日生效", style = LuminousTypography.supporting, color = colors.forest)
                 }
             }
 
-            if (isPaired && activeTogetherTab) {
+            if (isPaired) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TogetherCaptureMode.entries.forEach { mode ->
@@ -338,44 +315,6 @@ fun CaptureFormatSheet(
                                         .height(1.5.dp)
                                         .background(if (isSelected) colors.forest else Color.Transparent),
                                 )
-                            }
-                        }
-                    }
-
-                    if (selectedTogetherMode != TogetherCaptureMode.SAME_PROMPT) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            Text(text = "拍摄时间", style = LuminousTypography.supporting, color = colors.muted)
-                            Spacer(modifier = Modifier.weight(1f))
-                            CaptureSchedule.entries.forEach { sched ->
-                                val active = sched == selectedTogetherSchedule
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .clickable(enabled = !isFormatLocked) {
-                                            onSelectTogetherSchedule?.invoke(sched)
-                                            onDismiss()
-                                        }
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        text = sched.title,
-                                        style = LuminousTypography.control.copy(
-                                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                                        ),
-                                        color = if (active) colors.ink else colors.muted,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(20.dp)
-                                            .height(1.dp)
-                                            .background(if (active) colors.ink else Color.Transparent),
-                                    )
-                                }
                             }
                         }
                     }

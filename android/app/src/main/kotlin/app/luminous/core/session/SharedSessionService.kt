@@ -37,13 +37,17 @@ data class TogetherPromptCandidate(
     val promptTitle: String,
     val englishTitle: String? = null,
     val promptType: String,
+    val hint: String? = null,
     val visualSeed: Long,
     val catalogVersion: String,
     val fromLabel: String? = null,
     val colorHexA: String? = null,
     val colorHexB: String? = null,
+    val colorNameA: String? = null,
+    val colorNameB: String? = null,
     val firstPrompt: String? = null,
     val secondPrompt: String? = null,
+    val isSpecial: Boolean? = null,
 )
 
 @Serializable
@@ -60,7 +64,12 @@ data class ParticipantAssignmentPayload(
 @Serializable
 data class TogetherPreferencesPayload(
     val inspirationMode: String,
+    val captureFormat: String? = null,
+    val pendingInspirationMode: String? = null,
+    val pendingCaptureFormat: String? = null,
+    val pendingEffectiveDate: String? = null,
     val roleTurn: String,
+    val nextRoleTurn: String? = null,
 )
 
 @Serializable

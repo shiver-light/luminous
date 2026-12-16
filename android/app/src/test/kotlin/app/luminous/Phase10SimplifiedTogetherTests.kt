@@ -58,4 +58,48 @@ class Phase10SimplifiedTogetherTests {
         assertEquals("halfFrame", TogetherCaptureMode.TWO_HALVES.wireCaptureFormat)
         assertEquals("doubleExposure", TogetherCaptureMode.DOUBLE_EXPOSURE.wireCaptureFormat)
     }
+
+    @Test
+    fun `strict splitting never guesses from title and capture context snapshot round-trips`() {
+        val nonDual = TogetherPromptCandidate(
+            promptId = "poetry-099",
+            promptTitle = "风与树梢",
+            englishTitle = "WIND AND TREETOPS",
+            promptType = "poetry",
+            visualSeed = 12L,
+            catalogVersion = "1",
+        )
+        val a = PromptAssignmentResolver.resolve(nonDual, CaptureSchedule.SAME_DAY, "uA", "uB", "uA", "A")
+        val b = PromptAssignmentResolver.resolve(nonDual, CaptureSchedule.SAME_DAY, "uA", "uB", "uB", "A")
+        assertEquals("风与树梢", a.myPrompt)
+        assertEquals("风与树梢", b.myPrompt)
+
+        val snap = app.luminous.core.together.CaptureContextSnapshot(
+            dayKey = "2026-12-16",
+            scope = "together",
+            promptId = "half_light_001",
+            promptTitle = "光影",
+            englishTitle = "LIGHT AND SHADOW",
+            promptType = "light",
+            catalogVersion = "1",
+            visualSeed = 632824L,
+            firstPrompt = "光",
+            secondPrompt = "影",
+            captureFormat = "halfFrame",
+            captureSchedule = "sameDay",
+            inspirationMode = "chooseOneOfThree",
+            pairingId = "pair-1",
+            sessionId = "sess-1",
+            assignmentIndex = 0,
+            assignedPrompt = "光",
+            frameIndex = 0,
+            exposureIndex = 0,
+            capturedAtEpochMillis = 1765880000000L,
+            personalRevealAtEpochMillis = 1765880000000L,
+        )
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        val encoded = json.encodeToString(app.luminous.core.together.CaptureContextSnapshot.serializer(), snap)
+        val decoded = json.decodeFromString(app.luminous.core.together.CaptureContextSnapshot.serializer(), encoded)
+        assertEquals(snap, decoded)
+    }
 }

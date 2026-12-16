@@ -59,18 +59,11 @@ class MomentArchiveViewModel(
             runCatching {
                 val artwork = container.database.artworkDao().getByDayKey(dayKey)
                 val promptEntity = container.database.dailyPromptDao().getByDayKey(dayKey)
-                val togetherState = container.togetherCoordinator.uiState.value
-                val togetherSession = togetherState.togetherSession
-                val togetherTitle = if (togetherState.isPaired &&
-                    togetherSession?.sessionDate == dayKey &&
-                    (togetherState.isTogetherScope || togetherSession.userAShotAt != null || togetherSession.userBShotAt != null)
-                ) {
-                    container.togetherCoordinator.currentAssignment()?.fullTitle?.takeIf { it.isNotBlank() }
-                } else {
-                    null
+                val ctxSnap = artwork?.captureContextJson?.let {
+                    runCatching { json.decodeFromString<app.luminous.core.together.CaptureContextSnapshot>(it) }.getOrNull()
                 }
                 val promptTitle = when {
-                    togetherTitle != null -> togetherTitle
+                    ctxSnap != null && ctxSnap.promptTitle.isNotBlank() -> ctxSnap.promptTitle
                     promptEntity?.modeRaw == InspirationMode.FREESTYLE.rawValue -> "无题"
                     else -> promptEntity?.title ?: "今日作品"
                 }

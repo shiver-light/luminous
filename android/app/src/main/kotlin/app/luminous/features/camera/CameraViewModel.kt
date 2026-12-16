@@ -199,6 +199,33 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
         viewModelScope.launch {
             var claimedDayKey: String? = null
             try {
+                val settingsPre = container.preferences.currentSettings()
+                val preDayKey = container.dayKeys.key(container.clock.now())
+                val preNow = container.clock.now()
+                val preReveal = RevealScheduleCalculator.calculate(
+                    capturedAt = preNow,
+                    mode = settingsPre.developmentMode,
+                    revealHour = settingsPre.revealHour,
+                    revealMinute = settingsPre.revealMinute,
+                )
+                val hasPendingPersonalWork = container.acrossTimeCoordinator.activePendingWork(preDayKey, preNow.toEpochMilli()) != null
+                val isTogetherCapture = !hasPendingPersonalWork && container.togetherCoordinator.uiState.value.isPaired
+                val frozenTogetherSnapshot = if (isTogetherCapture) {
+                    container.togetherCoordinator.makeCaptureContextSnapshot(
+                        dayKey = preDayKey,
+                        capturedAtEpochMillis = preNow.toEpochMilli(),
+                        personalRevealAtEpochMillis = preReveal.revealAt.toEpochMilli(),
+                    )
+                } else {
+                    null
+                }
+                if (isTogetherCapture && frozenTogetherSnapshot == null) {
+                    _uiState.value = _uiState.value.copy(
+                        isCapturing = false,
+                        statusMessage = "请先确认今日共同灵感，快门尚未使用。",
+                    )
+                    return@launch
+                }
                 val (snapshot, bytes) = container.shutterGate.capture(cameraController)
                 claimedDayKey = snapshot.dayKey
 
@@ -275,7 +302,6 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 var workIdToSave: String? = null
                 var frameIndexToSave: Int? = null
 
-                val isTogetherCapture = container.togetherCoordinator.uiState.value.isTogetherScope
                 if (!isTogetherCapture && pendingWork != null && pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND && pendingWork.firstCapture != null) {
                     val firstCap = pendingWork.firstCapture
                     val secondCap = CaptureRecordSnapshot(
@@ -394,6 +420,27 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     frameIndexToSave = 1
                 }
 
+                val personalPrompt = current.dailyPrompt
+                val finalSnapshot = frozenTogetherSnapshot ?: app.luminous.core.together.CaptureContextSnapshot(
+                    schemaVersion = 1,
+                    dayKey = snapshot.dayKey,
+                    scope = "personal",
+                    promptId = personalPrompt?.prompt?.id ?: "personal",
+                    promptTitle = if (personalPrompt?.mode == app.luminous.models.InspirationMode.FREESTYLE) "无题" else (personalPrompt?.prompt?.title ?: "今日作品"),
+                    englishTitle = personalPrompt?.prompt?.englishTitle,
+                    promptType = personalPrompt?.prompt?.type?.toString()?.lowercase() ?: "poetry",
+                    catalogVersion = "1",
+                    visualSeed = 0L,
+                    colorHexA = personalPrompt?.prompt?.visual?.colors?.firstOrNull(),
+                    colorHexB = personalPrompt?.prompt?.visual?.colors?.getOrNull(1),
+                    captureFormat = current.captureFormat.name.lowercase(),
+                    captureSchedule = if (current.captureFormat.isAcrossTime) "acrossDays" else "sameDay",
+                    inspirationMode = settings.inspirationMode.rawValue,
+                    frameIndex = frameIndexToSave,
+                    exposureIndex = frameIndexToSave,
+                    capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
+                    personalRevealAtEpochMillis = effectiveRevealMillis,
+                )
                 val artwork = ArtworkEntity(
                     dayKey = snapshot.dayKey,
                     originalName = finalOriginalName,
@@ -407,13 +454,21 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     momentJson = momentJsonStr,
                     workId = workIdToSave,
                     frameIndex = frameIndexToSave,
+                    captureContextJson = json.encodeToString(finalSnapshot),
                 )
                 container.database.artworkDao().insert(artwork)
-                if (isTogetherCapture) {
+                if (frozenTogetherSnapshot != null &&
+                    frozenTogetherSnapshot.sessionId != null &&
+                    frozenTogetherSnapshot.pairingId != null
+                ) {
                     val delaySeconds = ((effectiveRevealMillis - snapshot.consumedAt.toEpochMilli()) / 1000L)
                         .coerceAtLeast(0L)
                         .toInt()
                     container.togetherCoordinator.recordLocalTogetherCapture(
+                        sessionId = frozenTogetherSnapshot.sessionId,
+                        pairingId = frozenTogetherSnapshot.pairingId,
+                        assignmentIndex = frozenTogetherSnapshot.assignmentIndex,
+                        captureFormat = frozenTogetherSnapshot.captureFormat,
                         localCaptureId = snapshot.dayKey,
                         jpegBytes = bytes,
                         revealDelaySeconds = delaySeconds,

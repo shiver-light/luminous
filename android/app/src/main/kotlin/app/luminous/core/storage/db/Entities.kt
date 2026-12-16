@@ -43,6 +43,7 @@ data class ArtworkEntity(
     val workId: String? = null,
     val frameIndex: Int? = null,
     val chromaJson: String? = null,
+    val captureContextJson: String? = null,
 )
 
 @Entity(tableName = "across_time_works")
