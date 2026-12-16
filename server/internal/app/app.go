@@ -108,12 +108,14 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 	})
 
 	photoSyncStore := photosync.NewGormStore(db.Gorm)
+	photoSyncStore.SetTogetherResolver(togetherSvc.ResolveSessionAccess)
 	photoSyncHandler := photosync.NewHandler(photoSyncStore, store, cfg.Storage.MaxFileSizeBytes, httpserver.NowUTC)
 
 	pushStore := push.NewGormStore(db.Gorm)
 	pushHandler := push.NewHandler(pushStore, httpserver.NowUTC)
 
 	albumStore := album.NewGormStore(db.Gorm)
+	albumStore.SetTogetherResolver(togetherSvc.ResolveSessionAccess)
 	albumHandler := album.NewHandler(albumStore, push.NoopDispatcher{}, httpserver.NowUTC)
 
 	playStore := extendedplay.NewGormStore(db.Gorm)

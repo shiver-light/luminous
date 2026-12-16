@@ -78,25 +78,43 @@ type Store interface {
 }
 
 type GormStore struct {
-	db *gorm.DB
+	db               *gorm.DB
+	togetherResolver func(sessionID, userID string) (string, bool, bool)
 }
 
 func NewGormStore(db *gorm.DB) *GormStore {
 	return &GormStore{db: db}
 }
 
-func (s *GormStore) IssueUploadTicket(ctx context.Context, sessionID, userID string, maxBytes int64, now, expiresAt time.Time) (UploadTicketRecord, error) {
+func (s *GormStore) SetTogetherResolver(fn func(sessionID, userID string) (string, bool, bool)) {
+	s.togetherResolver = fn
+}
+
+func (s *GormStore) resolveSessionAccess(ctx context.Context, sessionID, userID string) (string, bool, error) {
 	var ses session.SharedSessionRecord
 	err := s.db.WithContext(ctx).
 		Where("id = ? AND (user_a_id = ? OR user_b_id = ?)", sessionID, userID, userID).
 		First(&ses).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return UploadTicketRecord{}, ErrSessionNotAccessible
+	if err == nil {
+		return ses.PairingID, ses.Status == session.StatusExpired, nil
 	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", false, err
+	}
+	if s.togetherResolver != nil {
+		if pairingID, expired, ok := s.togetherResolver(sessionID, userID); ok {
+			return pairingID, expired, nil
+		}
+	}
+	return "", false, ErrSessionNotAccessible
+}
+
+func (s *GormStore) IssueUploadTicket(ctx context.Context, sessionID, userID string, maxBytes int64, now, expiresAt time.Time) (UploadTicketRecord, error) {
+	pairingID, expired, err := s.resolveSessionAccess(ctx, sessionID, userID)
 	if err != nil {
 		return UploadTicketRecord{}, err
 	}
-	if ses.Status == session.StatusExpired {
+	if expired {
 		return UploadTicketRecord{}, ErrSessionNotAccessible
 	}
 
@@ -108,11 +126,11 @@ func (s *GormStore) IssueUploadTicket(ctx context.Context, sessionID, userID str
 	if err != nil {
 		return UploadTicketRecord{}, err
 	}
-	key := "sessions/" + ses.ID + "/" + photoID + ".enc"
+	key := "sessions/" + sessionID + "/" + photoID + ".enc"
 	rec := UploadTicketRecord{
 		ID:             ticketID,
-		SessionID:      ses.ID,
-		PairingID:      ses.PairingID,
+		SessionID:      sessionID,
+		PairingID:      pairingID,
 		UploaderUserID: userID,
 		StorageKey:     key,
 		MaxBytes:       maxBytes,
@@ -218,14 +236,7 @@ func (s *GormStore) CompleteUpload(ctx context.Context, input CompleteUploadInpu
 }
 
 func (s *GormStore) ListSessionPhotos(ctx context.Context, sessionID, userID string, now time.Time) ([]SharedPhotoRecord, error) {
-	var ses session.SharedSessionRecord
-	err := s.db.WithContext(ctx).
-		Where("id = ? AND (user_a_id = ? OR user_b_id = ?)", sessionID, userID, userID).
-		First(&ses).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrSessionNotAccessible
-	}
-	if err != nil {
+	if _, _, err := s.resolveSessionAccess(ctx, sessionID, userID); err != nil {
 		return nil, err
 	}
 
@@ -252,15 +263,8 @@ func (s *GormStore) GetPhotoForUser(ctx context.Context, photoID, userID string,
 		return SharedPhotoRecord{}, err
 	}
 
-	var ses session.SharedSessionRecord
-	err = s.db.WithContext(ctx).
-		Where("id = ? AND (user_a_id = ? OR user_b_id = ?)", rec.SessionID, userID, userID).
-		First(&ses).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	if _, _, err := s.resolveSessionAccess(ctx, rec.SessionID, userID); err != nil {
 		return SharedPhotoRecord{}, ErrPhotoNotFound
-	}
-	if err != nil {
-		return SharedPhotoRecord{}, err
 	}
 
 	rec.Status = EffectiveStatus(rec, now)

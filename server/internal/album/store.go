@@ -68,22 +68,36 @@ type Store interface {
 }
 
 type GormStore struct {
-	db *gorm.DB
+	db               *gorm.DB
+	togetherResolver func(sessionID, userID string) (string, bool, bool)
 }
 
 func NewGormStore(db *gorm.DB) *GormStore {
 	return &GormStore{db: db}
 }
 
+func (s *GormStore) SetTogetherResolver(fn func(sessionID, userID string) (string, bool, bool)) {
+	s.togetherResolver = fn
+}
+
 func (s *GormStore) UpsertArtwork(ctx context.Context, input UpsertArtworkInput) (SharedArtworkRecord, error) {
+	var pairingID string
 	var ses session.SharedSessionRecord
 	err := s.db.WithContext(ctx).
 		Where("id = ? AND (user_a_id = ? OR user_b_id = ?)", input.SessionID, input.UserID, input.UserID).
 		First(&ses).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return SharedArtworkRecord{}, ErrSessionInvalid
-	}
-	if err != nil {
+	if err == nil {
+		pairingID = ses.PairingID
+	} else if errors.Is(err, gorm.ErrRecordNotFound) {
+		if s.togetherResolver != nil {
+			if pid, _, ok := s.togetherResolver(input.SessionID, input.UserID); ok {
+				pairingID = pid
+			}
+		}
+		if pairingID == "" {
+			return SharedArtworkRecord{}, ErrSessionInvalid
+		}
+	} else {
 		return SharedArtworkRecord{}, err
 	}
 
@@ -93,8 +107,8 @@ func (s *GormStore) UpsertArtwork(ctx context.Context, input UpsertArtworkInput)
 	}
 	rec := SharedArtworkRecord{
 		ID:            id,
-		PairingID:     ses.PairingID,
-		SessionID:     ses.ID,
+		PairingID:     pairingID,
+		SessionID:     input.SessionID,
 		Title:         input.Title,
 		CaptureFormat: input.CaptureFormat,
 		FilmStockID:   input.FilmStockID,

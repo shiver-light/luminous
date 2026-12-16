@@ -1,0 +1,1 @@
+-- Irreversible if together_sessions rows exist in photo_upload_tickets/shared_photos/shared_artworks.

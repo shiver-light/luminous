@@ -134,6 +134,17 @@ func NewTogetherService(now func() time.Time) *TogetherService {
 	}
 }
 
+func (s *TogetherService) ResolveSessionAccess(sessionID, userID string) (string, bool, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.sessions[sessionID]
+	if !ok || (rec.UserAID != userID && rec.UserBID != userID) {
+		return "", false, false
+	}
+	expired := rec.Status == StatusExpired || rec.Status == StatusCancelled
+	return rec.PairingID, expired, true
+}
+
 type PairingResolver func(ctx context.Context, userID string) (pairingID string, userA string, userB string, ok bool)
 
 type TogetherHandler struct {
