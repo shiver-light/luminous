@@ -201,6 +201,16 @@ struct SettingsScreen: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    SettingsDivider()
+                    NavigationLink {
+                        ServerConnectionView()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "服务器连接",
+                            subtitle: "开发者选项 · Local / Cloudflare Tunnel 连通性测试（仅 Debug 可见）"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
                 #endif
 

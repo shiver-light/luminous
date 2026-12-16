@@ -86,7 +86,6 @@
 		F1000000000000000000000F /* Resources/half_frame.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* Resources/half_frame.json */; };
 		F10000000000000000000011 /* Resources/double_exposure.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000012 /* Resources/double_exposure.json */; };
 		F10000000000000000000013 /* AcrossTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000014 /* AcrossTimeTests.swift */; };
-		F20000000000000000000013 /* ChromaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000014 /* ChromaTests.swift */; };
 		F20000000000000000000001 /* Resources/chroma_analysis.json in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* Resources/chroma_analysis.json */; };
 		F20000000000000000000003 /* Resources/chroma_palette.json in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000004 /* Resources/chroma_palette.json */; };
 		F20000000000000000000005 /* Services/Chroma/ChromaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000006 /* Services/Chroma/ChromaModels.swift */; };
@@ -96,6 +95,12 @@
 		F2000000000000000000000D /* DesignSystem/ChromaViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000000E /* DesignSystem/ChromaViews.swift */; };
 		F2000000000000000000000F /* DesignSystem/YearlyChromaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000010 /* DesignSystem/YearlyChromaView.swift */; };
 		F20000000000000000000011 /* Features/Settings/ChromaDebugPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000012 /* Features/Settings/ChromaDebugPreviewView.swift */; };
+		F20000000000000000000013 /* ChromaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000014 /* ChromaTests.swift */; };
+		F30000000000000000000001 /* Services/Network/APIConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000002 /* Services/Network/APIConfiguration.swift */; };
+		F30000000000000000000003 /* Services/Network/APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000004 /* Services/Network/APIClient.swift */; };
+		F30000000000000000000005 /* Services/Network/ServerHealthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000006 /* Services/Network/ServerHealthService.swift */; };
+		F30000000000000000000007 /* Features/Settings/ServerConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000008 /* Features/Settings/ServerConnectionView.swift */; };
+		F30000000000000000000009 /* ServerNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000000A /* ServerNetworkTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -198,7 +203,6 @@
 		F10000000000000000000010 /* Resources/half_frame.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/half_frame.json; sourceTree = "<group>"; };
 		F10000000000000000000012 /* Resources/double_exposure.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/double_exposure.json; sourceTree = "<group>"; };
 		F10000000000000000000014 /* AcrossTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcrossTimeTests.swift; sourceTree = "<group>"; };
-		F20000000000000000000014 /* ChromaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromaTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000002 /* Resources/chroma_analysis.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/chroma_analysis.json; sourceTree = "<group>"; };
 		F20000000000000000000004 /* Resources/chroma_palette.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/chroma_palette.json; sourceTree = "<group>"; };
 		F20000000000000000000006 /* Services/Chroma/ChromaModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Chroma/ChromaModels.swift; sourceTree = "<group>"; };
@@ -208,6 +212,12 @@
 		F2000000000000000000000E /* DesignSystem/ChromaViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/ChromaViews.swift; sourceTree = "<group>"; };
 		F20000000000000000000010 /* DesignSystem/YearlyChromaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/YearlyChromaView.swift; sourceTree = "<group>"; };
 		F20000000000000000000012 /* Features/Settings/ChromaDebugPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/ChromaDebugPreviewView.swift; sourceTree = "<group>"; };
+		F20000000000000000000014 /* ChromaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromaTests.swift; sourceTree = "<group>"; };
+		F30000000000000000000002 /* Services/Network/APIConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Network/APIConfiguration.swift; sourceTree = "<group>"; };
+		F30000000000000000000004 /* Services/Network/APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Network/APIClient.swift; sourceTree = "<group>"; };
+		F30000000000000000000006 /* Services/Network/ServerHealthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Network/ServerHealthService.swift; sourceTree = "<group>"; };
+		F30000000000000000000008 /* Features/Settings/ServerConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/ServerConnectionView.swift; sourceTree = "<group>"; };
+		F3000000000000000000000A /* ServerNetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerNetworkTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -279,6 +289,10 @@
 				A10000000000000000000010 /* Features/Calendar/LibraryViewModel.swift */,
 				A10000000000000000000012 /* Features/Settings/SettingsViewModel.swift */,
 				B2000000000000000000000A /* Features/Settings/SettingsViews.swift */,
+				F30000000000000000000002 /* Services/Network/APIConfiguration.swift */,
+				F30000000000000000000004 /* Services/Network/APIClient.swift */,
+				F30000000000000000000006 /* Services/Network/ServerHealthService.swift */,
+				F30000000000000000000008 /* Features/Settings/ServerConnectionView.swift */,
 				B2000000000000000000000C /* Features/Camera/CameraModels.swift */,
 				B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */,
 				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
@@ -360,6 +374,7 @@
 				D40000000000000000000004 /* WalkThemeTests.swift */,
 				F10000000000000000000014 /* AcrossTimeTests.swift */,
 				F20000000000000000000014 /* ChromaTests.swift */,
+				F3000000000000000000000A /* ServerNetworkTests.swift */,
 			);
 			path = LuminousTests;
 			sourceTree = "<group>";
@@ -534,6 +549,10 @@
 				A1000000000000000000000F /* Features/Calendar/LibraryViewModel.swift in Sources */,
 				A10000000000000000000011 /* Features/Settings/SettingsViewModel.swift in Sources */,
 				B20000000000000000000009 /* Features/Settings/SettingsViews.swift in Sources */,
+				F30000000000000000000001 /* Services/Network/APIConfiguration.swift in Sources */,
+				F30000000000000000000003 /* Services/Network/APIClient.swift in Sources */,
+				F30000000000000000000005 /* Services/Network/ServerHealthService.swift in Sources */,
+				F30000000000000000000007 /* Features/Settings/ServerConnectionView.swift in Sources */,
 				B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */,
 				B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */,
 				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
@@ -595,6 +614,7 @@
 				D40000000000000000000003 /* WalkThemeTests.swift in Sources */,
 				F10000000000000000000013 /* AcrossTimeTests.swift in Sources */,
 				F20000000000000000000013 /* ChromaTests.swift in Sources */,
+				F30000000000000000000009 /* ServerNetworkTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
