@@ -9,6 +9,7 @@ import (
 	"github.com/luminous-photo/luminous/server/internal/album"
 	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/config"
+	"github.com/luminous-photo/luminous/server/internal/extendedplay"
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
@@ -29,6 +30,7 @@ func NewRouter(
 	photoSyncHandler *photosync.Handler,
 	albumHandler *album.Handler,
 	pushHandler *push.Handler,
+	playHandler *extendedplay.Handler,
 	tokenVerifier middleware.TokenVerifier,
 ) *gin.Engine {
 	if cfg.Environment == "staging" || cfg.Environment == "production" {
@@ -134,6 +136,19 @@ func NewRouter(
 					{
 						pushGroup.POST("/register-token", pushHandler.RegisterToken)
 						pushGroup.DELETE("/token", pushHandler.UnregisterToken)
+					}
+				}
+				if playHandler != nil {
+					playGroup := protected.Group("/play")
+					{
+						playGroup.POST("/film-exchanges", playHandler.CreateFilmExchange)
+						playGroup.POST("/film-exchanges/:id/accept", playHandler.AcceptFilmExchange)
+						playGroup.POST("/same-moments", playHandler.CreateSameMoment)
+						playGroup.POST("/same-moments/:id/respond", playHandler.RespondSameMoment)
+						playGroup.POST("/paper-boxes", playHandler.CreatePaperBox)
+						playGroup.POST("/paper-boxes/:id/draw", playHandler.DrawPaperSheet)
+						playGroup.POST("/delayed-letters", playHandler.CreateDelayedLetter)
+						playGroup.GET("/delayed-letters", playHandler.ListDelayedLetters)
 					}
 				}
 			}

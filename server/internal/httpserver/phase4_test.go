@@ -181,6 +181,7 @@ func TestPhase4SharedSessionStateMachineAndTimezone(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 		tokens,
 	)
 

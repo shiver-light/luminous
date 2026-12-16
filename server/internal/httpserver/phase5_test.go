@@ -207,6 +207,7 @@ func TestPhase5PhotoSyncUploadIdempotencyAndDevelopingGate(t *testing.T) {
 		photosync.NewHandler(photoSyncStore, blobStore, 25<<20, NowUTC),
 		nil,
 		nil,
+		nil,
 		tokens,
 	)
 

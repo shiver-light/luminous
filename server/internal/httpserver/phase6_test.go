@@ -188,6 +188,7 @@ func TestPhase6SharedAlbumSyncPushAndLetters(t *testing.T) {
 		nil,
 		album.NewHandler(albumStore, dispatcher, NowUTC),
 		push.NewHandler(pushStore, NowUTC),
+		nil,
 		tokens,
 	)
 

@@ -12,6 +12,7 @@ import (
 	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/config"
 	"github.com/luminous-photo/luminous/server/internal/database"
+	"github.com/luminous-photo/luminous/server/internal/extendedplay"
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/httpserver"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
@@ -95,7 +96,10 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 	albumStore := album.NewGormStore(db.Gorm)
 	albumHandler := album.NewHandler(albumStore, push.NoopDispatcher{}, httpserver.NowUTC)
 
-	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, sessionHandler, photoSyncHandler, albumHandler, pushHandler, tokenManager)
+	playStore := extendedplay.NewGormStore(db.Gorm)
+	playHandler := extendedplay.NewHandler(playStore, httpserver.NowUTC)
+
+	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler, authHandler, pairingHandler, sessionHandler, photoSyncHandler, albumHandler, pushHandler, playHandler, tokenManager)
 	srv := httpserver.NewHTTPServer(cfg, router)
 
 	return &Application{

@@ -217,7 +217,7 @@ func newPhase3TestRouter() http.Handler {
 	tokens := auth.NewTokenManager("test-secret-key-32-chars-minimum!", 15*time.Minute, NowUTC)
 	authHandler := auth.NewHandler(newMemAuthStore(), tokens, 30*24*time.Hour, 5*time.Minute, NowUTC)
 	pairingHandler := pairing.NewHandler(newMemPairingStore(), 24*time.Hour, NowUTC)
-	return NewRouter(cfg, logger, h, v, authHandler, pairingHandler, nil, nil, nil, nil, tokens)
+	return NewRouter(cfg, logger, h, v, authHandler, pairingHandler, nil, nil, nil, nil, nil, tokens)
 }
 
 func doJSON(t *testing.T, router http.Handler, method, path string, body any, bearer string) (int, map[string]any) {
