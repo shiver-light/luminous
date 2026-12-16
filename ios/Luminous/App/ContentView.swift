@@ -591,18 +591,42 @@ private struct InspirationScreen: View {
                             .font(LuminousTypography.supporting)
                             .foregroundStyle(LuminousTheme.forest)
                     }
+                    let hasPendingUpload = togetherCoordinator.syncTasks.contains {
+                        $0.sessionId == ts.sessionId && $0.state != .completed && $0.state != .cancelled
+                    }
+                    let myIsA = ts.userAId == togetherCoordinator.cachedUserId
                     TogetherStatusDotsView(
                         leftInitial: togetherCoordinator.displayName,
                         rightInitial: togetherCoordinator.partnerDisplayInitial,
                         leftShot: ts.userAShotAt != nil,
                         rightShot: ts.userBShotAt != nil,
-                        leftSyncing: false,
-                        rightSyncing: false,
+                        leftSyncing: myIsA && hasPendingUpload,
+                        rightSyncing: !myIsA && hasPendingUpload,
                         leftChromaHex: nil,
                         rightChromaHex: nil,
                         accentColor: LuminousTheme.forest
                     )
                     .padding(.top, 4)
+                    if let partnerData = togetherCoordinator.partnerPhotoData,
+                       let partnerImage = UIImage(data: partnerData) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("彼此 · 合作影像")
+                                .font(LuminousTypography.eyebrow)
+                                .foregroundStyle(LuminousTheme.forest)
+                            Image(uiImage: partnerImage)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 180)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .padding(.top, 8)
+                    } else if ts.userAShotAt != nil && ts.userBShotAt != nil && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
+                        Text("双方已拍摄，等待显影完成后同步合作照片")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.muted)
+                            .padding(.top, 4)
+                    }
                 } else if let ts = togetherCoordinator.togetherSession,
                           let candidates = ts.myCandidates, !candidates.isEmpty {
                     Text("选择今日共同灵感（先确认先生效）")

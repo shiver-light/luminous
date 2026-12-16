@@ -419,7 +419,8 @@ final class CameraViewModel {
             // Across Time handling (Day 1 or Day 2)
             var finalDisplayData: Data? = nil
             var effectiveRevealAt = revealAt
-            if var pendingWork = activeAcrossTimeWork, pendingWork.state == .readyForSecond, let firstCap = pendingWork.firstCapture {
+            let isTogetherCapture = TogetherCoordinator.shared.isTogetherScope
+            if !isTogetherCapture, var pendingWork = activeAcrossTimeWork, pendingWork.state == .readyForSecond, let firstCap = pendingWork.firstCapture {
                 let secondSeed = selectedAdjustments.filmSeed ?? UInt64.random(in: 1...UInt64.max)
                 let secondCap = CaptureRecordSnapshot(
                     captureID: UUID().uuidString,
@@ -492,7 +493,7 @@ final class CameraViewModel {
                         try? acrossTime.save(work: pendingWork)
                     }
                 }
-            } else if captureFormat.isAcrossTime {
+            } else if !isTogetherCapture && captureFormat.isAcrossTime {
                 let workID = UUID().uuidString
                 let firstCap = CaptureRecordSnapshot(
                     captureID: UUID().uuidString,
@@ -551,6 +552,14 @@ final class CameraViewModel {
             }
 
             try artworks.insert(artwork)
+            if isTogetherCapture {
+                let delay = max(0, Int(effectiveRevealAt.timeIntervalSince(claim.consumedAt)))
+                await TogetherCoordinator.shared.recordLocalTogetherCapture(
+                    localCaptureId: claim.dayKey,
+                    jpegData: data,
+                    revealDelaySeconds: delay
+                )
+            }
             if let loc = snapshot.temporaryLocation {
                 momentService.enrichAsynchronously(
                     artwork: artwork,

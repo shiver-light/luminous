@@ -13,6 +13,8 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var cadenceState: TogetherCadencePayload?
     @Published private(set) var togetherPreferences: TogetherPreferencesPayload?
     @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
+    @Published private(set) var partnerPhotoData: Data?
+    private var downloadedPartnerPhotoId: String?
     @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
@@ -193,8 +195,10 @@ final class TogetherCoordinator: ObservableObject {
                     schedule: captureSchedule.rawValue
                 ) {
                     applyTogetherSessionIfNewer(ctx)
+                    await syncTogetherSessionPhotos(ctx)
                 } else if let ts = try? await sessionService.fetchCurrentTogether(date: today) {
                     applyTogetherSessionIfNewer(ts)
+                    await syncTogetherSessionPhotos(ts)
                 }
             } else {
                 self.currentSession = nil
@@ -404,8 +408,53 @@ final class TogetherCoordinator: ObservableObject {
                 schedule: captureSchedule.rawValue
             )
             applyTogetherSessionIfNewer(ctx)
+            await syncTogetherSessionPhotos(ctx)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func recordLocalTogetherCapture(
+        localCaptureId: String,
+        jpegData: Data,
+        revealDelaySeconds: Int?
+    ) async {
+        if togetherSession == nil {
+            await loadOrCreateDayContext()
+        }
+        guard let ts = togetherSession else { return }
+        let slot: String? = if ts.captureFormat == "halfFrame" {
+            (ts.userAId == cachedUserId) ? "left" : "right"
+        } else {
+            nil
+        }
+        if let _ = try? await syncQueue.enqueue(
+            sessionId: ts.sessionId,
+            localCaptureId: localCaptureId,
+            sanitizedJPEG: jpegData,
+            halfFrameSlot: slot,
+            revealDelaySeconds: revealDelaySeconds
+        ) {
+            self.syncTasks = await syncQueue.allTasks()
+        }
+        if let updated = try? await sessionService.shootTogether(sessionId: ts.sessionId) {
+            applyTogetherSessionIfNewer(updated)
+        }
+        await syncTogetherSessionPhotos(ts)
+    }
+
+    func syncTogetherSessionPhotos(_ ts: TogetherSessionPayload) async {
+        let key = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
+        self.syncTasks = await syncQueue.processPending(using: photoSyncService, encryptionKey: key)
+        if let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
+            self.sessionPhotos = photos
+            if let myId = cachedUserId,
+               let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }),
+               (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil),
+               let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: key) {
+                self.partnerPhotoData = downloaded
+                self.downloadedPartnerPhotoId = partnerPhoto.photoId
+            }
         }
     }
 
