@@ -97,6 +97,15 @@ fun HomeScreen(
         viewModel.refresh()
     }
 
+    LaunchedEffect(togetherState?.isPaired, togetherState?.isTogetherScope) {
+        if (togetherState?.isPaired == true && togetherState.isTogetherScope) {
+            while (true) {
+                kotlinx.coroutines.delay(4000L)
+                togetherCoordinator?.loadOrCreateDayContext()
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()

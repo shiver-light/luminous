@@ -332,6 +332,14 @@ private struct InspirationScreen: View {
             Text("结束当前跨日拍摄后，已拍下的第一张作品会保留为单幅作品。")
         }
         .toolbar(.hidden, for: .navigationBar)
+        .task(id: "\(togetherCoordinator.isPaired)-\(togetherCoordinator.isTogetherScope)") {
+            guard togetherCoordinator.isPaired && togetherCoordinator.isTogetherScope else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                if Task.isCancelled { break }
+                await togetherCoordinator.loadOrCreateDayContext()
+            }
+        }
     }
 
     private var topBar: some View {
