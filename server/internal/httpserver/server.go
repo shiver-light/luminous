@@ -11,6 +11,7 @@ import (
 	"github.com/luminous-photo/luminous/server/internal/health"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
 	"github.com/luminous-photo/luminous/server/internal/pairing"
+	"github.com/luminous-photo/luminous/server/internal/photosync"
 	"github.com/luminous-photo/luminous/server/internal/session"
 	"github.com/luminous-photo/luminous/server/internal/version"
 )
@@ -23,6 +24,7 @@ func NewRouter(
 	authHandler *auth.Handler,
 	pairingHandler *pairing.Handler,
 	sessionHandler *session.Handler,
+	photoSyncHandler *photosync.Handler,
 	tokenVerifier middleware.TokenVerifier,
 ) *gin.Engine {
 	if cfg.Environment == "staging" || cfg.Environment == "production" {
@@ -101,6 +103,17 @@ func NewRouter(
 						sessionGroup.POST("", sessionHandler.Create)
 						sessionGroup.POST("/:id/join", sessionHandler.Join)
 						sessionGroup.POST("/:id/shoot", sessionHandler.Shoot)
+						if photoSyncHandler != nil {
+							sessionGroup.GET("/:id/photos", photoSyncHandler.ListSessionPhotos)
+						}
+					}
+				}
+				if photoSyncHandler != nil {
+					photoGroup := protected.Group("/photos")
+					{
+						photoGroup.POST("/upload-ticket", photoSyncHandler.IssueUploadTicket)
+						photoGroup.PUT("/upload/:ticketId", photoSyncHandler.UploadEncryptedPhoto)
+						photoGroup.GET("/:id/download", photoSyncHandler.DownloadPhoto)
 					}
 				}
 			}

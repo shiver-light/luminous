@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -74,6 +75,10 @@ func Recovery(logger *slog.Logger) gin.HandlerFunc {
 
 func BodySizeLimit(maxBytes int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/v1/photos/upload/") {
+			c.Next()
+			return
+		}
 		if maxBytes > 0 && c.Request.Body != nil {
 			if c.Request.ContentLength > maxBytes {
 				c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
