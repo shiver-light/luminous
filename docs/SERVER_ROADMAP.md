@@ -33,10 +33,11 @@
 - [x] iOS（`PhotoSyncService.swift`：`CryptoKit AES.GCM` + `SHA256` + 离线重试队列）与 Android（`PhotoSyncService.kt`：`AES/GCM/NoPadding` + `SHA-256` + 离线重试队列）及单元测试。
 - [ ] 重建本地 Docker 容器应用 `000003`/`000004` 迁移并接入双人半格/共同显影 UI。
 
-## Phase 6：双人影集
-- 共同作品元数据与成片聚合。
-- 跨设备增量同步。
-- APNs（iOS）与 FCM / Android 推送通知、摄影回信（Photo Letter）。
+## Phase 6：双人影集（服务端与移动端基础层已完成）
+- [x] 数据库迁移 `000005_phase6_shared_album`（`device_push_tokens`、`shared_artworks`、`photo_letters`）。
+- [x] 服务端 `/api/v1/album/*`（共同作品聚合、`since` 游标跨设备增量同步、摄影回信）与 `/api/v1/push/*`（APNs / FCM 令牌注册与停用、`push.Dispatcher` 抽象）。
+- [x] iOS（`SharedAlbumService.swift`）与 Android（`SharedAlbumService.kt`）双人影集、增量同步、推送令牌与摄影回信服务及单元测试。
+- [ ] 重建本地 Docker 容器应用 `000005` 迁移、配置真实 APNs/FCM 凭证并接入双人影集 UI。
 
 ## Phase 7：扩展摄影玩法
 - 交换底片（Film Exchange）。

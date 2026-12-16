@@ -225,6 +225,53 @@ paths:
           description: Encrypted octet stream
         '409':
           description: Photo is still developing
+  /api/v1/album/artworks:
+    post:
+      summary: Upsert shared artwork metadata for a completed session
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Shared artwork saved
+  /api/v1/album/sync:
+    get:
+      summary: Incrementally sync shared artworks by updatedAt cursor
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Synced artwork page with nextCursor
+  /api/v1/album/artworks/{id}/letters:
+    get:
+      summary: List photo letters for a shared artwork
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Letter list
+    post:
+      summary: Send a photo letter attached to a shared artwork
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Letter sent
+  /api/v1/push/register-token:
+    post:
+      summary: Register APNs or FCM device push token
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Push token registered
+  /api/v1/push/token:
+    delete:
+      summary: Disable device push token
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Push token disabled
 components:
   securitySchemes:
     BearerAuth:

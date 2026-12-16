@@ -25,6 +25,10 @@ Managed via `golang-migrate` (`server/migrations/`):
 - `000004_phase5_photo_sync.up.sql` / `.down.sql`:
   - `photo_upload_tickets`: Short-lived authorized upload tickets (`id`, `session_id`, `pairing_id`, `uploader_user_id`, `storage_key`, `max_bytes`, `status`, `expires_at`).
   - `shared_photos`: Encrypted shared photo records (`id`, `session_id`, `pairing_id`, `uploader_user_id`, `idempotency_key`, `storage_key`, `size_bytes`, `content_sha256`, `encryption_alg`, `encryption_nonce`, `half_frame_slot`, `status` [`developing`/`revealed`/`expired`/`deleted`], `reveal_at`, `expires_at`).
+- `000005_phase6_shared_album.up.sql` / `.down.sql`:
+  - `device_push_tokens`: APNs / FCM push tokens per device (`device_id`, `user_id`, `platform`, `provider`, `push_token`, `environment`, `enabled`).
+  - `shared_artworks`: Shared album artwork metadata (`id`, `pairing_id`, `session_id`, `title`, `capture_format`, `film_stock_id`, `chroma_hex`, `left_photo_id`, `right_photo_id`, `artwork_date`, `updated_at`).
+  - `photo_letters`: Photo letters attached to shared artworks (`id`, `artwork_id`, `pairing_id`, `sender_user_id`, `body`, `reply_photo_id`, `created_at`).
 
 ## Connection Pool Defaults
 
