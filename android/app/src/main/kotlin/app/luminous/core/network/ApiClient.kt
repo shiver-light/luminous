@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
@@ -109,7 +110,10 @@ class UrlConnectionHttpTransport : HttpTransport {
         } catch (e: Exception) {
             throw ApiException.InvalidUrl(url)
         }
-        val conn = (parsedUrl.openConnection() as? HttpURLConnection)
+        val host = parsedUrl.host.orEmpty()
+        val isLocalHost = host == "127.0.0.1" || host == "localhost" || host == "10.0.2.2" ||
+            host.startsWith("192.168.") || host.startsWith("10.")
+        val conn = ((if (isLocalHost) parsedUrl.openConnection(Proxy.NO_PROXY) else parsedUrl.openConnection()) as? HttpURLConnection)
             ?: throw ApiException.InvalidUrl(url)
         try {
             conn.requestMethod = method

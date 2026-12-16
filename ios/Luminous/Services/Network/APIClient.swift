@@ -131,6 +131,9 @@ final class APIClient: @unchecked Sendable {
             sessionConfig.timeoutIntervalForRequest = configuration.requestTimeout
             sessionConfig.timeoutIntervalForResource = configuration.requestTimeout
             sessionConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
+            if configuration.environment == .local {
+                sessionConfig.connectionProxyDictionary = [:]
+            }
             self.transport = URLSession(configuration: sessionConfig)
         }
         let decoder = JSONDecoder()
