@@ -260,8 +260,10 @@ struct CaptureFormatSheet: View {
     var isPaired: Bool = false
     var isTogetherScope: Bool = false
     var selectedTogetherMode: TogetherCaptureMode = .twoHalves
+    var selectedTogetherSchedule: CaptureSchedule = .sameDay
     var onSelectTogetherScope: ((Bool) -> Void)? = nil
     var onSelectTogetherMode: ((TogetherCaptureMode) -> Void)? = nil
+    var onSelectTogetherSchedule: ((CaptureSchedule) -> Void)? = nil
     var onInvitePartner: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
@@ -289,36 +291,70 @@ struct CaptureFormatSheet: View {
             }
 
             if isPaired && activeTogetherTab {
-                HStack(spacing: 0) {
-                    ForEach(TogetherCaptureMode.allCases, id: \.self) { mode in
-                        let isSelected = mode == selectedTogetherMode
-                        Button {
-                            guard !isFormatLocked else { return }
-                            onSelectTogetherMode?(mode)
-                            dismiss()
-                        } label: {
-                            VStack(spacing: 8) {
-                                TogetherFormatIcon(
-                                    mode: mode,
-                                    color: isSelected ? LuminousTheme.forest : LuminousTheme.muted
-                                )
-                                Text(mode.title)
-                                    .font(.system(size: 15, weight: isSelected ? .medium : .regular))
-                                    .foregroundStyle(isSelected ? LuminousTheme.ink : LuminousTheme.muted)
-                                Text(mode.englishTitle)
-                                    .font(.system(size: 9.5, weight: .medium))
-                                    .tracking(0.8)
-                                    .foregroundStyle(LuminousTheme.tertiary)
-                                Rectangle()
-                                    .fill(isSelected ? LuminousTheme.forest : Color.clear)
-                                    .frame(width: 24, height: 1.5)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 0) {
+                        ForEach(TogetherCaptureMode.allCases, id: \.self) { mode in
+                            let isSelected = mode == selectedTogetherMode
+                            Button {
+                                guard !isFormatLocked else { return }
+                                onSelectTogetherMode?(mode)
+                                if mode == .samePrompt {
+                                    dismiss()
+                                }
+                            } label: {
+                                VStack(spacing: 8) {
+                                    TogetherFormatIcon(
+                                        mode: mode,
+                                        color: isSelected ? LuminousTheme.forest : LuminousTheme.muted
+                                    )
+                                    Text(mode.title)
+                                        .font(.system(size: 15, weight: isSelected ? .medium : .regular))
+                                        .foregroundStyle(isSelected ? LuminousTheme.ink : LuminousTheme.muted)
+                                    Text(mode.englishTitle)
+                                        .font(.system(size: 9.5, weight: .medium))
+                                        .tracking(0.8)
+                                        .foregroundStyle(LuminousTheme.tertiary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
+                                    Rectangle()
+                                        .fill(isSelected ? LuminousTheme.forest : Color.clear)
+                                        .frame(width: 24, height: 1.5)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .disabled(isFormatLocked && !isSelected)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(isFormatLocked && !isSelected)
+                    }
+
+                    if selectedTogetherMode != .samePrompt {
+                        HStack(spacing: 18) {
+                            Text("拍摄时间")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.muted)
+                            Spacer()
+                            ForEach(CaptureSchedule.allCases, id: \.self) { sched in
+                                let active = sched == selectedTogetherSchedule
+                                Button {
+                                    guard !isFormatLocked else { return }
+                                    onSelectTogetherSchedule?(sched)
+                                    dismiss()
+                                } label: {
+                                    VStack(spacing: 3) {
+                                        Text(sched.title)
+                                            .font(.system(size: 14, weight: active ? .medium : .regular))
+                                            .foregroundStyle(active ? LuminousTheme.ink : LuminousTheme.muted)
+                                        Rectangle()
+                                            .fill(active ? LuminousTheme.ink : Color.clear)
+                                            .frame(width: 20, height: 1)
+                                    }
+                                    .frame(minHeight: 36)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
                 }
             } else {
@@ -420,10 +456,8 @@ private struct TogetherFormatIcon: View {
             let stroke = StrokeStyle(lineWidth: 1.3)
             switch mode {
             case .samePrompt:
-                let rect1 = CGRect(x: 2, y: 4, width: 10, height: 14)
-                let rect2 = CGRect(x: 14, y: 4, width: 10, height: 14)
-                context.stroke(Path(roundedRect: rect1, cornerRadius: 1.5), with: .color(color), style: stroke)
-                context.stroke(Path(roundedRect: rect2, cornerRadius: 1.5), with: .color(color), style: stroke)
+                let rect = CGRect(x: 5, y: 4, width: 16, height: 14)
+                context.stroke(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(color), style: stroke)
             case .twoHalves:
                 let outer = CGRect(x: 2, y: 4, width: 22, height: 14)
                 context.stroke(Path(roundedRect: outer, cornerRadius: 1.5), with: .color(color), style: stroke)
@@ -431,6 +465,11 @@ private struct TogetherFormatIcon: View {
                 mid.move(to: CGPoint(x: outer.midX, y: outer.minY))
                 mid.addLine(to: CGPoint(x: outer.midX, y: outer.maxY))
                 context.stroke(mid, with: .color(color), style: stroke)
+            case .doubleExposure:
+                let c1 = CGRect(x: 3, y: 4, width: 14, height: 14)
+                let c2 = CGRect(x: 9, y: 4, width: 14, height: 14)
+                context.stroke(Path(ellipseIn: c1), with: .color(color), style: stroke)
+                context.stroke(Path(ellipseIn: c2), with: .color(color), style: stroke)
             }
         }
         .frame(width: 26, height: 22)

@@ -86,11 +86,20 @@ struct CameraView: View {
                     isPaired: together.isPaired,
                     isTogetherScope: together.isTogetherScope,
                     selectedTogetherMode: together.selectedMode,
+                    selectedTogetherSchedule: together.captureSchedule,
                     onSelectTogetherScope: { together.isTogetherScope = $0 },
                     onSelectTogetherMode: { mode in
                         together.isTogetherScope = true
-                        together.selectedMode = mode
-                        viewModel.selectCaptureFormat(mode == .twoHalves ? .halfFrame : .single)
+                        together.selectCaptureMode(mode)
+                        let mapped: CaptureFormat = switch mode {
+                        case .twoHalves: .halfFrame
+                        case .doubleExposure: .doubleExposure
+                        case .samePrompt: .single
+                        }
+                        viewModel.selectCaptureFormat(mapped)
+                    },
+                    onSelectTogetherSchedule: { sched in
+                        together.selectCaptureSchedule(sched)
                     }
                 )
             }

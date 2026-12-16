@@ -207,10 +207,6 @@ struct BetweenUsEntryView: View {
             Text("从今天开始，一起看。")
                 .font(.system(size: 22, design: .serif))
 
-            Text("开始今日摄影 / 明天开始")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-
             Button("完成") {
                 showingSuccess = false
             }
@@ -260,85 +256,29 @@ struct BetweenUsEntryView: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text("共同摄影设置")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-
-                Picker("摄影方式", selection: Binding(
-                    get: { coordinator.selectedMode },
-                    set: { coordinator.selectCaptureMode($0) }
-                )) {
-                    ForEach(TogetherCaptureMode.allCases, id: \.self) { m in
-                        Text(m.title).tag(m)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                Picker("灵感方式", selection: $coordinator.selectionMode) {
-                    ForEach(coordinator.availableSelectionModes(), id: \.self) { sel in
-                        Text(sel.title).tag(sel)
-                    }
-                }
-
-                Text(coordinator.selectionMode.ruleDescription)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("摄影频率")
+                    Text("灵感方式")
                     Spacer()
-                    Text(coordinator.cadenceState?.cadenceMode ?? "occasional")
-                        .foregroundStyle(.secondary)
+                    Picker("灵感方式", selection: Binding(
+                        get: { coordinator.togetherInspirationMode },
+                        set: { newMode in
+                            Task { await coordinator.updateTogetherInspirationMode(newMode) }
+                        }
+                    )) {
+                        ForEach(TogetherInspirationMode.allCases, id: \.self) { m in
+                            Text(m.title).tag(m)
+                        }
+                    }
+                    .pickerStyle(.menu)
                 }
 
-                if let ts = coordinator.togetherSession {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("状态：\(coordinator.eligibilityBanner(localEligible: true).rawValue) · rev \(ts.revision)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                        if let resolved = ts.myResolvedPrompt {
-                            if let from = resolved.fromLabel {
-                                Text("\(from) · \(resolved.promptTitle)")
-                                    .font(.system(size: 16, design: .serif))
-                            } else {
-                                Text(resolved.promptTitle)
-                                    .font(.system(size: 16, design: .serif))
-                            }
-                        } else if let candidates = ts.myCandidates, !candidates.isEmpty {
-                            ForEach(candidates) { cand in
-                                Button {
-                                    Task { await coordinator.submitTogetherChoice(cand.promptId) }
-                                } label: {
-                                    HStack {
-                                        Text(cand.promptTitle)
-                                        Spacer()
-                                        if ts.myChoiceId == cand.promptId {
-                                            Text("已选")
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    .frame(minHeight: 44)
-                                }
-                                .buttonStyle(.bordered)
-                                .disabled(ts.myChoiceId != nil || coordinator.isBusy)
-                            }
-                        }
-                        if ts.status == "waiting_partner" || ts.selectionLockedAt == nil {
-                            Button("退出转个人（保留原有个人题，不重抽）") {
-                                Task { await coordinator.cancelTogetherSession() }
-                            }
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                        }
+                Toggle("摄影提醒", isOn: Binding(
+                    get: { coordinator.privacySettings.sharedReminderEnabled },
+                    set: { enabled in
+                        Task { await coordinator.toggleSharedReminder(enabled) }
                     }
-                } else {
-                    Button("开始今日摄影 / 预约") {
-                        Task { await coordinator.startOrJoinTogetherSession(localEligible: true) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .frame(minHeight: 44)
-                }
+                ))
             }
 
             Divider()

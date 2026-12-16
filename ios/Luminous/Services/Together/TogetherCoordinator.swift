@@ -11,13 +11,17 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var currentSession: SharedSessionPayload?
     @Published private(set) var togetherSession: TogetherSessionPayload?
     @Published private(set) var cadenceState: TogetherCadencePayload?
+    @Published private(set) var togetherPreferences: TogetherPreferencesPayload?
     @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
     @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
     @Published var isTogetherScope: Bool = false
     @Published var selectedMode: TogetherCaptureMode = .twoHalves
+    @Published var captureSchedule: CaptureSchedule = .sameDay
+    @Published var togetherInspirationMode: TogetherInspirationMode = .chooseOneOfThree
     @Published var selectionMode: TogetherSelectionMode = .threeChoice
+    @Published var statusBanner: String?
     @Published var displayName: String = "L."
     @Published var isBusy: Bool = false
     @Published var errorMessage: String?
@@ -178,12 +182,19 @@ final class TogetherCoordinator: ObservableObject {
                 if let page = try? await albumService.syncArtworks(since: nil, limit: 50) {
                     self.sharedArtworks = page.items
                 }
-                if let ts = try? await sessionService.fetchCurrentTogether(date: today) {
-                    applyTogetherSessionIfNewer(ts)
-                    self.isTogetherScope = true
+                if let pref = try? await sessionService.getPreferences() {
+                    self.togetherPreferences = pref
+                    self.togetherInspirationMode = TogetherInspirationMode(rawValue: pref.inspirationMode) ?? .chooseOneOfThree
                 }
-                if let cad = try? await sessionService.getCadence() {
-                    self.cadenceState = cad
+                if let ctx = try? await sessionService.getOrCreateDayContext(
+                    date: today,
+                    timezone: TimeZone.current.identifier,
+                    format: selectedMode.wireCaptureFormat,
+                    schedule: captureSchedule.rawValue
+                ) {
+                    applyTogetherSessionIfNewer(ctx)
+                } else if let ts = try? await sessionService.fetchCurrentTogether(date: today) {
+                    applyTogetherSessionIfNewer(ts)
                 }
             } else {
                 self.currentSession = nil
@@ -364,9 +375,90 @@ final class TogetherCoordinator: ObservableObject {
 
     func selectCaptureMode(_ mode: TogetherCaptureMode) {
         selectedMode = mode
-        if mode == .samePrompt && selectionMode == .pickForPartner {
-            selectionMode = .threeChoice
+        if mode == .samePrompt {
+            captureSchedule = .sameDay
+            if selectionMode == .pickForPartner {
+                selectionMode = .threeChoice
+            }
         }
+    }
+
+    func selectCaptureSchedule(_ schedule: CaptureSchedule) {
+        guard selectedMode != .samePrompt else {
+            captureSchedule = .sameDay
+            return
+        }
+        captureSchedule = schedule
+    }
+
+    func loadOrCreateDayContext() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let ctx = try await sessionService.getOrCreateDayContext(
+                date: Self.todayDayKey(),
+                timezone: TimeZone.current.identifier,
+                format: selectedMode.wireCaptureFormat,
+                schedule: captureSchedule.rawValue
+            )
+            applyTogetherSessionIfNewer(ctx)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func confirmFirstWins(choiceId: String?) async {
+        guard let session = togetherSession else { return }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let updated = try await sessionService.confirmFirstWins(
+                sessionId: session.sessionId,
+                choiceId: choiceId,
+                format: selectedMode.wireCaptureFormat,
+                schedule: captureSchedule.rawValue,
+                expectedRevision: session.revision
+            )
+            if updated.alreadyConfirmed == true {
+                statusBanner = "今天的灵感已经选好了"
+            } else {
+                statusBanner = nil
+            }
+            applyTogetherSessionIfNewer(updated)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateTogetherInspirationMode(_ mode: TogetherInspirationMode) async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let pref = try await sessionService.updatePreferences(inspirationMode: mode.rawValue)
+            self.togetherPreferences = pref
+            self.togetherInspirationMode = mode
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func currentAssignment() -> ResolvedPromptAssignment? {
+        guard let ts = togetherSession, let resolved = ts.myResolvedPrompt else { return nil }
+        let sched = CaptureSchedule(rawValue: ts.captureSchedule ?? "sameDay") ?? captureSchedule
+        return PromptAssignmentResolver.resolve(
+            candidate: resolved,
+            schedule: sched,
+            userAId: ts.userAId,
+            userBId: ts.userBId,
+            currentUserId: cachedUserId,
+            roleTurn: ts.roleTurn ?? togetherPreferences?.roleTurn ?? "A"
+        )
     }
 
     func eligibilityBanner(localEligible: Bool) -> TogetherEligibilityBanner {

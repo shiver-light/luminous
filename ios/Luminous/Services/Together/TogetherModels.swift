@@ -12,28 +12,139 @@ enum BetweenUsRelationshipState: String, Codable, Sendable, Equatable {
     case recoverableError
 }
 
+enum CaptureScope: String, Codable, Sendable, Equatable {
+    case personal
+    case together
+
+    var title: String {
+        switch self {
+        case .personal: return "个人"
+        case .together: return "彼此"
+        }
+    }
+}
+
+enum CaptureSchedule: String, Codable, CaseIterable, Sendable, Equatable {
+    case sameDay
+    case acrossDays
+
+    var title: String {
+        switch self {
+        case .sameDay: return "同日"
+        case .acrossDays: return "跨日"
+        }
+    }
+}
+
+enum TogetherInspirationMode: String, Codable, CaseIterable, Sendable, Equatable {
+    case chooseOneOfThree
+    case random
+    case free
+
+    var title: String {
+        switch self {
+        case .chooseOneOfThree: return "三选一"
+        case .random: return "每日随机"
+        case .free: return "无主题"
+        }
+    }
+}
+
+enum TogetherLifecycleState: String, Codable, Sendable, Equatable {
+    case available
+    case configured
+    case partial
+    case developing
+    case completed
+    case expired
+    case cancelled
+}
+
+struct ResolvedPromptAssignment: Sendable, Equatable {
+    let fullTitle: String
+    let englishTitle: String
+    let myPrompt: String
+    let partnerPrompt: String
+    let myColorHex: String?
+    let partnerColorHex: String?
+    let myFrameIndex: Int
+    let partnerFrameIndex: Int
+    let myExposureIndex: Int
+    let partnerExposureIndex: Int
+    let myScheduledDay: String
+    let emphasizedHalf: Int // 0 = left/first, 1 = right/second
+}
+
+enum PromptAssignmentResolver {
+    static func resolve(
+        candidate: TogetherPromptCandidate,
+        schedule: CaptureSchedule,
+        userAId: String,
+        userBId: String,
+        currentUserId: String?,
+        roleTurn: String
+    ) -> ResolvedPromptAssignment {
+        let firstIsA = (roleTurn != "B")
+        let amIFirst = (currentUserId == userAId) ? firstIsA : (currentUserId == userBId ? !firstIsA : true)
+        let myIdx = amIFirst ? 0 : 1
+        let partnerIdx = 1 - myIdx
+
+        let isFree = candidate.promptType == "free"
+        let hasDualPrompt = (candidate.firstPrompt?.isEmpty == false) && (candidate.secondPrompt?.isEmpty == false)
+        let isColorPair = candidate.promptType == "colorPair" && candidate.colorHexA != nil && candidate.colorHexB != nil
+
+        let p0 = hasDualPrompt ? (candidate.firstPrompt ?? candidate.promptTitle) : (isFree ? "自由拍摄" : candidate.promptTitle)
+        let p1 = hasDualPrompt ? (candidate.secondPrompt ?? candidate.promptTitle) : (isFree ? "自由拍摄" : candidate.promptTitle)
+
+        let c0 = candidate.colorHexA
+        let c1 = isColorPair ? candidate.colorHexB : candidate.colorHexA
+
+        let day0 = "TODAY"
+        let day1 = (schedule == .acrossDays) ? "TOMORROW" : "TODAY"
+
+        return ResolvedPromptAssignment(
+            fullTitle: candidate.promptTitle,
+            englishTitle: candidate.englishTitle ?? "",
+            myPrompt: amIFirst ? p0 : p1,
+            partnerPrompt: amIFirst ? p1 : p0,
+            myColorHex: amIFirst ? c0 : c1,
+            partnerColorHex: amIFirst ? c1 : c0,
+            myFrameIndex: myIdx,
+            partnerFrameIndex: partnerIdx,
+            myExposureIndex: myIdx,
+            partnerExposureIndex: partnerIdx,
+            myScheduledDay: amIFirst ? day0 : day1,
+            emphasizedHalf: myIdx
+        )
+    }
+}
+
 enum TogetherCaptureMode: String, Codable, CaseIterable, Sendable, Equatable {
     case samePrompt
     case twoHalves
+    case doubleExposure
 
     var wireCaptureFormat: String {
         switch self {
         case .samePrompt: return "single"
         case .twoHalves: return "halfFrame"
+        case .doubleExposure: return "doubleExposure"
         }
     }
 
     var title: String {
         switch self {
-        case .samePrompt: return "共同命题"
-        case .twoHalves: return "双人半格"
+        case .samePrompt: return "同题"
+        case .twoHalves: return "半格"
+        case .doubleExposure: return "双曝"
         }
     }
 
     var englishTitle: String {
         switch self {
-        case .samePrompt: return "SAME PROMPT"
-        case .twoHalves: return "TWO HALVES"
+        case .samePrompt: return "TOGETHER"
+        case .twoHalves: return "HALF FRAME"
+        case .doubleExposure: return "DOUBLE EXPOSURE"
         }
     }
 }

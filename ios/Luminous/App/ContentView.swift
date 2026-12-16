@@ -294,12 +294,21 @@ private struct InspirationScreen: View {
                 isPaired: together.isPaired,
                 isTogetherScope: together.isTogetherScope,
                 selectedTogetherMode: together.selectedMode,
+                selectedTogetherSchedule: together.captureSchedule,
                 onSelectTogetherScope: { together.isTogetherScope = $0 },
                 onSelectTogetherMode: { mode in
                     together.isTogetherScope = true
-                    together.selectedMode = mode
-                    let mapped: CaptureFormat = (mode == .twoHalves) ? .halfFrame : .single
+                    together.selectCaptureMode(mode)
+                    let mapped: CaptureFormat = switch mode {
+                    case .twoHalves: .halfFrame
+                    case .doubleExposure: .doubleExposure
+                    case .samePrompt: .single
+                    }
                     Task { await viewModel?.selectCaptureFormat(mapped) }
+                    if mode == .samePrompt { showFormatSheet = false }
+                },
+                onSelectTogetherSchedule: { sched in
+                    together.selectCaptureSchedule(sched)
                     showFormatSheet = false
                 },
                 onInvitePartner: {
@@ -520,54 +529,116 @@ private struct InspirationScreen: View {
         }
         .padding(.bottom, LuminousSpacing.small)
 
+        if togetherCoordinator.isPaired {
+            HStack(spacing: 20) {
+                ForEach([(false, "个人"), (true, "彼此")], id: \.0) { (isTogetherTab, label) in
+                    let active = togetherCoordinator.isTogetherScope == isTogetherTab
+                    Button {
+                        togetherCoordinator.isTogetherScope = isTogetherTab
+                        if isTogetherTab {
+                            Task { await togetherCoordinator.loadOrCreateDayContext() }
+                        }
+                    } label: {
+                        VStack(spacing: 3) {
+                            Text(label)
+                                .font(.system(size: 14, weight: active ? .medium : .regular))
+                                .foregroundStyle(active ? LuminousTheme.ink : LuminousTheme.muted)
+                            Rectangle()
+                                .fill(active ? LuminousTheme.ink : Color.clear)
+                                .frame(width: 22, height: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.bottom, LuminousSpacing.small)
+        }
+
         if isTogetherActive {
-            Button {
-                showBetweenUsSheet = true
-            } label: {
-                VStack(alignment: .leading, spacing: LuminousSpacing.small) {
-                    if let ts = togetherCoordinator.togetherSession {
-                        if let resolved = ts.myResolvedPrompt {
-                            if let from = resolved.fromLabel, !from.isEmpty {
-                                Text(from)
+            VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                if let banner = togetherCoordinator.statusBanner {
+                    Text(banner)
+                        .font(.caption)
+                        .foregroundStyle(LuminousTheme.forest)
+                }
+                if let ts = togetherCoordinator.togetherSession,
+                   let assignment = togetherCoordinator.currentAssignment() {
+                    if !assignment.englishTitle.isEmpty {
+                        Text(assignment.englishTitle)
+                            .font(LuminousTypography.eyebrow)
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
+                    Text(assignment.fullTitle)
+                        .font(.system(size: promptSize, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let p1 = ts.myResolvedPrompt?.firstPrompt,
+                       let p2 = ts.myResolvedPrompt?.secondPrompt,
+                       !p1.isEmpty, !p2.isEmpty {
+                        HStack {
+                            Text("01 · \(p1)")
+                                .foregroundStyle(assignment.emphasizedHalf == 0 ? LuminousTheme.ink : LuminousTheme.muted)
+                            Spacer()
+                            Text("02 · \(p2)")
+                                .foregroundStyle(assignment.emphasizedHalf == 1 ? LuminousTheme.ink : LuminousTheme.muted)
+                        }
+                        .font(LuminousTypography.supporting)
+                    }
+                    if togetherCoordinator.captureSchedule == .acrossDays {
+                        let step = (ts.userAShotAt != nil || ts.userBShotAt != nil) ? "02 / 02" : "01 / 02"
+                        let dayMsg = assignment.myScheduledDay == "TODAY" ? "今天，由你记录。" : "等待下一束光。"
+                        Text("\(step) · \(dayMsg)")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.forest)
+                    }
+                    TogetherStatusDotsView(
+                        leftInitial: togetherCoordinator.displayName,
+                        rightInitial: togetherCoordinator.partnerDisplayInitial,
+                        leftShot: ts.userAShotAt != nil,
+                        rightShot: ts.userBShotAt != nil,
+                        leftSyncing: false,
+                        rightSyncing: false,
+                        leftChromaHex: nil,
+                        rightChromaHex: nil,
+                        accentColor: LuminousTheme.forest
+                    )
+                    .padding(.top, 4)
+                } else if let ts = togetherCoordinator.togetherSession,
+                          let candidates = ts.myCandidates, !candidates.isEmpty {
+                    Text("选择今日共同灵感（先确认先生效）")
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.muted)
+                    ForEach(candidates) { cand in
+                        Button {
+                            Task { await togetherCoordinator.confirmFirstWins(choiceId: cand.promptId) }
+                        } label: {
+                            HStack {
+                                Text(cand.promptTitle)
+                                    .foregroundStyle(LuminousTheme.ink)
+                                Spacer()
+                                Text("确认")
                                     .font(LuminousTypography.eyebrow)
                                     .foregroundStyle(LuminousTheme.forest)
                             }
-                            Text(resolved.promptTitle)
-                                .font(.system(size: promptSize, weight: .regular, design: .serif))
-                                .foregroundStyle(LuminousTheme.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            Text(ts.myChoiceId != nil ? "已提交选题，等待对方" : "点击完成今日双人选题 ›")
-                                .font(.system(size: promptSize, weight: .regular, design: .serif))
-                                .foregroundStyle(LuminousTheme.ink)
-                            Text(togetherCoordinator.selectionMode.title)
-                                .font(LuminousTypography.supporting)
-                                .foregroundStyle(LuminousTheme.muted)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(LuminousTheme.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
                         }
-                        TogetherStatusDotsView(
-                            leftInitial: togetherCoordinator.displayName,
-                            rightInitial: togetherCoordinator.partnerDisplayInitial,
-                            leftShot: ts.userAShotAt != nil,
-                            rightShot: ts.userBShotAt != nil,
-                            leftSyncing: false,
-                            rightSyncing: false,
-                            leftChromaHex: nil,
-                            rightChromaHex: nil,
-                            accentColor: LuminousTheme.forest
-                        )
-                        .padding(.top, 4)
-                    } else {
-                        Text("点击开始今日共同摄影 ›")
+                        .buttonStyle(.plain)
+                        .disabled(togetherCoordinator.isBusy)
+                    }
+                } else {
+                    Button {
+                        Task { await togetherCoordinator.loadOrCreateDayContext() }
+                    } label: {
+                        Text("点击加载今日共同灵感")
                             .font(.system(size: promptSize, weight: .regular, design: .serif))
                             .foregroundStyle(LuminousTheme.ink)
-                        Text("今天，我们各自拍下世界的一半。")
-                            .font(LuminousTypography.supporting)
-                            .foregroundStyle(LuminousTheme.muted)
                     }
+                    .buttonStyle(.plain)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else if let work = viewModel?.activeAcrossTimeWork {
             VStack(alignment: .leading, spacing: LuminousSpacing.small) {
                 let stepLabel = work.state == .readyForSecond ? "02/02" : "01/02"

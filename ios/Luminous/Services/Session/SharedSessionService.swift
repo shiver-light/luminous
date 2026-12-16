@@ -23,10 +23,30 @@ struct TogetherPromptCandidate: Codable, Sendable, Equatable, Identifiable {
     var id: String { promptId }
     let promptId: String
     let promptTitle: String
+    let englishTitle: String?
     let promptType: String
     let visualSeed: Int64
     let catalogVersion: String
     let fromLabel: String?
+    let colorHexA: String?
+    let colorHexB: String?
+    let firstPrompt: String?
+    let secondPrompt: String?
+}
+
+struct ParticipantAssignmentPayload: Codable, Sendable, Equatable {
+    let userId: String
+    let assignmentIndex: Int
+    let frameIndex: Int
+    let exposureIndex: Int
+    let assignedPrompt: String?
+    let assignedColorHex: String?
+    let scheduledDay: String?
+}
+
+struct TogetherPreferencesPayload: Codable, Sendable, Equatable {
+    let inspirationMode: String
+    let roleTurn: String
 }
 
 struct TogetherCadencePayload: Codable, Sendable, Equatable {
@@ -46,15 +66,21 @@ struct TogetherSessionPayload: Codable, Sendable, Equatable {
     let userAId: String
     let userBId: String
     let captureFormat: String
+    let captureSchedule: String?
     let selectionMode: String
     let scheduleKind: String
     let status: String
+    let lifecycleState: String?
     let revision: Int64
     let startsAt: String
     let expiresAt: String
     let sharedSeed: Int64
     let myCandidates: [TogetherPromptCandidate]?
     let myChoiceId: String?
+    let selectedByUserId: String?
+    let alreadyConfirmed: Bool?
+    let assignments: [ParticipantAssignmentPayload]?
+    let roleTurn: String?
     let partnerHasChosen: Bool
     let partnerEligible: Bool?
     let eligibilitySummary: String
@@ -141,6 +167,54 @@ final class SharedSessionService: @unchecked Sendable {
         let body = try JSONSerialization.data(withJSONObject: dict)
         let endpoint = APIEndpoint(path: "/api/v1/together/cadence", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<TogetherCadencePayload>.self).value.data
+    }
+
+    func getPreferences() async throws -> TogetherPreferencesPayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/together/preferences", method: .get, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherPreferencesPayload>.self).value.data
+    }
+
+    func updatePreferences(inspirationMode: String) async throws -> TogetherPreferencesPayload {
+        let token = try requireAccessToken()
+        let body = try JSONSerialization.data(withJSONObject: ["inspirationMode": inspirationMode])
+        let endpoint = APIEndpoint(path: "/api/v1/together/preferences", method: .post, body: body, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherPreferencesPayload>.self).value.data
+    }
+
+    func getOrCreateDayContext(
+        date: String? = nil,
+        timezone: String = TimeZone.current.identifier,
+        format: String = "halfFrame",
+        schedule: String = "sameDay"
+    ) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        var items = [
+            URLQueryItem(name: "timezone", value: timezone),
+            URLQueryItem(name: "format", value: format),
+            URLQueryItem(name: "schedule", value: schedule)
+        ]
+        if let date, !date.isEmpty {
+            items.append(URLQueryItem(name: "date", value: date))
+        }
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/together/context", method: .get, queryItems: items, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func confirmFirstWins(
+        sessionId: String,
+        choiceId: String?,
+        format: String,
+        schedule: String,
+        expectedRevision: Int64? = nil
+    ) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        var dict: [String: Any] = ["format": format, "schedule": schedule]
+        if let choiceId { dict["choiceId"] = choiceId }
+        if let expectedRevision { dict["expectedRevision"] = expectedRevision }
+        let body = try JSONSerialization.data(withJSONObject: dict)
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/confirm", method: .post, body: body, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 
     func fetchCurrentTogether(date: String? = nil) async throws -> TogetherSessionPayload? {
