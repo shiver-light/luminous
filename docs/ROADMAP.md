@@ -573,3 +573,11 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 完成首页微型色块、瞬间档案 `CHROMA` 横向色卡（长按复制 HEX + 无障碍朗读）、`COLOR ECHO`、半格双记录与双曝 `01 / 02 / FINAL` 展示、时光日历 `350ms` 溶解切换、月度代表色及 `12×31` 年度色谱。
 - [x] 完成双平台 Debug 色彩分析预览、单元测试（`ChromaTests.swift` / `ChromaTests.kt`）、界面渲染预览图与 `docs/CHROMA.md` 文档更新。
 - [ ] 真机长列表滚动、大量历史照片渐进分析与三套外观主题真机目视验收待真机手测确认。
+
+## 33. macOS 本地服务器、Cloudflare Tunnel 与移动端网络基础设施（Phase 1 & Phase 2）
+
+- [x] 在 `server/` 建立 Go 1.22 + Gin + PostgreSQL 17 + GORM + `golang-migrate` 服务端工程，提供 `/health`、`/ready`、`/api/v1/version`、`/api/v1/ping`、`/api/v1/time`、统一 JSON 错误、`LocalStorage` / `S3Storage` 抽象与 `luminous healthcheck` 子命令。
+- [x] 在 `server/Dockerfile` 与 `deploy/` 建立多阶段容器构建、PostgreSQL 17 + Migrate + API + Cloudflare Tunnel Compose 编排与 macOS 运维/备份脚本，并在 `shared/api/openapi.yaml` 维护接口契约。
+- [x] 在 iOS 与 Android 实现独立网络层（`APIClient` / `ServerHealthService`）及仅 Debug 可见的「服务器连接」调试页面（严格保持 Local First，仅手动触发探测；Release 构建隐藏入口）。
+- [x] 输出 `docs/SERVER.md`、`docs/SERVER_API.md`、`docs/DATABASE.md`、`docs/DEPLOYMENT_MACOS.md`、`docs/CLOUDFLARE_TUNNEL.md`、`docs/SERVER_ROADMAP.md` 并更新 `docs/PRIVACY.md`。
+- [ ] Docker 容器运行时启动、PostgreSQL 实库迁移以及通过 Cloudflare Tunnel（`https://dev-api.shiverlight.date`）的公网端到端实测待本地启动 Docker Desktop 并配置 Tunnel Token 后验证。
