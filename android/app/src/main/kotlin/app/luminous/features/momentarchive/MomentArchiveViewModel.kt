@@ -59,10 +59,20 @@ class MomentArchiveViewModel(
             runCatching {
                 val artwork = container.database.artworkDao().getByDayKey(dayKey)
                 val promptEntity = container.database.dailyPromptDao().getByDayKey(dayKey)
-                val promptTitle = if (promptEntity?.modeRaw == InspirationMode.FREESTYLE.rawValue) {
-                    "无题"
+                val togetherState = container.togetherCoordinator.uiState.value
+                val togetherSession = togetherState.togetherSession
+                val togetherTitle = if (togetherState.isPaired &&
+                    togetherSession?.sessionDate == dayKey &&
+                    (togetherState.isTogetherScope || togetherSession.userAShotAt != null || togetherSession.userBShotAt != null)
+                ) {
+                    container.togetherCoordinator.currentAssignment()?.fullTitle?.takeIf { it.isNotBlank() }
                 } else {
-                    promptEntity?.title ?: "今日作品"
+                    null
+                }
+                val promptTitle = when {
+                    togetherTitle != null -> togetherTitle
+                    promptEntity?.modeRaw == InspirationMode.FREESTYLE.rawValue -> "无题"
+                    else -> promptEntity?.title ?: "今日作品"
                 }
                 val promptTheme = if (promptEntity?.modeRaw == InspirationMode.FREESTYLE.rawValue) {
                     null

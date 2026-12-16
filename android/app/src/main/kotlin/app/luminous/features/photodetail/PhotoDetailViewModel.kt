@@ -64,7 +64,7 @@ class PhotoDetailViewModel(
         viewModelScope.launch {
             runCatching {
                 val artwork = container.database.artworkDao().getByDayKey(dayKey)
-                val prompt = container.database.dailyPromptDao().getByDayKey(dayKey)?.let { entity ->
+                val loadedPrompt = container.database.dailyPromptDao().getByDayKey(dayKey)?.let { entity ->
                     val decodedPrompt = entity.selectedThemeJson?.let {
                         runCatching { json.decodeFromString<app.luminous.models.PhotoPrompt>(it) }.getOrNull()
                     } ?: app.luminous.models.PhotoPrompt(
@@ -80,6 +80,21 @@ class PhotoDetailViewModel(
                         isConfirmed = entity.confirmedAtEpochMillis != null,
                         createdAtEpochMillis = entity.createdAtEpochMillis,
                     )
+                }
+                val togetherState = container.togetherCoordinator.uiState.value
+                val togetherSession = togetherState.togetherSession
+                val togetherTitle = if (togetherState.isPaired &&
+                    togetherSession?.sessionDate == dayKey &&
+                    (togetherState.isTogetherScope || togetherSession.userAShotAt != null || togetherSession.userBShotAt != null)
+                ) {
+                    container.togetherCoordinator.currentAssignment()?.fullTitle?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+                val prompt = if (togetherTitle != null && loadedPrompt != null) {
+                    loadedPrompt.copy(prompt = loadedPrompt.prompt.copy(title = togetherTitle))
+                } else {
+                    loadedPrompt
                 }
                 val profile = container.catalogSnapshot?.filmPresets
                     ?.firstOrNull { it.id == artwork?.filmPresetId }
