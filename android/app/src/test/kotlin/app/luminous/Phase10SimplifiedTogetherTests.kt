@@ -137,4 +137,74 @@ class Phase10SimplifiedTogetherTests {
         assertEquals(TogetherCaptureMode.DOUBLE_EXPOSURE, lockedState.confirmedCaptureFormat)
         assertEquals(TogetherCaptureMode.DOUBLE_EXPOSURE, lockedState.effectiveCaptureFormat)
     }
+
+    @Test
+    fun `together artwork composer orders role 01 and role 02 by frozen assignmentIndex`() {
+        val assignments = listOf(
+            app.luminous.core.session.ParticipantAssignmentPayload(
+                userId = "uB",
+                assignmentIndex = 0,
+                frameIndex = 0,
+                exposureIndex = 0,
+                assignedPrompt = "光",
+            ),
+            app.luminous.core.session.ParticipantAssignmentPayload(
+                userId = "uA",
+                assignmentIndex = 1,
+                frameIndex = 1,
+                exposureIndex = 1,
+                assignedPrompt = "影",
+            ),
+        )
+        val session = app.luminous.core.session.TogetherSessionPayload(
+            sessionId = "s-compose",
+            pairingId = "p1",
+            sessionDate = "2026-12-16",
+            initiatorUserId = "uA",
+            userAId = "uA",
+            userBId = "uB",
+            captureFormat = "halfFrame",
+            confirmedCaptureFormat = "halfFrame",
+            promptLocked = true,
+            captureFormatLocked = true,
+            selectionLocked = true,
+            selectionMode = "threeChoice",
+            scheduleKind = "today",
+            status = "completed",
+            revision = 3L,
+            startsAt = "2026-12-16T00:00:00Z",
+            expiresAt = "2026-12-17T00:00:00Z",
+            sharedSeed = 123L,
+            assignments = assignments,
+        )
+        val myBytes = byteArrayOf(1, 2, 3)
+        val partnerBytes = byteArrayOf(4, 5, 6)
+        val ordered = app.luminous.core.together.TogetherArtworkComposer.resolveOrderedFrames(
+            session = session,
+            myUserId = "uA",
+            myBytes = myBytes,
+            partnerBytes = partnerBytes,
+        )!!
+        assertEquals("uB", ordered.first.first)
+        assertEquals(partnerBytes.toList(), ordered.first.second.toList())
+        assertEquals("uA", ordered.second.first)
+        assertEquals(myBytes.toList(), ordered.second.second.toList())
+
+        val manifest = app.luminous.core.together.TogetherComposedManifest(
+            sessionId = "s-compose",
+            dayKey = "2026-12-16",
+            captureFormat = "halfFrame",
+            composedOriginalName = "comp.jpg",
+            composedThumbnailName = "comp_t.jpg",
+            role01OriginalPath = "/tmp/r1.jpg",
+            role02OriginalPath = "/tmp/r2.jpg",
+            role01UserId = "uB",
+            role02UserId = "uA",
+            composedAtEpochMillis = 999L,
+        )
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        val encoded = json.encodeToString(app.luminous.core.together.TogetherComposedManifest.serializer(), manifest)
+        val decoded = json.decodeFromString(app.luminous.core.together.TogetherComposedManifest.serializer(), encoded)
+        assertEquals(manifest, decoded)
+    }
 }

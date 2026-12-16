@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SwiftData
 import SwiftUI
 import UserNotifications
 
@@ -14,7 +15,11 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var togetherPreferences: TogetherPreferencesPayload?
     @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
     @Published private(set) var partnerPhotoData: Data?
+    @Published private(set) var composedManifest: TogetherComposedManifest?
     private var downloadedPartnerPhotoId: String?
+    private var isComposingSessionId: String?
+    private weak var attachedContainer: ModelContainer?
+    private var attachedStorage: PhotoStorageService?
     @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
@@ -532,6 +537,68 @@ final class TogetherCoordinator: ObservableObject {
         }
     }
 
+    func attachPersistence(container: ModelContainer, storage: PhotoStorageService) {
+        self.attachedContainer = container
+        self.attachedStorage = storage
+    }
+
+    func composeTogetherArtworkIfReady() async {
+        guard isPaired, let ts = togetherSession else { return }
+        guard ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure" else { return }
+        guard ts.userAShotAt != nil && ts.userBShotAt != nil else { return }
+        guard let myId = cachedUserId,
+              let partnerData = partnerPhotoData,
+              let partnerMeta = sessionPhotos.first(where: { $0.uploaderUserId != myId }),
+              partnerMeta.downloadAllowed else { return }
+        guard isComposingSessionId != ts.sessionId else { return }
+        guard let storage = attachedStorage ?? (try? PhotoStorageService()) else { return }
+
+        if let existing = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
+            self.composedManifest = existing
+            return
+        }
+
+        // Resolve my original photo bytes from pending/completed upload task or local Artwork.
+        var myData: Data?
+        if let myTask = syncTasks.first(where: { $0.sessionId == ts.sessionId }),
+           let bytes = try? Data(contentsOf: URL(fileURLWithPath: myTask.localFilePath)) {
+            myData = bytes
+        } else if let container = attachedContainer {
+            let dayKey = ts.sessionDate
+            let repo = ArtworkRepository(context: container.mainContext)
+            if let art = try? repo.record(for: dayKey),
+               let bytes = try? await storage.image(named: art.originalName, thumbnail: false) {
+                myData = bytes
+            }
+        }
+        guard let myOriginalData = myData else { return }
+
+        isComposingSessionId = ts.sessionId
+        defer { isComposingSessionId = nil }
+        do {
+            guard let manifest = try await TogetherArtworkComposer.composeIfReady(
+                session: ts,
+                myUserId: myId,
+                myOriginalData: myOriginalData,
+                partnerOriginalData: partnerData,
+                storage: storage
+            ) else { return }
+
+            if let container = attachedContainer {
+                let dayKey = ts.sessionDate
+                let repo = ArtworkRepository(context: container.mainContext)
+                if let art = try? repo.record(for: dayKey) {
+                    art.originalName = manifest.composedOriginalName
+                    art.thumbnailName = manifest.composedThumbnailName
+                    try? container.mainContext.save()
+                }
+            }
+            self.composedManifest = manifest
+        } catch {
+            // Keep original photos intact on composition failure.
+        }
+    }
+
     func syncTogetherSessionPhotos(_ ts: TogetherSessionPayload) async {
         let activePairing = pairingStatus?.pairingId
         let fallbackKey = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
@@ -553,6 +620,7 @@ final class TogetherCoordinator: ObservableObject {
                 self.partnerPhotoData = downloaded
                 self.downloadedPartnerPhotoId = partnerPhoto.photoId
             }
+            await composeTogetherArtworkIfReady()
         }
     }
 

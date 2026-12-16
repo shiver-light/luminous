@@ -35,6 +35,7 @@ data class TogetherUiState(
     val currentSession: SharedSessionPayload? = null,
     val sessionPhotos: List<SharedPhotoPayload> = emptyList(),
     val partnerPhotoBytes: ByteArray? = null,
+    val composedManifest: TogetherComposedManifest? = null,
     val sharedArtworks: List<SharedArtworkPayload> = emptyList(),
     val syncTasks: List<PhotoSyncTask> = emptyList(),
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
@@ -80,6 +81,16 @@ class TogetherCoordinator(
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("between_us_state", Context.MODE_PRIVATE)
     private var downloadedPartnerPhotoId: String? = null
+    private var attachedArtworkDao: app.luminous.core.storage.db.ArtworkDao? = null
+    private var attachedPhotoStorage: app.luminous.core.storage.PhotoStorageService? = null
+
+    fun attachPersistence(
+        artworkDao: app.luminous.core.storage.db.ArtworkDao,
+        photoStorage: app.luminous.core.storage.PhotoStorageService,
+    ) {
+        attachedArtworkDao = artworkDao
+        attachedPhotoStorage = photoStorage
+    }
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -771,11 +782,26 @@ class TogetherCoordinator(
                 }
             }
         }
+        val manifest = if (partnerBytes != null && myId != null && attachedArtworkDao != null && attachedPhotoStorage != null) {
+            runCatching {
+                TogetherArtworkComposer.composeIfReady(
+                    context = appContext,
+                    session = ts,
+                    myUserId = myId,
+                    partnerBytes = partnerBytes,
+                    artworkDao = attachedArtworkDao!!,
+                    photoStorage = attachedPhotoStorage!!,
+                )
+            }.getOrNull()
+        } else {
+            TogetherArtworkComposer.manifestForDayKey(appContext, ts.sessionDate)
+        }
         _uiState.update {
             it.copy(
                 syncTasks = tasks,
                 sessionPhotos = photos,
                 partnerPhotoBytes = partnerBytes,
+                composedManifest = manifest,
             )
         }
     }

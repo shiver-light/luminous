@@ -39,6 +39,9 @@ struct LuminousApp: App {
                 artworks: ArtworkRepository(context: container.mainContext), storage: storage
             )
             if let storage {
+                Task { @MainActor in
+                    TogetherCoordinator.shared.attachPersistence(container: container, storage: storage)
+                }
                 cameraViewModel = CameraViewModel(container: container, camera: CameraService(), storage: storage,
                                                   inspiration: promptService)
                 libraryViewModel = LibraryViewModel(container: container, storage: storage, inspiration: promptService)

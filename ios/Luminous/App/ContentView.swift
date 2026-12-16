@@ -342,6 +342,13 @@ private struct InspirationScreen: View {
                 await togetherCoordinator.loadOrCreateDayContext()
             }
         }
+        .onChange(of: togetherCoordinator.composedManifest?.composedOriginalName) { _, newValue in
+            guard newValue != nil else { return }
+            Task {
+                await viewModel?.refresh()
+                await libraryViewModel?.refresh(visibleMonth: Date())
+            }
+        }
     }
 
     private var topBar: some View {
@@ -538,7 +545,11 @@ private struct InspirationScreen: View {
                     rightChromaHex: nil,
                     accentColor: LuminousTheme.forest
                 )
-                if let partnerData = togetherCoordinator.partnerPhotoData,
+                let isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure")
+                    && togetherCoordinator.composedManifest?.dayKey == ts.sessionDate
+                if isComposedMode {
+                    EmptyView()
+                } else if let partnerData = togetherCoordinator.partnerPhotoData,
                    let partnerImage = UIImage(data: partnerData) {
                     Text("彼此 · 合作影像")
                         .font(LuminousTypography.eyebrow)

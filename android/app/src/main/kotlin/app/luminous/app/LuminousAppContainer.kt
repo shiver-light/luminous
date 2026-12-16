@@ -23,7 +23,7 @@ import app.luminous.models.PhotoPrompt
 import java.io.File
 
 class LuminousAppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val database: LuminousDatabase = LuminousDatabase.getInstance(appContext)
     val assetLoader: SharedAssetLoader = SharedAssetLoader(appContext)
@@ -113,6 +113,8 @@ class LuminousAppContainer(context: Context) {
     }
 
     val togetherCoordinator: TogetherCoordinator by lazy {
-        TogetherCoordinator(appContext)
+        TogetherCoordinator(appContext).also {
+            it.attachPersistence(database.artworkDao(), photoStorage)
+        }
     }
 }

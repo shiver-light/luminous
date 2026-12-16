@@ -17,6 +17,7 @@ struct PhotoDetailView<EditorDestination: View>: View {
     @State private var exportURL: URL?
     @State private var selectedArchiveSection: ArchiveSectionKind?
     @State private var navigateToArchive = false
+    @State private var selectedFramePage = 0
 
     var body: some View {
         ScrollView {
@@ -281,7 +282,51 @@ struct PhotoDetailView<EditorDestination: View>: View {
 
     private var photoStage: some View {
         Group {
-            if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
+            let frames = viewModel?.selectedComposedFrames ?? []
+            if frames.count == 3 {
+                let safeIndex = min(max(selectedFramePage, 0), frames.count - 1)
+                let labels = ["01 共同作品", "02 第一张原片", "03 第二张原片"]
+                VStack(spacing: 10) {
+                    if let image = UIImage(data: frames[safeIndex]) {
+                        Button {
+                            if safeIndex == 0 {
+                                showingFullScreen = true
+                            }
+                        } label: {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxWidth: .infinity)
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(labels[safeIndex])
+                    }
+                    HStack(spacing: 10) {
+                        HStack(spacing: 6) {
+                            ForEach(0..<3, id: \.self) { idx in
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        selectedFramePage = idx
+                                    }
+                                } label: {
+                                    Circle()
+                                        .fill(idx == safeIndex ? LuminousTheme.ink : LuminousTheme.muted.opacity(0.35))
+                                        .frame(width: idx == safeIndex ? 6 : 5, height: idx == safeIndex ? 6 : 5)
+                                        .padding(4)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(labels[idx])
+                            }
+                        }
+                        Text(labels[safeIndex])
+                            .font(.system(size: 10.5, weight: .medium))
+                            .tracking(0.8)
+                            .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                    }
+                }
+            } else if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
                 Button {
                     showingFullScreen = true
                 } label: {

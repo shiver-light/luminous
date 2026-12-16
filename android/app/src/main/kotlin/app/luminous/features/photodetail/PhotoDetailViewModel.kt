@@ -34,6 +34,7 @@ data class PhotoDetailUiState(
     val moment: MomentMetadata? = null,
     val acrossTimeWork: AcrossTimeWork? = null,
     val renderedBitmap: Bitmap? = null,
+    val composedFrames: List<Bitmap> = emptyList(),
     val adjustments: ImageAdjustments = ImageAdjustments(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -127,6 +128,23 @@ class PhotoDetailViewModel(
                 } else {
                     null
                 }
+                val composedFrames = if (linkedWork == null && bitmap != null) {
+                    val manifest = app.luminous.core.together.TogetherArtworkComposer.manifestForDayKey(
+                        context = container.appContext,
+                        dayKey = dayKey,
+                    )
+                    if (manifest != null) {
+                        val f1Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(manifest.role01OriginalPath)
+                        val f2Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(manifest.role02OriginalPath)
+                        val f1 = f1Bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        val f2 = f2Bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        if (f1 != null && f2 != null) listOf(bitmap, f1, f2) else emptyList()
+                    } else {
+                        emptyList()
+                    }
+                } else {
+                    emptyList()
+                }
                 PhotoDetailUiState(
                     isLoading = false,
                     dayKey = dayKey,
@@ -136,6 +154,7 @@ class PhotoDetailViewModel(
                     moment = moment,
                     acrossTimeWork = linkedWork,
                     renderedBitmap = bitmap,
+                    composedFrames = composedFrames,
                     adjustments = initialAdjustments,
                 )
             }.onSuccess { state ->

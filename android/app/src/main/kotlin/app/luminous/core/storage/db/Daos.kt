@@ -75,6 +75,9 @@ interface ArtworkDao {
     @Query("UPDATE artworks SET chromaJson = :chromaJson WHERE dayKey = :dayKey")
     suspend fun updateChromaJson(dayKey: String, chromaJson: String?)
 
+    @Query("UPDATE artworks SET originalName = :originalName, thumbnailName = :thumbnailName WHERE dayKey = :dayKey")
+    suspend fun updatePhotoFiles(dayKey: String, originalName: String, thumbnailName: String)
+
     @Query("SELECT MAX(archiveNumber) FROM artworks")
     suspend fun maxArchiveNumber(): Int?
 

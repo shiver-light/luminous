@@ -162,4 +162,165 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
         XCTAssertEqual(coord.effectiveCaptureFormat, .twoHalves)
         XCTAssertFalse(coord.isCaptureFormatLocked)
     }
+
+    private func makeSolidJpeg(color: UIColor, size: CGSize = CGSize(width: 120, height: 160)) -> Data {
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.jpegData(withCompressionQuality: 0.85) { ctx in
+            color.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+        }
+    }
+
+    func testTogetherArtworkComposerHalfFrameDoubleExposureAndSingleNoOp() async throws {
+        let storage = try PhotoStorageService()
+        let myData = makeSolidJpeg(color: .systemRed)
+        let partnerData = makeSolidJpeg(color: .systemBlue)
+
+        let singleSession = TogetherSessionPayload(
+            sessionId: "test-compose-single-\(UUID().uuidString)",
+            pairingId: "p1",
+            sessionDate: "2099-01-01",
+            initiatorUserId: "uA",
+            userAId: "uA",
+            userBId: "uB",
+            captureFormat: "single",
+            captureSchedule: "sameDay",
+            selectionMode: "threeChoice",
+            scheduleKind: "today",
+            status: "completed",
+            lifecycleState: "completed",
+            revision: 3,
+            startsAt: "2099-01-01T00:00:00Z",
+            expiresAt: "2099-01-02T00:00:00Z",
+            sharedSeed: 42,
+            myCandidates: nil,
+            myChoiceId: nil,
+            selectedByUserId: "uA",
+            alreadyConfirmed: true,
+            assignments: nil,
+            roleTurn: "A",
+            partnerHasChosen: true,
+            partnerEligible: true,
+            eligibilitySummary: "ready",
+            selectionLockedAt: "2099-01-01T08:00:00Z",
+            myResolvedPrompt: nil,
+            conflictResolvedBy: nil,
+            deciderTurn: "A",
+            userAShotAt: "2099-01-01T09:00:00Z",
+            userBShotAt: "2099-01-01T10:00:00Z",
+            completedAt: "2099-01-01T10:00:00Z"
+        )
+        let singleResult = try await TogetherArtworkComposer.composeIfReady(
+            session: singleSession,
+            myUserId: "uA",
+            myOriginalData: myData,
+            partnerOriginalData: partnerData,
+            storage: storage
+        )
+        XCTAssertNil(singleResult)
+
+        let assignments = [
+            ParticipantAssignmentPayload(userId: "uB", assignmentIndex: 0, frameIndex: 0, exposureIndex: 0, assignedPrompt: "光", assignedColorHex: nil, scheduledDay: "2099-01-02"),
+            ParticipantAssignmentPayload(userId: "uA", assignmentIndex: 1, frameIndex: 1, exposureIndex: 1, assignedPrompt: "影", assignedColorHex: nil, scheduledDay: "2099-01-02"),
+        ]
+        let hfSession = TogetherSessionPayload(
+            sessionId: "test-compose-hf-\(UUID().uuidString)",
+            pairingId: "p1",
+            sessionDate: "2099-01-02",
+            initiatorUserId: "uA",
+            userAId: "uA",
+            userBId: "uB",
+            captureFormat: "halfFrame",
+            captureSchedule: "sameDay",
+            selectionMode: "threeChoice",
+            scheduleKind: "today",
+            status: "completed",
+            lifecycleState: "completed",
+            revision: 3,
+            startsAt: "2099-01-02T00:00:00Z",
+            expiresAt: "2099-01-03T00:00:00Z",
+            sharedSeed: 77,
+            myCandidates: nil,
+            myChoiceId: nil,
+            selectedByUserId: "uA",
+            alreadyConfirmed: true,
+            assignments: assignments,
+            roleTurn: "B",
+            partnerHasChosen: true,
+            partnerEligible: true,
+            eligibilitySummary: "ready",
+            selectionLockedAt: "2099-01-02T08:00:00Z",
+            myResolvedPrompt: nil,
+            conflictResolvedBy: nil,
+            deciderTurn: "A",
+            userAShotAt: "2099-01-02T09:00:00Z",
+            userBShotAt: "2099-01-02T10:00:00Z",
+            completedAt: "2099-01-02T10:00:00Z"
+        )
+        let hfManifest = try await TogetherArtworkComposer.composeIfReady(
+            session: hfSession,
+            myUserId: "uA",
+            myOriginalData: myData,
+            partnerOriginalData: partnerData,
+            storage: storage
+        )
+        XCTAssertNotNil(hfManifest)
+        XCTAssertEqual(TogetherArtworkComposer.loadOriginalFrame(atPath: hfManifest!.role01Path), partnerData)
+        XCTAssertEqual(TogetherArtworkComposer.loadOriginalFrame(atPath: hfManifest!.role02Path), myData)
+        let composedImage = try await storage.image(named: hfManifest!.composedOriginalName, thumbnail: false)
+        XCTAssertFalse(composedImage.isEmpty)
+        let cached = try await TogetherArtworkComposer.composeIfReady(
+            session: hfSession,
+            myUserId: "uA",
+            myOriginalData: myData,
+            partnerOriginalData: partnerData,
+            storage: storage
+        )
+        XCTAssertEqual(cached?.composedOriginalName, hfManifest?.composedOriginalName)
+
+        let deSession = TogetherSessionPayload(
+            sessionId: "test-compose-de-\(UUID().uuidString)",
+            pairingId: "p1",
+            sessionDate: "2099-01-03",
+            initiatorUserId: "uA",
+            userAId: "uA",
+            userBId: "uB",
+            captureFormat: "doubleExposure",
+            captureSchedule: "sameDay",
+            selectionMode: "threeChoice",
+            scheduleKind: "today",
+            status: "completed",
+            lifecycleState: "completed",
+            revision: 3,
+            startsAt: "2099-01-03T00:00:00Z",
+            expiresAt: "2099-01-04T00:00:00Z",
+            sharedSeed: 88,
+            myCandidates: nil,
+            myChoiceId: nil,
+            selectedByUserId: "uA",
+            alreadyConfirmed: true,
+            assignments: assignments,
+            roleTurn: "B",
+            partnerHasChosen: true,
+            partnerEligible: true,
+            eligibilitySummary: "ready",
+            selectionLockedAt: "2099-01-03T08:00:00Z",
+            myResolvedPrompt: nil,
+            conflictResolvedBy: nil,
+            deciderTurn: "A",
+            userAShotAt: "2099-01-03T09:00:00Z",
+            userBShotAt: "2099-01-03T10:00:00Z",
+            completedAt: "2099-01-03T10:00:00Z"
+        )
+        let deManifest = try await TogetherArtworkComposer.composeIfReady(
+            session: deSession,
+            myUserId: "uA",
+            myOriginalData: myData,
+            partnerOriginalData: partnerData,
+            storage: storage
+        )
+        XCTAssertNotNil(deManifest)
+        let deComposed = try await storage.image(named: deManifest!.composedOriginalName, thumbnail: false)
+        XCTAssertFalse(deComposed.isEmpty)
+    }
 }

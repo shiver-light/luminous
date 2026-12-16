@@ -6,7 +6,10 @@ import app.luminous.core.seasonal.SeasonalDevelopmentMode
 import app.luminous.core.seasonal.TemperatureResponseProfile
 import app.luminous.core.seasonal.TemperatureSource
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -118,20 +121,60 @@ fun PhotoDetailScreen(
                 CircularProgressIndicator(color = colors.forest)
             }
         } else {
-            val bitmap = state.renderedBitmap
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = state.prompt?.prompt?.title ?: "今日作品",
-                    contentScale = ContentScale.Fit,
+            val frames = state.composedFrames
+            if (frames.size == 3 && !state.isEditing) {
+                var selectedFramePage by remember(state.dayKey) { mutableStateOf(0) }
+                val safeIndex = selectedFramePage.coerceIn(0, 2)
+                val labels = listOf("01 共同作品", "02 第一张原片", "03 第二张原片")
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(
+                        bitmap = frames[safeIndex].asImageBitmap(),
+                        contentDescription = labels[safeIndex],
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (idx in 0..2) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (idx == safeIndex) 7.dp else 5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (idx == safeIndex) colors.ink else colors.muted.copy(alpha = 0.35f))
+                                        .clickable { selectedFramePage = idx },
+                                )
+                            }
+                        }
+                        Text(
+                            text = labels[safeIndex],
+                            style = LuminousTypography.eyebrow,
+                            color = colors.muted,
+                        )
+                    }
+                }
             } else {
-                Text(
-                    text = "该日期暂无本地照片文件。",
-                    style = LuminousTypography.supporting,
-                    color = colors.muted,
-                )
+                val bitmap = state.renderedBitmap
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = state.prompt?.prompt?.title ?: "今日作品",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(
+                        text = "该日期暂无本地照片文件。",
+                        style = LuminousTypography.supporting,
+                        color = colors.muted,
+                    )
+                }
             }
 
             if (state.isEditing) {

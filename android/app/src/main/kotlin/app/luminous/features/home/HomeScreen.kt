@@ -97,6 +97,12 @@ fun HomeScreen(
         viewModel.refresh()
     }
 
+    LaunchedEffect(togetherState?.composedManifest?.composedOriginalName) {
+        if (togetherState?.composedManifest != null) {
+            viewModel.refresh()
+        }
+    }
+
     LaunchedEffect(
         togetherState?.isPaired,
         togetherState?.togetherSession?.sessionId,
@@ -1069,8 +1075,11 @@ private fun TogetherPostCaptureSection(
             leftShot = ts.userAShotAt != null,
             rightShot = ts.userBShotAt != null,
         )
-        val partnerBitmap = remember(togetherState.partnerPhotoBytes) {
-            togetherState.partnerPhotoBytes?.let { bytes ->
+        val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
+            togetherState.composedManifest?.dayKey == ts.sessionDate
+        val partnerBitmap = remember(togetherState.partnerPhotoBytes, isComposedMode) {
+            if (isComposedMode) null
+            else togetherState.partnerPhotoBytes?.let { bytes ->
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }
         }

@@ -220,6 +220,7 @@ final class LibraryViewModel {
     var selectedAcrossTimeWork: AcrossTimeWork?
     var selectedChroma: ChromaSignature?
     var selectedImage: Data?
+    var selectedComposedFrames: [Data] = []
     var selectedPrompt = ""
     var selectedTheme: PhotoPrompt?
     var selectedMode: InspirationMode = .serendipity
@@ -389,6 +390,7 @@ final class LibraryViewModel {
         previewVersion += 1
         let version = previewVersion
         selectedImage = nil
+        selectedComposedFrames = []
         selectedArtwork = nil
         selectedAcrossTimeWork = nil
         selectedChroma = nil
@@ -440,7 +442,15 @@ final class LibraryViewModel {
             guard version == previewVersion else { return }
             previewSource = source
             let rendered = adjustments == ImageAdjustments() ? source : try await processing.render(original: source, adjustments: adjustments)
-            if version == previewVersion { selectedImage = rendered }
+            if version == previewVersion {
+                selectedImage = rendered
+                if linkedWork == nil,
+                   let manifest = TogetherArtworkComposer.manifest(forDayKey: dayKey),
+                   let frame1 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role01Path),
+                   let frame2 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role02Path) {
+                    selectedComposedFrames = [rendered, frame1, frame2]
+                }
+            }
             if let existing = ChromaCoordinator.shared.signature(from: artwork.chromaData) {
                 if version == previewVersion { selectedChroma = existing }
             } else if let analyzed = await ChromaCoordinator.shared.analyzeArtworkIfNeeded(
@@ -623,6 +633,7 @@ final class LibraryViewModel {
             try await storage.delete(SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             selectedArtwork = nil
             selectedImage = nil
+        selectedComposedFrames = []
             selectedMoment = nil
             previewSource = nil
             editHistory = nil
@@ -700,6 +711,7 @@ final class LibraryViewModel {
             CameraDebugTrace.record("debug reset files removed")
             selectedArtwork = nil
             selectedImage = nil
+        selectedComposedFrames = []
             await refresh(visibleMonth: clock.now)
             CameraDebugTrace.record("debug reset completed")
             return true
