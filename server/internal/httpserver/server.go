@@ -1,8 +1,11 @@
 package httpserver
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -41,10 +44,21 @@ func NewRouter(
 	router.HandleMethodNotAllowed = true
 	_ = router.SetTrustedProxies(cfg.TrustedProxies)
 
+	var totalRequests atomic.Uint64
+	var totalServerErrors atomic.Uint64
+	startTime := time.Now().UTC()
+
 	router.Use(
 		middleware.RequestID(),
 		middleware.Recovery(logger),
 		middleware.StructuredLogger(logger),
+		func(c *gin.Context) {
+			c.Next()
+			totalRequests.Add(1)
+			if c.Writer.Status() >= http.StatusInternalServerError {
+				totalServerErrors.Add(1)
+			}
+		},
 		middleware.NoCache(),
 		middleware.BodySizeLimit(cfg.MaxBodyBytes),
 		middleware.RateLimit(cfg.RateLimitPerMinute),
@@ -68,6 +82,23 @@ func NewRouter(
 
 	router.GET("/health", healthHandler.Live)
 	router.GET("/ready", healthHandler.Ready)
+	router.GET("/metrics", func(c *gin.Context) {
+		var mem runtime.MemStats
+		runtime.ReadMemStats(&mem)
+		body := fmt.Sprintf(
+			"# TYPE luminous_uptime_seconds gauge\nluminous_uptime_seconds %.3f\n"+
+				"# TYPE luminous_http_requests_total counter\nluminous_http_requests_total %d\n"+
+				"# TYPE luminous_http_errors_5xx_total counter\nluminous_http_errors_5xx_total %d\n"+
+				"# TYPE go_goroutines gauge\ngo_goroutines %d\n"+
+				"# TYPE go_memstats_alloc_bytes gauge\ngo_memstats_alloc_bytes %d\n",
+			time.Since(startTime).Seconds(),
+			totalRequests.Load(),
+			totalServerErrors.Load(),
+			runtime.NumGoroutine(),
+			mem.Alloc,
+		)
+		c.Data(http.StatusOK, "text/plain; version=0.0.4; charset=utf-8", []byte(body))
+	})
 
 	v1 := router.Group("/api/v1")
 	{

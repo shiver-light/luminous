@@ -39,6 +39,12 @@ type StorageConfig struct {
 	Driver           string `yaml:"driver"`
 	Root             string `yaml:"root"`
 	MaxFileSizeBytes int64  `yaml:"maxFileSizeBytes"`
+	S3Endpoint       string `yaml:"s3Endpoint"`
+	S3Region         string `yaml:"s3Region"`
+	S3Bucket         string `yaml:"s3Bucket"`
+	S3AccessKeyID    string `yaml:"s3AccessKeyID"`
+	S3SecretAccessKey string `yaml:"s3SecretAccessKey"`
+	S3UsePathStyle   bool   `yaml:"s3UsePathStyle"`
 }
 
 type LoggingConfig struct {
@@ -172,7 +178,12 @@ func (c AppConfig) Validate() error {
 		return errors.New("storage.root must not be empty for local driver")
 	}
 	switch c.Storage.Driver {
-	case "local", "s3":
+	case "local":
+	case "s3":
+		if strings.TrimSpace(c.Storage.S3Endpoint) == "" || strings.TrimSpace(c.Storage.S3Bucket) == "" ||
+			strings.TrimSpace(c.Storage.S3AccessKeyID) == "" || strings.TrimSpace(c.Storage.S3SecretAccessKey) == "" {
+			return errors.New("S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required for s3 driver")
+		}
 	default:
 		return fmt.Errorf("unsupported storage driver: %q", c.Storage.Driver)
 	}
@@ -209,6 +220,14 @@ func applyEnvOverrides(c *AppConfig) {
 
 	overrideStr(&c.Storage.Driver, "STORAGE_DRIVER")
 	overrideStr(&c.Storage.Root, "STORAGE_ROOT")
+	overrideStr(&c.Storage.S3Endpoint, "S3_ENDPOINT")
+	overrideStr(&c.Storage.S3Region, "S3_REGION")
+	overrideStr(&c.Storage.S3Bucket, "S3_BUCKET")
+	overrideStr(&c.Storage.S3AccessKeyID, "S3_ACCESS_KEY_ID")
+	overrideStr(&c.Storage.S3SecretAccessKey, "S3_SECRET_ACCESS_KEY")
+	if v := strings.TrimSpace(os.Getenv("S3_USE_PATH_STYLE")); v != "" {
+		c.Storage.S3UsePathStyle = strings.EqualFold(v, "true") || v == "1"
+	}
 	if v := strings.TrimSpace(os.Getenv("STORAGE_MAX_FILE_SIZE_BYTES")); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
 			c.Storage.MaxFileSizeBytes = n

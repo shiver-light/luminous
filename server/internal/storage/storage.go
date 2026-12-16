@@ -241,11 +241,3 @@ func isWithinRoot(root, candidate string) bool {
 	}
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
-
-// S3Storage reserves the future object-storage implementation for Phase 8 production.
-type S3Storage struct{}
-
-func (s *S3Storage) Put(context.Context, string, io.Reader, int64) error { return ErrNotImplemented }
-func (s *S3Storage) Get(context.Context, string) (io.ReadCloser, error)  { return nil, ErrNotImplemented }
-func (s *S3Storage) Delete(context.Context, string) error                { return ErrNotImplemented }
-func (s *S3Storage) Exists(context.Context, string) (bool, error)        { return false, ErrNotImplemented }

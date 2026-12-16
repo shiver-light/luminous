@@ -150,3 +150,26 @@ func TestGracefulShutdown(t *testing.T) {
 		t.Fatalf("Shutdown failed: %v", err)
 	}
 }
+
+func TestMetricsEndpoint(t *testing.T) {
+	router := newTestRouter(stubChecker{}, 120, 1024)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /metrics status=%d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, metric := range []string{
+		"luminous_uptime_seconds",
+		"luminous_http_requests_total",
+		"luminous_http_errors_5xx_total",
+		"go_goroutines",
+	} {
+		if !strings.Contains(body, metric) {
+			t.Fatalf("expected metric %q in /metrics output", metric)
+		}
+	}
+}

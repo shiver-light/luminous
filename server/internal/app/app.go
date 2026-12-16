@@ -67,7 +67,19 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 			return nil, err
 		}
 	case "s3":
-		store = &storage.S3Storage{}
+		store, err = storage.NewS3Storage(storage.S3Config{
+			Endpoint:         cfg.Storage.S3Endpoint,
+			Region:           cfg.Storage.S3Region,
+			Bucket:           cfg.Storage.S3Bucket,
+			AccessKeyID:      cfg.Storage.S3AccessKeyID,
+			SecretAccessKey:  cfg.Storage.S3SecretAccessKey,
+			UsePathStyle:     cfg.Storage.S3UsePathStyle,
+			MaxFileSizeBytes: cfg.Storage.MaxFileSizeBytes,
+		})
+		if err != nil {
+			_ = db.Close()
+			return nil, err
+		}
 	default:
 		_ = db.Close()
 		return nil, errors.New("unsupported storage driver")

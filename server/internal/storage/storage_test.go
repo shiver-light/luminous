@@ -119,13 +119,8 @@ func TestLocalStorageEnforcesSizeLimitAndCancel(t *testing.T) {
 	}
 }
 
-func TestS3StorageStubReturnsNotImplemented(t *testing.T) {
-	s3 := &S3Storage{}
-	ctx := context.Background()
-	if err := s3.Put(ctx, "k", strings.NewReader("x"), 1); !errors.Is(err, ErrNotImplemented) {
-		t.Fatalf("expected ErrNotImplemented, got %v", err)
-	}
-	if _, err := s3.Get(ctx, "k"); !errors.Is(err, ErrNotImplemented) {
-		t.Fatalf("expected ErrNotImplemented, got %v", err)
+func TestNewS3StorageRequiresConfig(t *testing.T) {
+	if _, err := NewS3Storage(S3Config{}); err == nil {
+		t.Fatal("expected empty S3Config to return error")
 	}
 }

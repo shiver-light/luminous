@@ -85,3 +85,21 @@ func TestProductionRequiresPasswordAndPublicURL(t *testing.T) {
 		t.Fatal("expected empty publicBaseURL in production to fail validation")
 	}
 }
+
+func TestS3StorageDriverValidation(t *testing.T) {
+	cfg := Default()
+	cfg.Database.Password = "strong-pw"
+	cfg.Storage.Driver = "s3"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected missing S3 credentials to fail validation")
+	}
+
+	cfg.Storage.S3Endpoint = "https://r2.example.com"
+	cfg.Storage.S3Bucket = "luminous-prod"
+	cfg.Storage.S3AccessKeyID = "ak"
+	cfg.Storage.S3SecretAccessKey = "sk"
+	cfg.Storage.S3UsePathStyle = true
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("expected valid S3 config, got %v", err)
+	}
+}
