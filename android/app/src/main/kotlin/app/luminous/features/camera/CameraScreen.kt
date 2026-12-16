@@ -756,13 +756,18 @@ fun CameraScreen(
         )
     }
 
+    LaunchedEffect(togetherState?.isCaptureFormatLocked) {
+        if (togetherState?.isCaptureFormatLocked == true) {
+            showFormatSheet = false
+        }
+    }
+
     if (showFormatSheet) {
         CaptureFormatSheet(
             selectedFormat = state.captureFormat,
-            isFormatLocked = state.isFormatLocked,
+            isFormatLocked = state.isFormatLocked || (togetherState?.isPaired == true && togetherState.isCaptureFormatLocked),
             hasUnfinishedWork = state.activeAcrossTimeWork != null,
             onSelect = { format ->
-                togetherCoordinator?.setTogetherScope(false)
                 viewModel.selectCaptureFormat(format)
                 showFormatSheet = false
             },
@@ -775,26 +780,15 @@ fun CameraScreen(
                 null
             },
             isPaired = togetherState?.isPaired == true,
-            isTogetherScope = togetherState?.isTogetherScope == true,
-            selectedTogetherMode = togetherState?.selectedMode ?: TogetherCaptureMode.TWO_HALVES,
-            selectedTogetherSchedule = togetherState?.captureSchedule ?: CaptureSchedule.SAME_DAY,
-            onSelectTogetherScope = { togetherCoordinator?.setTogetherScope(it) },
+            isTogetherScope = togetherState?.isPaired == true,
+            selectedTogetherMode = togetherState?.effectiveCaptureFormat ?: TogetherCaptureMode.SAME_PROMPT,
+            selectedTogetherSchedule = CaptureSchedule.SAME_DAY,
+            onSelectTogetherScope = {},
             onSelectTogetherMode = { mode ->
-                togetherCoordinator?.setTogetherScope(true)
                 togetherCoordinator?.selectMode(mode)
-                viewModel.selectCaptureFormat(
-                    when (mode) {
-                        TogetherCaptureMode.TWO_HALVES -> CaptureFormat.HALF_FRAME
-                        TogetherCaptureMode.DOUBLE_EXPOSURE -> CaptureFormat.DOUBLE_EXPOSURE
-                        TogetherCaptureMode.SAME_PROMPT -> CaptureFormat.SINGLE
-                    },
-                )
-                if (mode == TogetherCaptureMode.SAME_PROMPT) {
-                    showFormatSheet = false
-                }
+                showFormatSheet = false
             },
-            onSelectTogetherSchedule = { sched ->
-                togetherCoordinator?.selectSchedule(sched)
+            onSelectTogetherSchedule = {
                 showFormatSheet = false
             },
             onInvitePartner = {

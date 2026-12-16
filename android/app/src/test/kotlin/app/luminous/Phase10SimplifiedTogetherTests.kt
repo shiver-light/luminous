@@ -102,4 +102,39 @@ class Phase10SimplifiedTogetherTests {
         val decoded = json.decodeFromString(app.luminous.core.together.CaptureContextSnapshot.serializer(), encoded)
         assertEquals(snap, decoded)
     }
+
+    @Test
+    fun `together ui state resolves effective capture format from confirmed over draft`() {
+        val draftOnly = app.luminous.core.together.TogetherUiState(
+            draftCaptureFormat = TogetherCaptureMode.TWO_HALVES,
+            togetherSession = null,
+        )
+        assertEquals(TogetherCaptureMode.TWO_HALVES, draftOnly.effectiveCaptureFormat)
+        assertEquals(false, draftOnly.isCaptureFormatLocked)
+
+        val lockedSession = app.luminous.core.session.TogetherSessionPayload(
+            sessionId = "s1",
+            pairingId = "p1",
+            sessionDate = "2026-12-16",
+            initiatorUserId = "uA",
+            userAId = "uA",
+            userBId = "uB",
+            captureFormat = "doubleExposure",
+            confirmedCaptureFormat = "doubleExposure",
+            promptLocked = true,
+            captureFormatLocked = true,
+            selectionLocked = true,
+            selectionMode = "threeChoice",
+            scheduleKind = "today",
+            status = "ready",
+            revision = 2L,
+            startsAt = "2026-12-16T00:00:00Z",
+            expiresAt = "2026-12-17T00:00:00Z",
+            sharedSeed = 1L,
+        )
+        val lockedState = draftOnly.copy(togetherSession = lockedSession)
+        assertEquals(true, lockedState.isCaptureFormatLocked)
+        assertEquals(TogetherCaptureMode.DOUBLE_EXPOSURE, lockedState.confirmedCaptureFormat)
+        assertEquals(TogetherCaptureMode.DOUBLE_EXPOSURE, lockedState.effectiveCaptureFormat)
+    }
 }

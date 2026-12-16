@@ -210,6 +210,18 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                 )
                 val hasPendingPersonalWork = container.acrossTimeCoordinator.activePendingWork(preDayKey, preNow.toEpochMilli()) != null
                 val isTogetherCapture = !hasPendingPersonalWork && container.togetherCoordinator.uiState.value.isPaired
+                if (isTogetherCapture && !container.togetherCoordinator.uiState.value.isCaptureFormatLocked) {
+                    val lockedOk = runCatching {
+                        container.togetherCoordinator.lockCaptureFormatForFirstShotIfNeeded()
+                    }.isSuccess
+                    if (!lockedOk) {
+                        _uiState.value = _uiState.value.copy(
+                            isCapturing = false,
+                            statusMessage = "等待共同灵感与摄影形式同步，快门尚未使用。",
+                        )
+                        return@launch
+                    }
+                }
                 val frozenTogetherSnapshot = if (isTogetherCapture) {
                     container.togetherCoordinator.makeCaptureContextSnapshot(
                         dayKey = preDayKey,

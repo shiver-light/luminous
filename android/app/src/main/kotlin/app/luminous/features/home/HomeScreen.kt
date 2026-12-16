@@ -273,9 +273,11 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val isTogetherActive = togetherState?.isPaired == true && togetherState.isTogetherScope
+                    val effectiveTogetherMode = togetherState?.effectiveCaptureFormat ?: TogetherCaptureMode.SAME_PROMPT
+                    val isLockedTogether = isTogetherActive && togetherState?.isCaptureFormatLocked == true
                     Text(
                         text = when {
-                            isTogetherActive -> "BETWEEN US · ${togetherState!!.selectedMode.englishTitle}"
+                            isTogetherActive -> "BETWEEN US · ${effectiveTogetherMode.englishTitle}"
                             state.captureFormat.isAcrossTime -> "${state.captureFormat.englishName} · 跨日灵光"
                             else -> "TODAY'S INSPIRATION / 今日灵光"
                         },
@@ -288,19 +290,57 @@ fun HomeScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(colors.surface.copy(alpha = 0.7f))
-                            .clickable { showFormatSheet = true }
+                            .clickable {
+                                if (isLockedTogether) {
+                                    togetherCoordinator?.selectMode(effectiveTogetherMode)
+                                } else {
+                                    showFormatSheet = true
+                                }
+                            }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         CaptureFormatIcon(
-                            format = state.captureFormat,
+                            format = if (isTogetherActive) {
+                                when (effectiveTogetherMode) {
+                                    TogetherCaptureMode.TWO_HALVES -> CaptureFormat.HALF_FRAME
+                                    TogetherCaptureMode.DOUBLE_EXPOSURE -> CaptureFormat.DOUBLE_EXPOSURE
+                                    TogetherCaptureMode.SAME_PROMPT -> CaptureFormat.SINGLE
+                                }
+                            } else {
+                                state.captureFormat
+                            },
                             color = if (isTogetherActive || state.captureFormat.isAcrossTime) colors.forest else colors.muted,
                             size = 13.dp,
                         )
                         Text(
-                            text = if (isTogetherActive) togetherState!!.selectedMode.title else state.captureFormat.chineseName,
+                            text = if (isTogetherActive) {
+                                if (effectiveTogetherMode == TogetherCaptureMode.SAME_PROMPT) "单幅" else effectiveTogetherMode.title
+                            } else {
+                                state.captureFormat.chineseName
+                            },
                             style = LuminousTypography.eyebrow,
                             color = if (isTogetherActive || state.captureFormat.isAcrossTime) colors.forest else colors.muted,
                         )
+                        if (isLockedTogether) {
+                            androidx.compose.foundation.Canvas(modifier = Modifier.size(10.dp)) {
+                                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4f)
+                                drawArc(
+                                    color = colors.muted,
+                                    startAngle = 180f,
+                                    sweepAngle = 180f,
+                                    useCenter = false,
+                                    topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.25f, 0f),
+                                    size = androidx.compose.ui.geometry.Size(size.width * 0.5f, size.height * 0.5f),
+                                    style = stroke,
+                                )
+                                drawRect(
+                                    color = colors.muted,
+                                    topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.15f, size.height * 0.42f),
+                                    size = androidx.compose.ui.geometry.Size(size.width * 0.7f, size.height * 0.52f),
+                                    style = stroke,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -593,13 +633,18 @@ fun HomeScreen(
         )
     }
 
+    LaunchedEffect(togetherState?.isCaptureFormatLocked) {
+        if (togetherState?.isCaptureFormatLocked == true) {
+            showFormatSheet = false
+        }
+    }
+
     if (showFormatSheet) {
         CaptureFormatSheet(
             selectedFormat = state.captureFormat,
-            isFormatLocked = state.isFormatLocked,
+            isFormatLocked = state.isFormatLocked || (togetherState?.isPaired == true && togetherState.isCaptureFormatLocked),
             hasUnfinishedWork = state.activeAcrossTimeWork != null,
             onSelect = { format ->
-                togetherCoordinator?.setTogetherScope(false)
                 viewModel.selectCaptureFormat(format)
                 showFormatSheet = false
             },
@@ -612,26 +657,15 @@ fun HomeScreen(
                 null
             },
             isPaired = togetherState?.isPaired == true,
-            isTogetherScope = togetherState?.isTogetherScope == true,
-            selectedTogetherMode = togetherState?.selectedMode ?: TogetherCaptureMode.TWO_HALVES,
-            selectedTogetherSchedule = togetherState?.captureSchedule ?: CaptureSchedule.SAME_DAY,
-            onSelectTogetherScope = { togetherCoordinator?.setTogetherScope(it) },
+            isTogetherScope = togetherState?.isPaired == true,
+            selectedTogetherMode = togetherState?.effectiveCaptureFormat ?: TogetherCaptureMode.SAME_PROMPT,
+            selectedTogetherSchedule = CaptureSchedule.SAME_DAY,
+            onSelectTogetherScope = {},
             onSelectTogetherMode = { mode ->
-                togetherCoordinator?.setTogetherScope(true)
                 togetherCoordinator?.selectMode(mode)
-                viewModel.selectCaptureFormat(
-                    when (mode) {
-                        TogetherCaptureMode.TWO_HALVES -> CaptureFormat.HALF_FRAME
-                        TogetherCaptureMode.DOUBLE_EXPOSURE -> CaptureFormat.DOUBLE_EXPOSURE
-                        TogetherCaptureMode.SAME_PROMPT -> CaptureFormat.SINGLE
-                    },
-                )
-                if (mode == TogetherCaptureMode.SAME_PROMPT) {
-                    showFormatSheet = false
-                }
+                showFormatSheet = false
             },
-            onSelectTogetherSchedule = { sched ->
-                togetherCoordinator?.selectSchedule(sched)
+            onSelectTogetherSchedule = {
                 showFormatSheet = false
             },
             onInvitePartner = {

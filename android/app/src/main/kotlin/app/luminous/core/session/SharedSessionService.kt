@@ -91,6 +91,10 @@ data class TogetherSessionPayload(
     val userAId: String,
     val userBId: String,
     val captureFormat: String,
+    val confirmedCaptureFormat: String? = null,
+    val promptLocked: Boolean = false,
+    val captureFormatLocked: Boolean = false,
+    val selectionLocked: Boolean = false,
     val captureSchedule: String = "sameDay",
     val selectionMode: String,
     val scheduleKind: String,
@@ -141,9 +145,16 @@ private data class UpdatePreferencesBody(val inspirationMode: String)
 @Serializable
 private data class ConfirmFirstWinsBody(
     val choiceId: String? = null,
+    val captureFormat: String,
     val format: String,
     val schedule: String,
     val expectedRevision: Long? = null,
+    val idempotencyKey: String? = null,
+)
+
+@Serializable
+private data class ShootTogetherBody(
+    val captureFormat: String? = null,
 )
 
 @Serializable
@@ -272,11 +283,14 @@ class SharedSessionService(
         sessionId: String,
         choiceId: String?,
         format: String,
-        schedule: String,
+        schedule: String = "sameDay",
         expectedRevision: Long? = null,
+        idempotencyKey: String? = null,
     ): TogetherSessionPayload {
         val token = requireAccessToken()
-        val body = json.encodeToString(ConfirmFirstWinsBody(choiceId, format, schedule, expectedRevision))
+        val body = json.encodeToString(
+            ConfirmFirstWinsBody(choiceId, format, format, schedule, expectedRevision, idempotencyKey),
+        )
         return client.send<ApiEnvelope<TogetherSessionPayload>>(
             ApiEndpoint(path = "/api/v1/sessions/$sessionId/confirm", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
@@ -341,10 +355,11 @@ class SharedSessionService(
         ).value.data
     }
 
-    suspend fun shootTogether(sessionId: String): TogetherSessionPayload {
+    suspend fun shootTogether(sessionId: String, captureFormat: String? = null): TogetherSessionPayload {
         val token = requireAccessToken()
+        val body = captureFormat?.let { json.encodeToString(ShootTogetherBody(it)) }
         return client.send<ApiEnvelope<TogetherSessionPayload>>(
-            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-shoot", method = HttpMethod.POST, bearerToken = token),
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-shoot", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
 

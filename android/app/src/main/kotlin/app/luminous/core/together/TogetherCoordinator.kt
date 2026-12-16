@@ -39,6 +39,7 @@ data class TogetherUiState(
     val syncTasks: List<PhotoSyncTask> = emptyList(),
     val privacySettings: TogetherPrivacySettings = TogetherPrivacySettings(),
     val isTogetherScope: Boolean = false,
+    val draftCaptureFormat: TogetherCaptureMode = TogetherCaptureMode.SAME_PROMPT,
     val selectedMode: TogetherCaptureMode = TogetherCaptureMode.SAME_PROMPT,
     val captureSchedule: CaptureSchedule = CaptureSchedule.SAME_DAY,
     val togetherInspirationMode: TogetherInspirationMode = TogetherInspirationMode.CHOOSE_ONE_OF_THREE,
@@ -57,6 +58,19 @@ data class TogetherUiState(
 
     val partnerDisplayInitial: String
         get() = "R."
+
+    val isCaptureFormatLocked: Boolean
+        get() = togetherSession?.captureFormatLocked == true
+
+    val confirmedCaptureFormat: TogetherCaptureMode?
+        get() {
+            if (!isCaptureFormatLocked) return null
+            val raw = togetherSession?.confirmedCaptureFormat ?: togetherSession?.captureFormat ?: return null
+            return TogetherCoordinator.modeFromWire(raw)
+        }
+
+    val effectiveCaptureFormat: TogetherCaptureMode
+        get() = confirmedCaptureFormat ?: draftCaptureFormat
 }
 
 class TogetherCoordinator(
@@ -108,14 +122,22 @@ class TogetherCoordinator(
     }
 
     fun selectMode(mode: TogetherCaptureMode) {
+        if (_uiState.value.isCaptureFormatLocked) {
+            _uiState.update { it.copy(statusBanner = "今日摄影形式已确定。") }
+            return
+        }
         _uiState.update { state ->
-            val nextSchedule = if (mode == TogetherCaptureMode.SAME_PROMPT) CaptureSchedule.SAME_DAY else state.captureSchedule
             val nextSel = if (mode == TogetherCaptureMode.SAME_PROMPT && state.selectionMode == TogetherSelectionMode.PICK_FOR_PARTNER) {
                 TogetherSelectionMode.THREE_CHOICE
             } else {
                 state.selectionMode
             }
-            state.copy(selectedMode = mode, captureSchedule = nextSchedule, selectionMode = nextSel)
+            state.copy(
+                draftCaptureFormat = mode,
+                selectedMode = mode,
+                captureSchedule = CaptureSchedule.SAME_DAY,
+                selectionMode = nextSel,
+            )
         }
     }
 
@@ -152,22 +174,46 @@ class TogetherCoordinator(
         try {
             identityManager.validAccessToken()
             val cur = _uiState.value
+            val chosenMode = cur.effectiveCaptureFormat
             val updated = sessionService.confirmFirstWins(
                 sessionId = session.sessionId,
                 choiceId = choiceId,
-                format = cur.selectedMode.wireCaptureFormat,
-                schedule = cur.captureSchedule.wireValue,
+                format = chosenMode.wireCaptureFormat,
+                schedule = CaptureSchedule.SAME_DAY.wireValue,
                 expectedRevision = session.revision,
+                idempotencyKey = "confirm-${session.sessionId}-${choiceId ?: "auto"}",
             )
-            _uiState.update {
-                it.copy(statusBanner = if (updated.alreadyConfirmed) "今天的灵感已经选好了" else null)
+            val lockedMode = modeFromWire(updated.confirmedCaptureFormat ?: updated.captureFormat)
+            val modeLabel = if (lockedMode == TogetherCaptureMode.SAME_PROMPT) "单幅" else lockedMode.title
+            val banner = if (updated.alreadyConfirmed) {
+                val title = updated.myResolvedPrompt?.promptTitle
+                if (!title.isNullOrBlank()) "对方选定了「$title」· $modeLabel" else "今日灵感与摄影形式已确定。"
+            } else {
+                null
             }
+            _uiState.update { it.copy(statusBanner = banner) }
             applyTogetherSessionIfNewer(updated)
         } catch (ex: Exception) {
             _uiState.update { it.copy(errorMessage = ex.message) }
         } finally {
             _uiState.update { it.copy(isBusy = false) }
         }
+    }
+
+    suspend fun lockCaptureFormatForFirstShotIfNeeded() {
+        val state = _uiState.value
+        val session = state.togetherSession ?: return
+        if (!state.isPaired || session.captureFormatLocked) return
+        identityManager.validAccessToken()
+        val updated = sessionService.confirmFirstWins(
+            sessionId = session.sessionId,
+            choiceId = null,
+            format = state.effectiveCaptureFormat.wireCaptureFormat,
+            schedule = CaptureSchedule.SAME_DAY.wireValue,
+            expectedRevision = session.revision,
+            idempotencyKey = "lockfmt-${session.sessionId}",
+        )
+        applyTogetherSessionIfNewer(updated)
     }
 
     suspend fun updateTogetherInspirationMode(mode: TogetherInspirationMode) {
@@ -232,16 +278,28 @@ class TogetherCoordinator(
         val isA = incoming.userAId == myId
         val partnerShotBefore = if (isA) current?.userBShotAt != null else current?.userAShotAt != null
         val partnerShotNow = if (isA) incoming.userBShotAt != null else incoming.userAShotAt != null
+        val lockedFormatNow = incoming.captureFormatLocked
+        val lockedFormatBefore = current?.captureFormatLocked == true
+        val lockedMode = modeFromWire(incoming.confirmedCaptureFormat ?: incoming.captureFormat)
+        val modeLabel = if (lockedMode == TogetherCaptureMode.SAME_PROMPT) "单幅" else lockedMode.title
         val newBanner = when {
             partnerShotNow && !partnerShotBefore -> "对方已完成今日拍摄"
-            incoming.selectedByUserId != null &&
-                incoming.selectedByUserId != myId &&
-                current?.selectedByUserId != incoming.selectedByUserId &&
-                incoming.myResolvedPrompt != null ->
-                "对方已确认今日灵感：《${incoming.myResolvedPrompt.promptTitle}》"
-            else -> _uiState.value.statusBanner
+            (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
+                (incoming.selectedByUserId != null &&
+                    incoming.selectedByUserId != myId &&
+                    current?.selectedByUserId != incoming.selectedByUserId) -> {
+                val title = incoming.myResolvedPrompt?.promptTitle
+                if (!title.isNullOrBlank()) "对方选定了「$title」· $modeLabel" else "今日灵感与摄影形式已确定。"
+            }
+            else -> state.statusBanner
         }
-        _uiState.update { it.copy(togetherSession = incoming, statusBanner = newBanner) }
+        _uiState.update {
+            it.copy(
+                togetherSession = incoming,
+                selectedMode = if (lockedFormatNow) lockedMode else it.selectedMode,
+                statusBanner = newBanner,
+            )
+        }
     }
 
     suspend fun startOrJoinTogetherSession(localEligible: Boolean, scheduleNextDayIfIneligible: Boolean = true) {
@@ -331,6 +389,12 @@ class TogetherCoordinator(
     }
 
     companion object {
+        fun modeFromWire(raw: String): TogetherCaptureMode = when (raw) {
+            "halfFrame" -> TogetherCaptureMode.TWO_HALVES
+            "doubleExposure" -> TogetherCaptureMode.DOUBLE_EXPOSURE
+            else -> TogetherCaptureMode.SAME_PROMPT
+        }
+
         fun isLocallyEligibleToday(
             hasShotToday: Boolean,
             hasConfirmedPersonalPrompt: Boolean,
