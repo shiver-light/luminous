@@ -191,6 +191,18 @@ class SharedSessionService(
         ).value.data
     }
 
+    suspend fun fetchCurrentTogether(date: String? = null): TogetherSessionPayload? {
+        val token = requireAccessToken()
+        val path = if (date.isNullOrBlank()) {
+            "/api/v1/sessions/together/current"
+        } else {
+            "/api/v1/sessions/together/current?date=$date"
+        }
+        return client.send<ApiEnvelope<TogetherSessionPayload?>>(
+            ApiEndpoint(path = path, method = HttpMethod.GET, bearerToken = token),
+        ).value.data
+    }
+
     suspend fun createTogetherSession(
         sessionDate: String,
         timezone: String = TimeZone.getDefault().id,

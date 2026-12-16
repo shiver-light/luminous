@@ -144,6 +144,7 @@ func NewRouter(
 							sessionGroup.GET("/:id/photos", photoSyncHandler.ListSessionPhotos)
 						}
 						if sessionHandler.Together != nil {
+							sessionGroup.GET("/together/current", sessionHandler.Together.GetCurrentTogether)
 							sessionGroup.POST("/together", sessionHandler.Together.CreateTogether)
 							sessionGroup.POST("/:id/eligibility", sessionHandler.Together.ReportEligibility)
 							sessionGroup.POST("/:id/selection", sessionHandler.Together.SubmitSelection)

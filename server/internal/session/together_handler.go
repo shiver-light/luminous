@@ -145,6 +145,34 @@ func (h *TogetherHandler) GetCadence(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": state, "requestId": middleware.GetRequestID(c)})
 }
 
+func (h *TogetherHandler) GetCurrentTogether(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	pairingID, _, _, ok := h.resolve(c.Request.Context(), userID)
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "no_active_pairing", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	date := strings.TrimSpace(c.Query("date"))
+	now := h.svc.now().UTC()
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	cadence := h.svc.ensureCadenceLocked(pairingID)
+	for _, rec := range h.svc.sessions {
+		if rec.PairingID != pairingID {
+			continue
+		}
+		if date != "" && rec.SessionDate != date {
+			continue
+		}
+		if rec.Status == StatusCancelled || rec.Status == StatusExpired || !rec.ExpiresAt.After(now) {
+			continue
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": rec.viewForUser(userID, cadence.DeciderTurn), "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil, "requestId": middleware.GetRequestID(c)})
+}
+
 type cadenceRequest struct {
 	CadenceMode    string `json:"cadenceMode"`
 	CadenceWeekday *int   `json:"cadenceWeekday"`

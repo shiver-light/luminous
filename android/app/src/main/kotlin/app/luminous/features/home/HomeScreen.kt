@@ -46,6 +46,7 @@ import app.luminous.core.chroma.ChromaSignature
 import app.luminous.core.shutter.ShutterState
 import app.luminous.core.together.TogetherCaptureMode
 import app.luminous.core.together.TogetherCoordinator
+import app.luminous.features.together.TogetherStatusDots
 import app.luminous.designsystem.ChromaMicroSwatch
 import app.luminous.designsystem.LuminousButton
 import app.luminous.designsystem.LuminousConfirmationDialog
@@ -229,11 +230,12 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val isTogetherActive = togetherState?.isPaired == true && togetherState.isTogetherScope
                     Text(
-                        text = if (state.captureFormat.isAcrossTime) {
-                            "${state.captureFormat.englishName} · 跨日灵光"
-                        } else {
-                            "TODAY'S INSPIRATION / 今日灵光"
+                        text = when {
+                            isTogetherActive -> "BETWEEN US · ${togetherState!!.selectedMode.englishTitle}"
+                            state.captureFormat.isAcrossTime -> "${state.captureFormat.englishName} · 跨日灵光"
+                            else -> "TODAY'S INSPIRATION / 今日灵光"
                         },
                         style = LuminousTypography.eyebrow,
                         color = colors.muted,
@@ -249,19 +251,76 @@ fun HomeScreen(
                     ) {
                         CaptureFormatIcon(
                             format = state.captureFormat,
-                            color = if (state.captureFormat.isAcrossTime) colors.forest else colors.muted,
+                            color = if (isTogetherActive || state.captureFormat.isAcrossTime) colors.forest else colors.muted,
                             size = 13.dp,
                         )
                         Text(
-                            text = state.captureFormat.chineseName,
+                            text = if (isTogetherActive) togetherState!!.selectedMode.title else state.captureFormat.chineseName,
                             style = LuminousTypography.eyebrow,
-                            color = if (state.captureFormat.isAcrossTime) colors.forest else colors.muted,
+                            color = if (isTogetherActive || state.captureFormat.isAcrossTime) colors.forest else colors.muted,
                         )
                     }
                 }
 
+                val isTogetherHome = togetherState?.isPaired == true && togetherState.isTogetherScope
                 val pendingWork = state.activeAcrossTimeWork
-                if (pendingWork != null) {
+                if (isTogetherHome) {
+                    val ts = togetherState!!.togetherSession
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenBetweenUs() },
+                    ) {
+                        if (ts?.myResolvedPrompt != null) {
+                            val resolved = ts.myResolvedPrompt
+                            if (!resolved.fromLabel.isNullOrBlank()) {
+                                Text(
+                                    text = resolved.fromLabel,
+                                    style = LuminousTypography.eyebrow,
+                                    color = colors.forest,
+                                )
+                            }
+                            Text(
+                                text = resolved.promptTitle,
+                                style = LuminousTypography.prompt,
+                                color = colors.ink,
+                            )
+                            TogetherStatusDots(
+                                leftInitial = togetherState.displayName,
+                                rightInitial = togetherState.partnerDisplayInitial,
+                                leftShot = ts.userAShotAt != null,
+                                rightShot = ts.userBShotAt != null,
+                            )
+                        } else if (ts != null) {
+                            Text(
+                                text = if (ts.myChoiceId != null) "已提交选题，等待对方" else "点击完成今日双人选题 ›",
+                                style = LuminousTypography.prompt,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = togetherState.selectionMode.title,
+                                style = LuminousTypography.supporting,
+                                color = colors.muted,
+                            )
+                            TogetherStatusDots(
+                                leftInitial = togetherState.displayName,
+                                rightInitial = togetherState.partnerDisplayInitial,
+                                leftShot = ts.userAShotAt != null,
+                                rightShot = ts.userBShotAt != null,
+                            )
+                        } else {
+                            Text(
+                                text = "点击开始今日共同摄影 ›",
+                                style = LuminousTypography.prompt,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = "今天，我们各自拍下世界的一半。",
+                                style = LuminousTypography.supporting,
+                                color = colors.muted,
+                            )
+                        }
+                    }
+                } else if (pendingWork != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small)) {
                         val stepLabel = if (pendingWork.state == AcrossTimeWorkState.READY_FOR_SECOND) "02/02" else "01/02"
                         Text(

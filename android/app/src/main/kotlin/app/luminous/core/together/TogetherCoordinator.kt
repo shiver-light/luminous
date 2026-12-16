@@ -312,14 +312,21 @@ class TogetherCoordinator(
                     syncQueue.allTasks()
                 }
                 val artworks = runCatching { albumService.syncArtworks(null, 50).items }.getOrDefault(emptyList())
+                val togetherSess = runCatching { sessionService.fetchCurrentTogether(today) }.getOrNull()
+                val cad = runCatching { sessionService.getCadence() }.getOrNull()
                 _uiState.update {
                     it.copy(
                         currentSession = session,
                         sessionPhotos = photos,
                         syncTasks = tasks,
                         sharedArtworks = artworks,
+                        cadenceState = cad ?: it.cadenceState,
+                        isTogetherScope = if (togetherSess != null) true else it.isTogetherScope,
                         errorMessage = null,
                     )
+                }
+                if (togetherSess != null) {
+                    applyTogetherSessionIfNewer(togetherSess)
                 }
             } else {
                 _uiState.update {

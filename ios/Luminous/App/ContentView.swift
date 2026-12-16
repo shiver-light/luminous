@@ -161,6 +161,7 @@ private struct InspirationScreen: View {
     @State private var showBetweenUsSheet = false
     @State private var showFinalizeUnfinishedConfirm = false
     @State private var navigateToTodayDetail = false
+    @ObservedObject private var togetherCoordinator = TogetherCoordinator.shared
 
     var body: some View {
         GeometryReader { geometry in
@@ -488,10 +489,15 @@ private struct InspirationScreen: View {
         let isBotanical = appearanceStore.current == .botanical
         let isDarkroom = appearanceStore.current == .darkroom
         let currentFormat = viewModel?.captureFormat ?? .single
+        let isTogetherActive = togetherCoordinator.isPaired && togetherCoordinator.isTogetherScope
         HStack {
-            Text(currentFormat.isAcrossTime ? "\(currentFormat.englishName) · 跨日灵光" : "今日灵光")
-                .font(LuminousTypography.eyebrow)
-                .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.muted)
+            Text(
+                isTogetherActive
+                    ? "BETWEEN US · \(togetherCoordinator.selectedMode.englishTitle)"
+                    : (currentFormat.isAcrossTime ? "\(currentFormat.englishName) · 跨日灵光" : "今日灵光")
+            )
+            .font(LuminousTypography.eyebrow)
+            .foregroundStyle(isDarkroom ? LuminousTheme.forest : LuminousTheme.muted)
             Spacer()
             Button {
                 showFormatSheet = true
@@ -500,11 +506,11 @@ private struct InspirationScreen: View {
                     CaptureFormatIcon(
                         format: currentFormat,
                         size: 13,
-                        color: currentFormat.isAcrossTime ? LuminousTheme.forest : LuminousTheme.muted
+                        color: (isTogetherActive || currentFormat.isAcrossTime) ? LuminousTheme.forest : LuminousTheme.muted
                     )
-                    Text(currentFormat.chineseName)
+                    Text(isTogetherActive ? togetherCoordinator.selectedMode.title : currentFormat.chineseName)
                         .font(LuminousTypography.eyebrow)
-                        .foregroundStyle(currentFormat.isAcrossTime ? LuminousTheme.forest : LuminousTheme.muted)
+                        .foregroundStyle((isTogetherActive || currentFormat.isAcrossTime) ? LuminousTheme.forest : LuminousTheme.muted)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -514,7 +520,55 @@ private struct InspirationScreen: View {
         }
         .padding(.bottom, LuminousSpacing.small)
 
-        if let work = viewModel?.activeAcrossTimeWork {
+        if isTogetherActive {
+            Button {
+                showBetweenUsSheet = true
+            } label: {
+                VStack(alignment: .leading, spacing: LuminousSpacing.small) {
+                    if let ts = togetherCoordinator.togetherSession {
+                        if let resolved = ts.myResolvedPrompt {
+                            if let from = resolved.fromLabel, !from.isEmpty {
+                                Text(from)
+                                    .font(LuminousTypography.eyebrow)
+                                    .foregroundStyle(LuminousTheme.forest)
+                            }
+                            Text(resolved.promptTitle)
+                                .font(.system(size: promptSize, weight: .regular, design: .serif))
+                                .foregroundStyle(LuminousTheme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Text(ts.myChoiceId != nil ? "已提交选题，等待对方" : "点击完成今日双人选题 ›")
+                                .font(.system(size: promptSize, weight: .regular, design: .serif))
+                                .foregroundStyle(LuminousTheme.ink)
+                            Text(togetherCoordinator.selectionMode.title)
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.muted)
+                        }
+                        TogetherStatusDotsView(
+                            leftInitial: togetherCoordinator.displayName,
+                            rightInitial: togetherCoordinator.partnerDisplayInitial,
+                            leftShot: ts.userAShotAt != nil,
+                            rightShot: ts.userBShotAt != nil,
+                            leftSyncing: false,
+                            rightSyncing: false,
+                            leftChromaHex: nil,
+                            rightChromaHex: nil,
+                            accentColor: LuminousTheme.forest
+                        )
+                        .padding(.top, 4)
+                    } else {
+                        Text("点击开始今日共同摄影 ›")
+                            .font(.system(size: promptSize, weight: .regular, design: .serif))
+                            .foregroundStyle(LuminousTheme.ink)
+                        Text("今天，我们各自拍下世界的一半。")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+        } else if let work = viewModel?.activeAcrossTimeWork {
             VStack(alignment: .leading, spacing: LuminousSpacing.small) {
                 let stepLabel = work.state == .readyForSecond ? "02/02" : "01/02"
                 Text("\(work.format.englishName) · \(stepLabel)")

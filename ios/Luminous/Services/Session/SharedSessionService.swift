@@ -143,6 +143,16 @@ final class SharedSessionService: @unchecked Sendable {
         return try await client.send(endpoint, as: APIEnvelope<TogetherCadencePayload>.self).value.data
     }
 
+    func fetchCurrentTogether(date: String? = nil) async throws -> TogetherSessionPayload? {
+        let token = try requireAccessToken()
+        var queryItems: [URLQueryItem] = []
+        if let date, !date.isEmpty {
+            queryItems.append(URLQueryItem(name: "date", value: date))
+        }
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/together/current", method: .get, queryItems: queryItems, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload?>.self).value.data
+    }
+
     func createTogetherSession(
         sessionDate: String,
         timezone: String = TimeZone.current.identifier,

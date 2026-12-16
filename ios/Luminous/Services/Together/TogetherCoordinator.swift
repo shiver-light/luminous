@@ -178,6 +178,13 @@ final class TogetherCoordinator: ObservableObject {
                 if let page = try? await albumService.syncArtworks(since: nil, limit: 50) {
                     self.sharedArtworks = page.items
                 }
+                if let ts = try? await sessionService.fetchCurrentTogether(date: today) {
+                    applyTogetherSessionIfNewer(ts)
+                    self.isTogetherScope = true
+                }
+                if let cad = try? await sessionService.getCadence() {
+                    self.cadenceState = cad
+                }
             } else {
                 self.currentSession = nil
                 self.sessionPhotos = []
