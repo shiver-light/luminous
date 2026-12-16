@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
+	"gorm.io/gorm"
 )
 
 type TogetherCandidateBundle struct {
@@ -67,6 +68,7 @@ type TogetherCreateInput struct {
 
 type TogetherService struct {
 	mu           sync.Mutex
+	db           *gorm.DB
 	cadences     map[string]*CadenceState
 	preferences  map[string]*TogetherPreferences
 	dailyLocks   map[string]*dailyPromptLock
@@ -135,6 +137,9 @@ func NewTogetherService(now func() time.Time) *TogetherService {
 }
 
 func (s *TogetherService) ResolveSessionAccess(sessionID, userID string) (string, bool, bool) {
+	if s.db != nil {
+		return s.resolveSessionAccessDB(context.Background(), sessionID, userID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.sessions[sessionID]
@@ -523,6 +528,21 @@ func (h *TogetherHandler) WithdrawSession(c *gin.Context) {
 func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	userID := middleware.GetAuthUserID(c)
 	now := h.svc.now().UTC()
+	if h.svc.db != nil {
+		rec, pref, errStatus, errMsg, err := h.svc.shootTogetherDB(c.Request.Context(), c.Param("id"), userID, now)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "shoot_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		if errStatus != 0 {
+			c.JSON(errStatus, gin.H{"code": 10000 + errStatus, "message": errMsg, "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
 	rec, ok := h.svc.sessions[c.Param("id")]
@@ -589,7 +609,9 @@ func (s *TogetherService) ensurePreferencesLocked(pairingID string) *TogetherPre
 	if p == nil {
 		p = &TogetherPreferences{
 			InspirationMode: SelectionChooseOneOf3,
+			CaptureFormat:   "single",
 			RoleTurn:        "A",
+			NextRoleTurn:    "A",
 		}
 		s.preferences[pairingID] = p
 	}
@@ -603,6 +625,16 @@ func (h *TogetherHandler) GetPreferences(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "no_active_pairing", "requestId": middleware.GetRequestID(c)})
 		return
 	}
+	if h.svc.db != nil {
+		dateKey := h.svc.now().UTC().Format("2006-01-02")
+		pref, err := h.svc.loadOrInitPreferencesDB(c.Request.Context(), pairingID, dateKey)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "preferences_load_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": pref, "requestId": middleware.GetRequestID(c)})
+		return
+	}
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
 	pref := h.svc.ensurePreferencesLocked(pairingID)
@@ -611,6 +643,7 @@ func (h *TogetherHandler) GetPreferences(c *gin.Context) {
 
 type preferencesRequest struct {
 	InspirationMode string `json:"inspirationMode"`
+	CaptureFormat   string `json:"captureFormat,omitempty"`
 }
 
 func (h *TogetherHandler) UpdatePreferences(c *gin.Context) {
@@ -625,16 +658,48 @@ func (h *TogetherHandler) UpdatePreferences(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_request_body", "requestId": middleware.GetRequestID(c)})
 		return
 	}
-	switch req.InspirationMode {
-	case SelectionChooseOneOf3, SelectionRandom, SelectionFree:
-	default:
-		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_inspiration_mode", "requestId": middleware.GetRequestID(c)})
+	var inspPtr, fmtPtr *string
+	if strings.TrimSpace(req.InspirationMode) != "" {
+		switch req.InspirationMode {
+		case SelectionChooseOneOf3, SelectionRandom, SelectionFree:
+			m := req.InspirationMode
+			inspPtr = &m
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_inspiration_mode", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+	}
+	if strings.TrimSpace(req.CaptureFormat) != "" {
+		switch req.CaptureFormat {
+		case "single", "halfFrame", "doubleExposure":
+			f := req.CaptureFormat
+			fmtPtr = &f
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_capture_format", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+	}
+	if h.svc.db != nil {
+		now := h.svc.now().UTC()
+		todayKey := now.Format("2006-01-02")
+		tomorrowKey := now.AddDate(0, 0, 1).Format("2006-01-02")
+		pref, err := h.svc.updatePreferencesDB(c.Request.Context(), pairingID, todayKey, tomorrowKey, inspPtr, fmtPtr)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "preferences_update_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": pref, "requestId": middleware.GetRequestID(c)})
 		return
 	}
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
 	pref := h.svc.ensurePreferencesLocked(pairingID)
-	pref.InspirationMode = req.InspirationMode
+	if inspPtr != nil {
+		pref.InspirationMode = *inspPtr
+	}
+	if fmtPtr != nil {
+		pref.CaptureFormat = *fmtPtr
+	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": pref, "requestId": middleware.GetRequestID(c)})
 }
 
@@ -662,6 +727,18 @@ func (h *TogetherHandler) GetOrCreateDayContext(c *gin.Context) {
 		return
 	}
 	startsAt, expiresAt, _ := ComputeSessionWindow(dateKey, tz)
+
+	if h.svc.db != nil {
+		rec, pref, err := h.svc.getOrCreateDayContextDB(c.Request.Context(), pairingID, userA, userB, userID, dateKey, tz, startsAt, expiresAt)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "context_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
 
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
@@ -761,6 +838,29 @@ func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
 		return
 	}
 	now := h.svc.now().UTC()
+	if h.svc.db != nil {
+		rec, pref, alreadyConfirmed, errStatus, errMsg, err := h.svc.confirmFirstWinsDB(
+			c.Request.Context(),
+			c.Param("id"),
+			userID,
+			strings.TrimSpace(req.ChoiceID),
+			strings.TrimSpace(req.Format),
+			now,
+		)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "confirm_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		if errStatus != 0 {
+			c.JSON(errStatus, gin.H{"code": 10000 + errStatus, "message": errMsg, "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		view.AlreadyConfirmed = alreadyConfirmed
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
 	rec, ok := h.svc.sessions[c.Param("id")]
@@ -832,7 +932,13 @@ func buildParticipantAssignments(userA, userB, roleTurn, schedule string, prompt
 		firstUser, secondUser = userB, userA
 	}
 	p0, p1 := prompt.PromptTitle, prompt.PromptTitle
-	if prompt.FirstPrompt != "" && prompt.SecondPrompt != "" {
+	if prompt.PromptType == "colorPair" && prompt.ColorHexA != "" && prompt.ColorHexB != "" {
+		if prompt.ColorNameA != "" && prompt.ColorNameB != "" {
+			p0, p1 = prompt.ColorNameA, prompt.ColorNameB
+		} else if prompt.FirstPrompt != "" && prompt.SecondPrompt != "" {
+			p0, p1 = prompt.FirstPrompt, prompt.SecondPrompt
+		}
+	} else if prompt.FirstPrompt != "" && prompt.SecondPrompt != "" {
 		p0, p1 = prompt.FirstPrompt, prompt.SecondPrompt
 	}
 	day0, day1 := "today", "today"

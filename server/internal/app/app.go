@@ -98,7 +98,7 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 
 	sessionStore := session.NewGormStore(db.Gorm)
 	sessionHandler := session.NewHandler(sessionStore, httpserver.NowUTC)
-	togetherSvc := session.NewTogetherService(httpserver.NowUTC)
+	togetherSvc := session.NewTogetherServiceWithDB(db.Gorm, httpserver.NowUTC)
 	sessionHandler.Together = session.NewTogetherHandler(togetherSvc, func(ctx context.Context, userID string) (string, string, string, bool) {
 		p, err := pairingStore.GetCurrentForUser(ctx, userID, httpserver.NowUTC())
 		if err != nil || p == nil || p.Status != "active" || p.UserBID == nil {

@@ -1,21 +1,25 @@
 # Luminous — BETWEEN US 统一单双人摄影规则（最新权威规范）
 
-> 一个人，记录世界。两个人，各自记录世界的一半。
+> 每天一个命题，一次快门。有时，是两个人的目光。
 
-## 1. 统一四维摄影模型
-- **CaptureScope**：`personal`（个人） / `together`（彼此）
-- **CaptureFormat**：`single`（单幅 / 同题） / `halfFrame`（半格） / `doubleExposure`（双曝）
-- **InspirationMode**：`chooseOneOfThree`（三选一，双人默认） / `random`（每日随机） / `free`（无主题）
-- **CaptureSchedule**：`sameDay`（同日，默认） / `acrossDays`（跨日，仅半格与双曝开放）
+## 1. 单一每日摄影上下文（无首页个人/彼此切换）
+- **未绑定**：自动使用个人摄影上下文（`personal`），保留原有单幅与个人跨日（半格 / 双曝）体验。
+- **已绑定且生效**：自动使用共同摄影上下文（`together`），首页直接呈现共同主题与极简双圆点状态标识（`○ ○` / `● ○` / `○ ●` / `● ●` / `◉ ◉`），不再在首页展示个人/彼此切换 Tab。
+- **优先级**：已拍摄作品快照 (`CaptureContextSnapshot`) > 当日已冻结上下文 > 尚未完成的个人跨日作品 > 当日有效绑定关系 > 默认个人规则。
 
-## 2. 核心简化原则
-1. **一次绑定，长期有效**：绑定一次后即拥有长期共同摄影空间，无需每日重新邀请、重新确认、投票、为你选题或设置摄影频率。
-2. **先确认，先生效（First-Confirm-Wins）**：三选一模式下双方看到完全相同的三个候选；任一方率先确认即原子锁定当日共同主题，另一方自动同步并提示「今天的灵感已经选好了」。
-3. **统一主题分配（`PromptAssignmentResolver`）**：
-   - 普通主题 / 单色 / 偶然的散步：双方相同命题。
-   - 双色（`colorPair`）：双方看到完整双色并分别突出本人负责的颜色。
-   - 双主题（`paired`）：角色 01 拍 `firstPrompt`，角色 02 拍 `secondPrompt`。
-   - 角色仅在双联/双曝作品成功完成后自动轮换一次（`A ↔ B`）。
-4. **统一快门与共同显影**：
-   - 个人与双人共用本地 `ShutterGate`，核销持久化成功后才调用相机。
-   - `finalRevealAt = max(participantA.personalRevealAt, participantB.personalRevealAt)`，未达揭晓时间前双方互相不可见对方照片与 CHROMA。
+## 2. 统一主题库与严格拆分规则
+- **单一数据源（SSOT）**：服务端通过 `scripts/sync_shared.py --platform all` 同步并内嵌 `shared/inspiration/prompts.json`（980 条）、`weights.json`（含 3% 特殊灵光）、`half_frame.json` 与 `double_exposure.json`，不再使用硬编码 `defaultSharedCatalog`。
+- **严格拆分（`PromptAssignmentResolver`）**：
+  - 仅当主题具备明确 `colorPair`（双 HEX 颜色）或双子主题（`firstPrompt` 与 `secondPrompt` 均非空）时才拆分角色 01 / 02。
+  - 严禁根据标题是否包含「与」「和」「&」做字符串猜测拆分。
+  - 双方始终看到完整主题标题与固定左右顺序，仅高亮本人负责的部分。
+
+## 3. 统一灵感方式与摄影形式
+- **灵感方式**：复用 `chooseOneOfThree`（默认，First-Confirm-Wins 原子锁题）、`random`（服务端自动锁定）、`free`（无题自由拍摄）。
+- **摄影形式**：`single`（单幅）、`halfFrame`（半格）、`doubleExposure`（双曝）。双人模式默认**同日完成**（移除首页与形式弹窗中的同日/跨日切换）；个人原有跨日规则完整保留。
+- **偏好与角色轮换**：双人偏好与 `nextRoleTurn` 持久化于 PostgreSQL `together_preferences`；对当日已有会话的修改默认次日生效；角色仅在需要分工的共同作品首次完成时原子轮换一次（`roleRotated` 防重）。
+
+## 4. 唯一快门与不可变作品快照
+- **唯一快门**：`ShutterGate` 按当前上下文校验（`together` 模式校验共同会话是否确认与本人拍摄资格，不与个人 `DailyPrompt` 冲突）。
+- **不可变快照（`CaptureContextSnapshot`）**：按下快门前冻结上下文并随 `Artwork` 永久保存（SwiftData `captureContextData` / Room `captureContextJson`）。首页拍后展示、时光日历、作品详情与瞬间档案优先读取作品自身快照，历史作品不受实时 `TogetherCoordinator` 或解绑/重绑影响。
+- **后台同步与隐私**：本地保存与后台加密上传解耦；`PhotoSyncQueue` 按任务绑定 `pairingId` 与对应会话密钥，解绑即清理旧会话与缓存；未达 `finalRevealAt = max(A.personalRevealAt, B.personalRevealAt)` 前双方互相不可见对方照片。

@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"math/rand"
 	"time"
 )
 
@@ -54,13 +53,17 @@ type PromptCandidate struct {
 	PromptTitle    string `json:"promptTitle"`
 	EnglishTitle   string `json:"englishTitle,omitempty"`
 	PromptType     string `json:"promptType"`
+	Hint           string `json:"hint,omitempty"`
 	VisualSeed     int64  `json:"visualSeed"`
 	CatalogVersion string `json:"catalogVersion"`
 	FromLabel      string `json:"fromLabel,omitempty"`
 	ColorHexA      string `json:"colorHexA,omitempty"`
 	ColorHexB      string `json:"colorHexB,omitempty"`
+	ColorNameA     string `json:"colorNameA,omitempty"`
+	ColorNameB     string `json:"colorNameB,omitempty"`
 	FirstPrompt    string `json:"firstPrompt,omitempty"`
 	SecondPrompt   string `json:"secondPrompt,omitempty"`
+	IsSpecial      bool   `json:"isSpecial,omitempty"`
 }
 
 type ParticipantAssignment struct {
@@ -74,8 +77,13 @@ type ParticipantAssignment struct {
 }
 
 type TogetherPreferences struct {
-	InspirationMode string `json:"inspirationMode"`
-	RoleTurn        string `json:"roleTurn"`
+	InspirationMode        string  `json:"inspirationMode"`
+	CaptureFormat          string  `json:"captureFormat"`
+	PendingInspirationMode *string `json:"pendingInspirationMode,omitempty"`
+	PendingCaptureFormat   *string `json:"pendingCaptureFormat,omitempty"`
+	PendingEffectiveDate   *string `json:"pendingEffectiveDate,omitempty"`
+	RoleTurn               string  `json:"roleTurn"`
+	NextRoleTurn           string  `json:"nextRoleTurn"`
 }
 
 type CadenceState struct {
@@ -109,31 +117,12 @@ func IsInSessionWindow(now, startsAt, expiresAt time.Time) bool {
 	return !now.Before(startsAt) && now.Before(expiresAt)
 }
 
-var defaultSharedCatalog = []PromptCandidate{
-	{PromptID: "sh_light_01", PromptTitle: "风", EnglishTitle: "WIND", PromptType: "poetry", CatalogVersion: "1.0"},
-	{PromptID: "sh_color_02", PromptTitle: "苔绿", EnglishTitle: "MOSS GREEN", PromptType: "color", CatalogVersion: "1.0", ColorHexA: "#596447"},
-	{PromptID: "sh_pair_03", PromptTitle: "冷暖", EnglishTitle: "WARM AND COOL", PromptType: "colorPair", CatalogVersion: "1.0", ColorHexA: "#D68B50", ColorHexB: "#394762", FirstPrompt: "暖橙", SecondPrompt: "深蓝"},
-	{PromptID: "sh_dual_04", PromptTitle: "光影", EnglishTitle: "LIGHT AND SHADOW", PromptType: "paired", CatalogVersion: "1.0", FirstPrompt: "光", SecondPrompt: "影"},
-	{PromptID: "sh_walk_05", PromptTitle: "走到第三个路口，回头。", EnglishTitle: "A LITTLE FURTHER", PromptType: "walk", CatalogVersion: "1.0"},
-	{PromptID: "sh_obj_06", PromptTitle: "桌角的茶杯", EnglishTitle: "TEACUP", PromptType: "object", CatalogVersion: "1.0"},
-	{PromptID: "sh_emo_07", PromptTitle: "远方与身边", EnglishTitle: "DISTANCE", PromptType: "paired", CatalogVersion: "1.0", FirstPrompt: "远方", SecondPrompt: "身边"},
-	{PromptID: "sh_tex_08", PromptTitle: "潮湿的石阶", EnglishTitle: "STONE STEPS", PromptType: "texture", CatalogVersion: "1.0"},
+func DrawCandidates(seed int64, salt string, count int) []PromptCandidate {
+	return DrawCandidatesForFormat(seed, salt, "single", count)
 }
 
-func DrawCandidates(seed int64, salt string, count int) []PromptCandidate {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%s", seed, salt)))
-	rng := rand.New(rand.NewSource(int64(binary.BigEndian.Uint64(sum[:8]))))
-	pool := make([]PromptCandidate, len(defaultSharedCatalog))
-	copy(pool, defaultSharedCatalog)
-	rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
-	if count > len(pool) {
-		count = len(pool)
-	}
-	out := make([]PromptCandidate, 0, count)
-	for i := 0; i < count; i++ {
-		c := pool[i]
-		c.VisualSeed = int64(rng.Int63())
-		out = append(out, c)
-	}
-	return out
+func DrawCandidatesForFormat(seed int64, salt, format string, count int) []PromptCandidate {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%s:%s", seed, salt, format)))
+	derivedSeed := int64(binary.BigEndian.Uint64(sum[:8]) & 0x7fffffffffffffff)
+	return selectWeightedCatalogCandidates(derivedSeed, count, format)
 }

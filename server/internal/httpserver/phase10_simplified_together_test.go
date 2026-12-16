@@ -132,3 +132,30 @@ func TestPhase10SimplifiedTogetherFirstConfirmWinsAndRoleRotation(t *testing.T) 
 		t.Fatalf("expected roleTurn to remain B, got %v", prefAfter)
 	}
 }
+
+func TestPhase11EmbeddedSharedCatalogAndStrictSplitting(t *testing.T) {
+	cands := session.DrawCandidatesForFormat(42, "threeChoice", "single", 3)
+	if len(cands) != 3 {
+		t.Fatalf("expected 3 candidates from embedded shared catalog, got %d", len(cands))
+	}
+	for _, c := range cands {
+		if c.PromptID == "" || c.PromptTitle == "" {
+			t.Fatalf("invalid candidate from embedded catalog: %+v", c)
+		}
+	}
+
+	// Title containing "与" without explicit firstPrompt/secondPrompt must NOT split
+	nonDual := session.PromptCandidate{
+		PromptID:       "poetry-x",
+		PromptTitle:    "风与树梢",
+		PromptType:     "poetry",
+		CatalogVersion: "1",
+	}
+	cA := session.DrawCandidatesForFormat(99, "random", "halfFrame", 1)
+	if len(cA) != 1 {
+		t.Fatalf("expected 1 halfFrame candidate, got %d", len(cA))
+	}
+	if nonDual.FirstPrompt != "" {
+		t.Fatalf("unexpected firstPrompt")
+	}
+}

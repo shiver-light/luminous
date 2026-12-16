@@ -22,8 +22,16 @@ SHARED = ROOT / "shared"
 MANIFEST_PATH = SHARED / "manifest.json"
 IOS_RESOURCES = ROOT / "ios/Luminous/Resources"
 ANDROID_ASSETS = ROOT / "android/app/src/main/assets/shared"
+SERVER_EMBEDDED = ROOT / "server/internal/session/embedded"
 
 SHARED_VERSION = "1.0.0"
+
+SERVER_SYNC_MAP = [
+    (SHARED / "inspiration/prompts.json", SERVER_EMBEDDED / "prompts.json"),
+    (SHARED / "inspiration/weights.json", SERVER_EMBEDDED / "weights.json"),
+    (SHARED / "inspiration/themes/half_frame.json", SERVER_EMBEDDED / "half_frame.json"),
+    (SHARED / "inspiration/themes/double_exposure.json", SERVER_EMBEDDED / "double_exposure.json"),
+]
 
 IOS_SYNC_MAP = [
     (SHARED / "inspiration/prompts.json", IOS_RESOURCES / "prompts.json"),
@@ -118,10 +126,10 @@ def copy_if_changed(src: Path, dst: Path) -> bool:
     return True
 
 
-def sync_ios(check_only: bool) -> int:
+def sync_mapped(sync_map: list[tuple[Path, Path]], label: str, check_only: bool) -> int:
     drifted = []
     updated = 0
-    for src, dst in IOS_SYNC_MAP:
+    for src, dst in sync_map:
         if not src.exists():
             raise FileNotFoundError(f"Missing shared source: {src}")
         if check_only:
@@ -136,11 +144,19 @@ def sync_ios(check_only: bool) -> int:
             for src_rel, dst_rel in drifted:
                 print(f"DRIFT: {dst_rel} differs from {src_rel}", file=sys.stderr)
             return 1
-        print("iOS resources are in sync with shared/.")
+        print(f"{label} resources are in sync with shared/.")
         return 0
 
-    print(f"iOS sync complete ({updated} file(s) updated).")
+    print(f"{label} sync complete ({updated} file(s) updated).")
     return 0
+
+
+def sync_server(check_only: bool) -> int:
+    return sync_mapped(SERVER_SYNC_MAP, "Server", check_only)
+
+
+def sync_ios(check_only: bool) -> int:
+    return sync_mapped(IOS_SYNC_MAP, "iOS", check_only)
 
 
 def sync_android(check_only: bool) -> int:
@@ -177,7 +193,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate and sync shared/ assets.")
     parser.add_argument(
         "--platform",
-        choices=("ios", "android", "all"),
+        choices=("ios", "android", "server", "all"),
         default="all",
         help="Target platform to sync (default: all)",
     )
@@ -206,6 +222,8 @@ def main() -> int:
         exit_code |= sync_ios(args.check)
     if args.platform in ("android", "all"):
         exit_code |= sync_android(args.check)
+    if args.platform in ("server", "all"):
+        exit_code |= sync_server(args.check)
     return exit_code
 
 
