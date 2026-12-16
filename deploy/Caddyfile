@@ -1,0 +1,22 @@
+api.shiverlight.date {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    # Restrict /metrics to loopback / private monitoring scrapers
+    @metrics_denied {
+        path /metrics
+        not remote_ip 127.0.0.1 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+    }
+    respond @metrics_denied 403
+
+    reverse_proxy api:8080 {
+        header_up X-Real-IP {remote_host}
+    }
+}
