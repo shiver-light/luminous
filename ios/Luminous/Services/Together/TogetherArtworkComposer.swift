@@ -45,11 +45,11 @@ enum TogetherArtworkComposer {
         partnerOriginalData: Data,
         storage: PhotoStorageService
     ) async throws -> TogetherComposedManifest? {
-        let format = session.captureFormat
+        let format = session.confirmedCaptureFormat ?? session.captureFormat
         guard format == "halfFrame" || format == "doubleExposure" else {
             return nil
         }
-        guard session.userAShotAt != nil && session.userBShotAt != nil else {
+        guard !myOriginalData.isEmpty && !partnerOriginalData.isEmpty else {
             return nil
         }
         if let existing = manifest(forSessionId: session.sessionId),

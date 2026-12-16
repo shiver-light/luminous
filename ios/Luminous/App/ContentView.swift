@@ -333,8 +333,12 @@ private struct InspirationScreen: View {
             }
             while !Task.isCancelled {
                 let ts = togetherCoordinator.togetherSession
+                let format = ts?.confirmedCaptureFormat ?? ts?.captureFormat ?? ""
+                let needsComposition = (format == "halfFrame" || format == "doubleExposure")
+                let isComposedOrNotNeeded = !needsComposition || (togetherCoordinator.composedManifest?.dayKey == ts?.sessionDate)
                 let isDone = ts?.status == "completed" &&
-                    (togetherCoordinator.partnerPhotoData != nil || togetherCoordinator.sessionPhotos.isEmpty)
+                    (togetherCoordinator.partnerPhotoData != nil || togetherCoordinator.sessionPhotos.isEmpty) &&
+                    isComposedOrNotNeeded
                 if isDone { break }
                 let delaySeconds: Double = (ts?.selectionLockedAt == nil) ? 4.0 : 12.0
                 try? await Task.sleep(for: .seconds(delaySeconds))

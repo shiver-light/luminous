@@ -544,16 +544,31 @@ final class TogetherCoordinator: ObservableObject {
 
     func composeTogetherArtworkIfReady() async {
         guard isPaired, let ts = togetherSession else { return }
-        guard ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure" else { return }
-        guard ts.userAShotAt != nil && ts.userBShotAt != nil else { return }
-        guard let myId = cachedUserId,
+        let format = ts.confirmedCaptureFormat ?? ts.captureFormat
+        guard format == "halfFrame" || format == "doubleExposure" else { return }
+        var myId = cachedUserId
+        if myId == nil, let session = await identityManager.currentSession() {
+            myId = session.userId
+            self.cachedUserId = session.userId
+        }
+        guard let myId,
               let partnerData = partnerPhotoData,
               let partnerMeta = sessionPhotos.first(where: { $0.uploaderUserId != myId }),
               partnerMeta.downloadAllowed else { return }
         guard isComposingSessionId != ts.sessionId else { return }
         guard let storage = attachedStorage ?? (try? PhotoStorageService()) else { return }
 
-        if let existing = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
+        if let existing = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId),
+           (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil {
+            if let container = attachedContainer {
+                let repo = ArtworkRepository(context: container.mainContext)
+                if let art = try? repo.record(for: ts.sessionDate),
+                   art.originalName != existing.composedOriginalName {
+                    art.originalName = existing.composedOriginalName
+                    art.thumbnailName = existing.composedThumbnailName
+                    try? container.mainContext.save()
+                }
+            }
             self.composedManifest = existing
             return
         }
@@ -613,7 +628,12 @@ final class TogetherCoordinator: ObservableObject {
         )
         if let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
             self.sessionPhotos = photos
-            if let myId = cachedUserId,
+            var myId = cachedUserId
+            if myId == nil, let session = await identityManager.currentSession() {
+                myId = session.userId
+                self.cachedUserId = session.userId
+            }
+            if let myId,
                let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }),
                (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil),
                let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {

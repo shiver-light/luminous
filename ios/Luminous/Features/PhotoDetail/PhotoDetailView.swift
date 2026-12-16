@@ -270,6 +270,28 @@ struct PhotoDetailView<EditorDestination: View>: View {
                             .foregroundStyle(LuminousTheme.muted)
                     }
                 }
+            } else if let togetherCtx = viewModel?.selectedTogetherContext {
+                VStack(alignment: .leading, spacing: 4) {
+                    let formatLabel = togetherCtx.captureFormat == "halfFrame"
+                        ? "BETWEEN US · HALF FRAME"
+                        : (togetherCtx.captureFormat == "doubleExposure" ? "BETWEEN US · DOUBLE EXPOSURE" : "BETWEEN US")
+                    Text(togetherCtx.englishTitle ?? formatLabel)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .tracking(1.2)
+                        .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                    Text(togetherCtx.promptTitle)
+                        .font(.system(size: 32, weight: .regular, design: .serif))
+                        .foregroundStyle(LuminousTheme.ink)
+                    if let first = togetherCtx.firstPrompt, let second = togetherCtx.secondPrompt {
+                        Text("01 · \(first)    02 · \(second)")
+                            .font(.footnote)
+                            .foregroundStyle(LuminousTheme.muted)
+                    } else if let assigned = togetherCtx.assignedPrompt, !assigned.isEmpty, assigned != togetherCtx.promptTitle {
+                        Text("我的视角 · \(assigned)")
+                            .font(.footnote)
+                            .foregroundStyle(LuminousTheme.muted)
+                    }
+                }
             } else if let theme = viewModel?.selectedTheme {
                 InspirationThemeView(theme: theme, size: .detail)
             } else {

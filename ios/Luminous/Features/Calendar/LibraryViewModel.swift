@@ -223,6 +223,7 @@ final class LibraryViewModel {
     var selectedComposedFrames: [Data] = []
     var selectedPrompt = ""
     var selectedTheme: PhotoPrompt?
+    var selectedTogetherContext: CaptureContextSnapshot?
     var selectedMode: InspirationMode = .serendipity
     var selectedArtwork: Artwork?
     var selectedMoment: MomentMetadata?
@@ -395,6 +396,7 @@ final class LibraryViewModel {
         selectedAcrossTimeWork = nil
         selectedChroma = nil
         selectedTheme = nil
+        selectedTogetherContext = nil
         selectedMoment = nil
         previewSource = nil
         editHistory = nil
@@ -409,13 +411,25 @@ final class LibraryViewModel {
             selectedAcrossTimeWork = linkedWork
             let prompt = try context.fetch(FetchDescriptor<DailyPrompt>(predicate: #Predicate { $0.dayKey == dayKey })).first
             selectedMode = prompt?.mode ?? .serendipity
-            selectedTheme = prompt?.selectedPrompt
             if let ctxData = artwork.captureContextData,
                let ctxSnap = try? JSONDecoder().decode(CaptureContextSnapshot.self, from: ctxData) {
                 selectedPrompt = ctxSnap.promptTitle
+                if ctxSnap.scope == "together" {
+                    selectedTheme = nil
+                    selectedTogetherContext = ctxSnap
+                    if linkedWork == nil,
+                       (ctxSnap.captureFormat == "halfFrame" || ctxSnap.captureFormat == "doubleExposure"),
+                       TogetherArtworkComposer.manifest(forDayKey: dayKey) == nil {
+                        await TogetherCoordinator.shared.composeTogetherArtworkIfReady()
+                    }
+                } else {
+                    selectedTheme = prompt?.selectedPrompt
+                }
             } else if let paired = linkedWork?.pairedPromptSnapshot {
+                selectedTheme = nil
                 selectedPrompt = paired.title
             } else {
+                selectedTheme = prompt?.selectedPrompt
                 selectedPrompt = selectedMode == .freestyle ? "无题" : prompt?.title ?? "当日命题"
             }
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
