@@ -9,11 +9,21 @@ struct APIEndpoint: Sendable {
     let path: String
     let method: HTTPMethod
     let queryItems: [URLQueryItem]
+    let body: Data?
+    let bearerToken: String?
 
-    init(path: String, method: HTTPMethod = .get, queryItems: [URLQueryItem] = []) {
+    init(
+        path: String,
+        method: HTTPMethod = .get,
+        queryItems: [URLQueryItem] = [],
+        body: Data? = nil,
+        bearerToken: String? = nil
+    ) {
         self.path = path
         self.method = method
         self.queryItems = queryItems
+        self.body = body
+        self.bearerToken = bearerToken
     }
 
     static let health = APIEndpoint(path: "/health")
@@ -143,6 +153,13 @@ final class APIClient: @unchecked Sendable {
         request.setValue("iOS", forHTTPHeaderField: "X-Client-Platform")
         request.setValue(configuration.appVersion, forHTTPHeaderField: "X-Client-Version")
         request.setValue(UUID().uuidString.lowercased(), forHTTPHeaderField: "X-Request-Id")
+        if let body = endpoint.body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if let bearerToken = endpoint.bearerToken, !bearerToken.isEmpty {
+            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        }
 
         let start = Date()
         let data: Data

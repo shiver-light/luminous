@@ -101,6 +101,11 @@
 		F30000000000000000000005 /* Services/Network/ServerHealthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000006 /* Services/Network/ServerHealthService.swift */; };
 		F30000000000000000000007 /* Features/Settings/ServerConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000008 /* Features/Settings/ServerConnectionView.swift */; };
 		F30000000000000000000009 /* ServerNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000000A /* ServerNetworkTests.swift */; };
+		F3000000000000000000000B /* Services/Auth/KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000000C /* Services/Auth/KeychainStore.swift */; };
+		F3000000000000000000000D /* Services/Auth/DeviceIdentityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000000000000000000000E /* Services/Auth/DeviceIdentityService.swift */; };
+		F3000000000000000000000F /* Services/Auth/AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000010 /* Services/Auth/AuthService.swift */; };
+		F30000000000000000000011 /* Services/Pairing/PairingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000012 /* Services/Pairing/PairingService.swift */; };
+		F30000000000000000000013 /* Phase3AuthPairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000014 /* Phase3AuthPairingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -218,6 +223,11 @@
 		F30000000000000000000006 /* Services/Network/ServerHealthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Network/ServerHealthService.swift; sourceTree = "<group>"; };
 		F30000000000000000000008 /* Features/Settings/ServerConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/ServerConnectionView.swift; sourceTree = "<group>"; };
 		F3000000000000000000000A /* ServerNetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerNetworkTests.swift; sourceTree = "<group>"; };
+		F3000000000000000000000C /* Services/Auth/KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/KeychainStore.swift; sourceTree = "<group>"; };
+		F3000000000000000000000E /* Services/Auth/DeviceIdentityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/DeviceIdentityService.swift; sourceTree = "<group>"; };
+		F30000000000000000000010 /* Services/Auth/AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/AuthService.swift; sourceTree = "<group>"; };
+		F30000000000000000000012 /* Services/Pairing/PairingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Pairing/PairingService.swift; sourceTree = "<group>"; };
+		F30000000000000000000014 /* Phase3AuthPairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase3AuthPairingTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -293,6 +303,10 @@
 				F30000000000000000000004 /* Services/Network/APIClient.swift */,
 				F30000000000000000000006 /* Services/Network/ServerHealthService.swift */,
 				F30000000000000000000008 /* Features/Settings/ServerConnectionView.swift */,
+				F3000000000000000000000C /* Services/Auth/KeychainStore.swift */,
+				F3000000000000000000000E /* Services/Auth/DeviceIdentityService.swift */,
+				F30000000000000000000010 /* Services/Auth/AuthService.swift */,
+				F30000000000000000000012 /* Services/Pairing/PairingService.swift */,
 				B2000000000000000000000C /* Features/Camera/CameraModels.swift */,
 				B2000000000000000000000E /* Features/Camera/CameraParameterDial.swift */,
 				B20000000000000000000010 /* Features/Camera/MotionLevelMonitor.swift */,
@@ -375,6 +389,7 @@
 				F10000000000000000000014 /* AcrossTimeTests.swift */,
 				F20000000000000000000014 /* ChromaTests.swift */,
 				F3000000000000000000000A /* ServerNetworkTests.swift */,
+				F30000000000000000000014 /* Phase3AuthPairingTests.swift */,
 			);
 			path = LuminousTests;
 			sourceTree = "<group>";
@@ -553,6 +568,10 @@
 				F30000000000000000000003 /* Services/Network/APIClient.swift in Sources */,
 				F30000000000000000000005 /* Services/Network/ServerHealthService.swift in Sources */,
 				F30000000000000000000007 /* Features/Settings/ServerConnectionView.swift in Sources */,
+				F3000000000000000000000B /* Services/Auth/KeychainStore.swift in Sources */,
+				F3000000000000000000000D /* Services/Auth/DeviceIdentityService.swift in Sources */,
+				F3000000000000000000000F /* Services/Auth/AuthService.swift in Sources */,
+				F30000000000000000000011 /* Services/Pairing/PairingService.swift in Sources */,
 				B2000000000000000000000B /* Features/Camera/CameraModels.swift in Sources */,
 				B2000000000000000000000D /* Features/Camera/CameraParameterDial.swift in Sources */,
 				B2000000000000000000000F /* Features/Camera/MotionLevelMonitor.swift in Sources */,
@@ -615,6 +634,7 @@
 				F10000000000000000000013 /* AcrossTimeTests.swift in Sources */,
 				F20000000000000000000013 /* ChromaTests.swift in Sources */,
 				F30000000000000000000009 /* ServerNetworkTests.swift in Sources */,
+				F30000000000000000000013 /* Phase3AuthPairingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -787,7 +807,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = none.Luminous;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ray.Luminous;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -820,7 +840,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = none.Luminous;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ray.Luminous;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
