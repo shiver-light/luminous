@@ -350,6 +350,40 @@ paths:
         '200':
           description: Metrics exposition text
 
+  /api/v1/together/preferences:
+    get:
+      summary: Get simplified Together inspirationMode preference and roleTurn
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Preferences payload
+    post:
+      summary: Update shared inspirationMode (chooseOneOfThree, random, free)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Updated preferences payload
+
+  /api/v1/sessions/together/context:
+    get:
+      summary: Lazily get or create today's PairDayContext without locking or consuming shutter
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: PairDayContext payload
+
+  /api/v1/sessions/{id}/confirm:
+    post:
+      summary: First-Confirm-Wins atomic lock for Together prompt, format, schedule, and role assignment
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Locked TogetherSessionView
+
   /api/v1/together/cadence:
     get:
       summary: Get active pairing cadence preference and deciderTurn
