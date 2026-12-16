@@ -45,10 +45,10 @@
 - 共享相纸盒（Shared Paper Box）：`POST /api/v1/play/paper-boxes`、`POST /api/v1/play/paper-boxes/:id/draw`（原子扣减 `remainingCount`）。
 - 延迟来信（Delayed Letter）：`POST /api/v1/play/delayed-letters`、`GET /api/v1/play/delayed-letters`（收件人在 `deliverAt` 前返回 `sealed` 且隐藏正文）。
 
-## Phase 8：正式生产部署
-- Linux 云服务器（Ubuntu amd64 / arm64）部署编排。
-- 对象存储（启用 `S3Storage`）与 HTTPS（`https://api.shiverlight.date`）。
-- 自动化数据库迁移、定时备份/演练、监控告警与生产密钥管理。
+## Phase 8：正式生产部署（已实现编排、对象存储与运维脚本）
+- Linux 云服务器（Ubuntu amd64 / arm64）生产编排：[compose.prod.yaml](file:///Users/raymond/src/Luminous/deploy/compose.prod.yaml)、[Caddyfile](file:///Users/raymond/src/Luminous/deploy/Caddyfile)（自动 HTTPS `https://api.shiverlight.date`）。
+- 对象存储：无第三方 SDK 依赖的 AWS SigV4 [S3Storage](file:///Users/raymond/src/Luminous/server/internal/storage/s3.go)（兼容 R2 / S3 / MinIO，支持预签名 URL）。
+- 自动化迁移、定时备份校验（`backup-verify.sh`）、生产预检（`prod-preflight.sh`）、`/metrics` 指标端点与 [PRODUCTION_DEPLOYMENT.md](file:///Users/raymond/src/Luminous/docs/PRODUCTION_DEPLOYMENT.md)。
 
 ## Phase 9：世界摄影
 - 共同的天空（Shared Sky）、匿名颜色汇聚（CHROMA 匿名色彩流）。

@@ -342,6 +342,13 @@ paths:
       responses:
         '200':
           description: Delayed letters list
+
+  /metrics:
+    get:
+      summary: Prometheus text metrics for runtime and HTTP request/error counters
+      responses:
+        '200':
+          description: Metrics exposition text
 components:
   securitySchemes:
     BearerAuth:
