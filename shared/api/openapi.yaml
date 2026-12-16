@@ -272,6 +272,76 @@ paths:
       responses:
         '200':
           description: Push token disabled
+
+  /api/v1/play/film-exchanges:
+    post:
+      summary: Initiate a film exchange with active partner
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Film exchange created
+
+  /api/v1/play/film-exchanges/{id}/accept:
+    post:
+      summary: Accept a film exchange from partner
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Film exchange accepted
+
+  /api/v1/play/same-moments:
+    post:
+      summary: Start a same-moment window with active partner
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Same-moment window created
+
+  /api/v1/play/same-moments/{id}/respond:
+    post:
+      summary: Respond to a same-moment window
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Same-moment window matched
+
+  /api/v1/play/paper-boxes:
+    post:
+      summary: Create a shared paper box for active pairing
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Shared paper box created
+
+  /api/v1/play/paper-boxes/{id}/draw:
+    post:
+      summary: Atomically draw one paper from a shared paper box
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Paper drawn from shared box
+
+  /api/v1/play/delayed-letters:
+    post:
+      summary: Send a delayed letter to active partner
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Delayed letter created
+    get:
+      summary: List delayed letters (sealed until deliverAt for recipient)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Delayed letters list
 components:
   securitySchemes:
     BearerAuth:

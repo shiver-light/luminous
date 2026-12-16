@@ -29,6 +29,11 @@ Managed via `golang-migrate` (`server/migrations/`):
   - `device_push_tokens`: APNs / FCM push tokens per device (`device_id`, `user_id`, `platform`, `provider`, `push_token`, `environment`, `enabled`).
   - `shared_artworks`: Shared album artwork metadata (`id`, `pairing_id`, `session_id`, `title`, `capture_format`, `film_stock_id`, `chroma_hex`, `left_photo_id`, `right_photo_id`, `artwork_date`, `updated_at`).
   - `photo_letters`: Photo letters attached to shared artworks (`id`, `artwork_id`, `pairing_id`, `sender_user_id`, `body`, `reply_photo_id`, `created_at`).
+- `000006_phase7_extended_play.up.sql` / `.down.sql`:
+  - `film_exchanges`: Two-person film exchange records (`id`, `pairing_id`, `initiator_user_id`, `recipient_user_id`, `initiator_photo_id`, `recipient_photo_id`, `film_stock_id`, `status`, `expires_at`, `created_at`, `accepted_at`).
+  - `same_moment_windows`: Time-boxed same-moment capture windows (`id`, `pairing_id`, `initiator_user_id`, `prompt_title`, `status`, `expires_at`, `responded_by_user_id`, `created_at`, `matched_at`).
+  - `shared_paper_boxes`: Shared Polaroid paper boxes with atomic remaining count (`id`, `pairing_id`, `creator_user_id`, `paper_id`, `total_count`, `remaining_count`, `created_at`, `updated_at`).
+  - `delayed_letters`: Time-locked delayed letters sealed until `deliver_at` (`id`, `pairing_id`, `sender_user_id`, `recipient_user_id`, `body`, `photo_id`, `deliver_at`, `created_at`).
 
 ## Connection Pool Defaults
 

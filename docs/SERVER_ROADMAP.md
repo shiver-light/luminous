@@ -39,11 +39,11 @@
 - [x] iOS（`SharedAlbumService.swift`）与 Android（`SharedAlbumService.kt`）双人影集、增量同步、推送令牌与摄影回信服务及单元测试。
 - [ ] 重建本地 Docker 容器应用 `000005` 迁移、配置真实 APNs/FCM 凭证并接入双人影集 UI。
 
-## Phase 7：扩展摄影玩法
-- 交换底片（Film Exchange）。
-- 同一时刻（Same Moment）。
-- 共享相纸盒（Shared Paper Box）。
-- 延迟来信（Delayed Letter）。
+## Phase 7：扩展摄影玩法（已实现后端与双端服务及单测）
+- 交换底片（Film Exchange）：`POST /api/v1/play/film-exchanges`、`POST /api/v1/play/film-exchanges/:id/accept`。
+- 同一时刻（Same Moment）：`POST /api/v1/play/same-moments`、`POST /api/v1/play/same-moments/:id/respond`。
+- 共享相纸盒（Shared Paper Box）：`POST /api/v1/play/paper-boxes`、`POST /api/v1/play/paper-boxes/:id/draw`（原子扣减 `remainingCount`）。
+- 延迟来信（Delayed Letter）：`POST /api/v1/play/delayed-letters`、`GET /api/v1/play/delayed-letters`（收件人在 `deliverAt` 前返回 `sealed` 且隐藏正文）。
 
 ## Phase 8：正式生产部署
 - Linux 云服务器（Ubuntu amd64 / arm64）部署编排。
