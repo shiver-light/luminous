@@ -23,3 +23,9 @@
 - **唯一快门**：`ShutterGate` 按当前上下文校验（`together` 模式校验共同会话是否确认与本人拍摄资格，不与个人 `DailyPrompt` 冲突）。
 - **不可变快照（`CaptureContextSnapshot`）**：按下快门前冻结上下文并随 `Artwork` 永久保存（SwiftData `captureContextData` / Room `captureContextJson`）。首页拍后展示、时光日历、作品详情与瞬间档案优先读取作品自身快照，历史作品不受实时 `TogetherCoordinator` 或解绑/重绑影响。
 - **后台同步与隐私**：本地保存与后台加密上传解耦；`PhotoSyncQueue` 按任务绑定 `pairingId` 与对应会话密钥，解绑即清理旧会话与缓存；未达 `finalRevealAt = max(A.personalRevealAt, B.personalRevealAt)` 前双方互相不可见对方照片。
+
+## 5. 主题与 Capture Format 联动原子锁定
+- **确认前**：`draftCaptureFormat` 为本地预选状态，双方可各自自由切换 `single` / `halfFrame` / `doubleExposure`，不互相覆盖、不重新抽题、不污染个人摄影偏好。
+- **三选一确认**：`POST /api/v1/sessions/:id/confirm` 在同一个数据库事务中同时原子锁定 `promptLocked = true` 与 `captureFormatLocked = true`（First-Confirm-Wins），后到请求直接收敛返回先确认方的 `(selectedPrompt, confirmedCaptureFormat)`。
+- **每日随机 / 无主题**：主题可提前确定（`promptLocked = true`），`captureFormatLocked` 保持 `false` 直到第一位拍摄者按下快门前完成服务端锁定；若此时离线或锁定失败，不消耗快门。
+- **锁定后与次日解锁**：锁定后当日双方禁止修改摄影形式，UI 显示轻量锁图标；进入下一摄影日创建新会话时自动解除锁定。

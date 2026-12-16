@@ -27,8 +27,12 @@ type TogetherSessionView struct {
 	InitiatorUserID    string            `json:"initiatorUserId"`
 	UserAID            string            `json:"userAId"`
 	UserBID            string            `json:"userBId"`
-	CaptureFormat      string                  `json:"captureFormat"`
-	CaptureSchedule    string                  `json:"captureSchedule"`
+	CaptureFormat          string                  `json:"captureFormat"`
+	ConfirmedCaptureFormat *string                 `json:"confirmedCaptureFormat,omitempty"`
+	PromptLocked           bool                    `json:"promptLocked"`
+	CaptureFormatLocked    bool                    `json:"captureFormatLocked"`
+	SelectionLocked        bool                    `json:"selectionLocked"`
+	CaptureSchedule        string                  `json:"captureSchedule"`
 	SelectionMode      string                  `json:"selectionMode"`
 	ScheduleKind       string                  `json:"scheduleKind"`
 	Status             string                  `json:"status"`
@@ -92,8 +96,11 @@ type togetherSessionRecord struct {
 	InitiatorUserID    string
 	UserAID            string
 	UserBID            string
-	CaptureFormat      string
-	CaptureSchedule    string
+	CaptureFormat          string
+	ConfirmedCaptureFormat *string
+	PromptLocked           bool
+	CaptureFormatLocked    bool
+	CaptureSchedule        string
 	SelectionMode      string
 	ScheduleKind       string
 	Status             string
@@ -529,7 +536,11 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	userID := middleware.GetAuthUserID(c)
 	now := h.svc.now().UTC()
 	if h.svc.db != nil {
-		rec, pref, errStatus, errMsg, err := h.svc.shootTogetherDB(c.Request.Context(), c.Param("id"), userID, now)
+		var shootReq struct {
+			CaptureFormat string `json:"captureFormat"`
+		}
+		_ = c.ShouldBindJSON(&shootReq)
+		rec, pref, errStatus, errMsg, err := h.svc.shootTogetherDB(c.Request.Context(), c.Param("id"), userID, strings.TrimSpace(shootReq.CaptureFormat), now)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "shoot_failed", "requestId": middleware.GetRequestID(c)})
 			return
@@ -823,9 +834,10 @@ func (h *TogetherHandler) GetOrCreateDayContext(c *gin.Context) {
 
 type confirmFirstWinsRequest struct {
 	ChoiceID         string `json:"choiceId"`
+	CaptureFormat    string `json:"captureFormat"`
 	Format           string `json:"format"`
-	Schedule         string `json:"schedule"`
 	ExpectedRevision *int64 `json:"expectedRevision"`
+	IdempotencyKey   string `json:"idempotencyKey"`
 }
 
 // ConfirmSelectionFirstWins implements First-Confirm-Wins for chooseOneOfThree / random / free.
@@ -839,12 +851,16 @@ func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
 	}
 	now := h.svc.now().UTC()
 	if h.svc.db != nil {
+		reqFormat := strings.TrimSpace(req.CaptureFormat)
+		if reqFormat == "" {
+			reqFormat = strings.TrimSpace(req.Format)
+		}
 		rec, pref, alreadyConfirmed, errStatus, errMsg, err := h.svc.confirmFirstWinsDB(
 			c.Request.Context(),
 			c.Param("id"),
 			userID,
 			strings.TrimSpace(req.ChoiceID),
-			strings.TrimSpace(req.Format),
+			reqFormat,
 			now,
 		)
 		if err != nil {
@@ -872,7 +888,7 @@ func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
 	cadence := h.svc.ensureCadenceLocked(rec.PairingID)
 
 	// If already locked (first-confirm-wins), return the winning snapshot without overwriting!
-	if rec.SelectionLockedAt != nil {
+	if rec.CaptureFormatLocked || (rec.SelectionMode == SelectionChooseOneOf3 && rec.SelectionLockedAt != nil) {
 		view := rec.viewForUser(userID, cadence.DeciderTurn)
 		view.RoleTurn = pref.RoleTurn
 		view.AlreadyConfirmed = rec.SelectedByUserID != nil && *rec.SelectedByUserID != userID
@@ -900,14 +916,17 @@ func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
 		}
 	}
 
-	if f := strings.TrimSpace(req.Format); f == "single" || f == "halfFrame" || f == "doubleExposure" {
-		rec.CaptureFormat = f
+	reqFormat := strings.TrimSpace(req.CaptureFormat)
+	if reqFormat == "" {
+		reqFormat = strings.TrimSpace(req.Format)
 	}
-	if s := strings.TrimSpace(req.Schedule); (s == ScheduleSameDay || s == ScheduleAcrossDays) && rec.CaptureFormat != "single" {
-		rec.CaptureSchedule = s
-	} else if rec.CaptureFormat == "single" {
-		rec.CaptureSchedule = ScheduleSameDay
+	if reqFormat == "single" || reqFormat == "halfFrame" || reqFormat == "doubleExposure" {
+		rec.CaptureFormat = reqFormat
 	}
+	rec.ConfirmedCaptureFormat = &rec.CaptureFormat
+	rec.PromptLocked = true
+	rec.CaptureFormatLocked = true
+	rec.CaptureSchedule = ScheduleSameDay
 
 	rec.SelectionLockedAt = &now
 	rec.SelectedByUserID = &userID
@@ -1095,8 +1114,12 @@ func (r *togetherSessionRecord) viewForUser(userID, deciderTurn string) Together
 		InitiatorUserID:    r.InitiatorUserID,
 		UserAID:            r.UserAID,
 		UserBID:            r.UserBID,
-		CaptureFormat:      r.CaptureFormat,
-		CaptureSchedule:    sched,
+		CaptureFormat:          r.CaptureFormat,
+		ConfirmedCaptureFormat: r.ConfirmedCaptureFormat,
+		PromptLocked:           r.PromptLocked || r.SelectionLockedAt != nil,
+		CaptureFormatLocked:    r.CaptureFormatLocked,
+		SelectionLocked:        r.CaptureFormatLocked && (r.PromptLocked || r.SelectionLockedAt != nil),
+		CaptureSchedule:        sched,
 		SelectionMode:      r.SelectionMode,
 		ScheduleKind:       r.ScheduleKind,
 		Status:             r.Status,

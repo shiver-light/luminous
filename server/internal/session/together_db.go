@@ -47,9 +47,12 @@ type sharedSessionFullDB struct {
 	SharedSeed        int64      `gorm:"column:shared_seed"`
 	PromptID          string     `gorm:"column:prompt_id"`
 	PromptTitle       string     `gorm:"column:prompt_title"`
-	PromptType        string     `gorm:"column:prompt_type"`
-	CaptureFormat     string     `gorm:"column:capture_format"`
-	CaptureSchedule   string     `gorm:"column:capture_schedule"`
+	PromptType             string     `gorm:"column:prompt_type"`
+	CaptureFormat          string     `gorm:"column:capture_format"`
+	ConfirmedCaptureFormat *string    `gorm:"column:confirmed_capture_format"`
+	PromptLocked           bool       `gorm:"column:prompt_locked"`
+	CaptureFormatLocked    bool       `gorm:"column:capture_format_locked"`
+	CaptureSchedule        string     `gorm:"column:capture_schedule"`
 	Status            string     `gorm:"column:status"`
 	LifecycleState    string     `gorm:"column:lifecycle_state"`
 	Revision          int64      `gorm:"column:revision"`
@@ -124,8 +127,11 @@ func (r *sharedSessionFullDB) toRecord() *togetherSessionRecord {
 		InitiatorUserID:   r.InitiatorUserID,
 		UserAID:           r.UserAID,
 		UserBID:           r.UserBID,
-		CaptureFormat:     r.CaptureFormat,
-		CaptureSchedule:   schedule,
+		CaptureFormat:          r.CaptureFormat,
+		ConfirmedCaptureFormat: r.ConfirmedCaptureFormat,
+		PromptLocked:           r.PromptLocked || r.SelectionLockedAt != nil,
+		CaptureFormatLocked:    r.CaptureFormatLocked,
+		CaptureSchedule:        schedule,
 		SelectionMode:     r.SelectionMode,
 		ScheduleKind:      r.ScheduleKind,
 		Status:            r.Status,
@@ -385,6 +391,9 @@ func (s *TogetherService) getOrCreateDayContextDB(
 			row.UserBPromptJSON = pBytes
 			row.AssignmentsJSON = aBytes
 			row.SelectionLockedAt = &now
+			row.PromptLocked = true
+			row.CaptureFormatLocked = false
+			row.ConfirmedCaptureFormat = nil
 			row.Status = StatusReady
 			row.LifecycleState = LifecycleConfigured
 		}
@@ -464,7 +473,7 @@ func (s *TogetherService) confirmFirstWinsDB(
 			pref = TogetherPreferences{InspirationMode: row.SelectionMode, CaptureFormat: row.CaptureFormat, RoleTurn: row.RoleTurn, NextRoleTurn: row.RoleTurn}
 		}
 
-		if row.SelectionLockedAt != nil {
+		if row.CaptureFormatLocked || (row.SelectionMode == SelectionChooseOneOf3 && row.SelectionLockedAt != nil) {
 			alreadyConfirmed = row.SelectedByUserID != nil && *row.SelectedByUserID != userID
 			out = rec
 			return nil
@@ -493,6 +502,13 @@ func (s *TogetherService) confirmFirstWinsDB(
 		if format == "single" || format == "halfFrame" || format == "doubleExposure" {
 			row.CaptureFormat = format
 		}
+		if row.CaptureFormat == "" {
+			row.CaptureFormat = "single"
+		}
+		fmtCopy := row.CaptureFormat
+		row.ConfirmedCaptureFormat = &fmtCopy
+		row.PromptLocked = true
+		row.CaptureFormatLocked = true
 		row.CaptureSchedule = ScheduleSameDay
 		row.SelectionLockedAt = &now
 		row.SelectedByUserID = &userID
@@ -539,7 +555,7 @@ func needsRoleRotation(row sharedSessionFullDB, prompt *PromptCandidate) bool {
 
 func (s *TogetherService) shootTogetherDB(
 	ctx context.Context,
-	sessionID, userID string,
+	sessionID, userID, requestedFormat string,
 	now time.Time,
 ) (*togetherSessionRecord, TogetherPreferences, int, string, error) {
 	var out *togetherSessionRecord
@@ -573,6 +589,32 @@ func (s *TogetherService) shootTogetherDB(
 			errStatus = 409
 			errMsg = "selection_not_confirmed"
 			return nil
+		}
+		rec := row.toRecord()
+		// For random / free modes, first shot atomically locks captureFormat if not yet locked.
+		if !row.CaptureFormatLocked {
+			chosenFmt := row.CaptureFormat
+			if requestedFormat == "single" || requestedFormat == "halfFrame" || requestedFormat == "doubleExposure" {
+				chosenFmt = requestedFormat
+			}
+			if chosenFmt == "" {
+				chosenFmt = "single"
+			}
+			row.CaptureFormat = chosenFmt
+			row.ConfirmedCaptureFormat = &chosenFmt
+			row.CaptureFormatLocked = true
+			row.PromptLocked = true
+			if row.SelectedByUserID == nil {
+				row.SelectedByUserID = &userID
+			}
+			if row.SelectionLockedAt == nil {
+				row.SelectionLockedAt = &now
+			}
+			if rec.UserAPrompt != nil {
+				assignments := buildParticipantAssignments(row.UserAID, row.UserBID, row.RoleTurn, ScheduleSameDay, *rec.UserAPrompt)
+				aBytes, _ := json.Marshal(assignments)
+				row.AssignmentsJSON = aBytes
+			}
 		}
 		startsAt := row.CreatedAt
 		if row.StartsAt != nil {
@@ -613,7 +655,6 @@ func (s *TogetherService) shootTogetherDB(
 			}
 		}
 
-		rec := row.toRecord()
 		if row.UserAShotAt != nil && row.UserBShotAt != nil {
 			row.Status = StatusCompleted
 			row.LifecycleState = LifecycleCompleted

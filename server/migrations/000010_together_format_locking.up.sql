@@ -1,0 +1,4 @@
+ALTER TABLE shared_sessions
+    ADD COLUMN IF NOT EXISTS prompt_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS capture_format_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS confirmed_capture_format VARCHAR(32);
