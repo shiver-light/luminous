@@ -38,6 +38,57 @@ enum TogetherCaptureMode: String, Codable, CaseIterable, Sendable, Equatable {
     }
 }
 
+enum TogetherSelectionMode: String, Codable, CaseIterable, Sendable, Equatable {
+    case threeChoice
+    case random
+    case free
+    case pickForPartner
+
+    var title: String {
+        switch self {
+        case .threeChoice: return "共同三选一"
+        case .random: return "共同随机"
+        case .free: return "自由拍摄"
+        case .pickForPartner: return "为你选题"
+        }
+    }
+
+    var ruleDescription: String {
+        switch self {
+        case .threeChoice:
+            return "双方看到相同的三个候选。同选即同题；双人半格异选各拍自己；严格共同命题分歧时由当轮决定者（首次 A，完成后轮换）决定。"
+        case .random:
+            return "由服务端一次性固化共同题目快照，双方接受后直接锁定。"
+        case .free:
+            return "无固定命题，各自记录当下，双方接受后直接锁定。"
+        case .pickForPartner:
+            return "仅双人半格开放：各自从三个固定候选中为对方选一题，双方提交后互换。"
+        }
+    }
+}
+
+enum TogetherCadenceMode: String, Codable, CaseIterable, Sendable, Equatable {
+    case occasional
+    case daily
+    case weekly
+    case weekend
+
+    var title: String {
+        switch self {
+        case .occasional: return "偶尔一起"
+        case .daily: return "每天"
+        case .weekly: return "每周指定一天"
+        case .weekend: return "周末"
+        }
+    }
+}
+
+enum TogetherEligibilityBanner: String, Sendable, Equatable {
+    case startToday = "开始今日摄影"
+    case startTomorrow = "明天开始"
+    case waitingConfirmation = "等待确认"
+}
+
 enum TogetherSessionUIState: String, Sendable, Equatable {
     case idle
     case awaitingPartner

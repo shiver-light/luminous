@@ -123,6 +123,7 @@
 		F30000000000000000000031 /* Features/Together/BetweenUsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000032 /* Features/Together/BetweenUsViews.swift */; };
 		F30000000000000000000033 /* Services/Together/TwoHalvesRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000034 /* Services/Together/TwoHalvesRenderer.swift */; };
 		F30000000000000000000035 /* Phase8BetweenUsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000036 /* Phase8BetweenUsTests.swift */; };
+		F30000000000000000000037 /* Phase9TogetherSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000038 /* Phase9TogetherSelectionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -262,6 +263,7 @@
 		F30000000000000000000032 /* Features/Together/BetweenUsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Together/BetweenUsViews.swift; sourceTree = "<group>"; };
 		F30000000000000000000034 /* Services/Together/TwoHalvesRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/TwoHalvesRenderer.swift; sourceTree = "<group>"; };
 		F30000000000000000000036 /* Phase8BetweenUsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase8BetweenUsTests.swift; sourceTree = "<group>"; };
+		F30000000000000000000038 /* Phase9TogetherSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase9TogetherSelectionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -441,6 +443,7 @@
 				F30000000000000000000022 /* Phase6SharedAlbumTests.swift */,
 				F30000000000000000000026 /* Phase7ExtendedPlayTests.swift */,
 				F30000000000000000000036 /* Phase8BetweenUsTests.swift */,
+				F30000000000000000000038 /* Phase9TogetherSelectionTests.swift */,
 			);
 			path = LuminousTests;
 			sourceTree = "<group>";
@@ -703,6 +706,7 @@
 				F30000000000000000000021 /* Phase6SharedAlbumTests.swift in Sources */,
 				F30000000000000000000025 /* Phase7ExtendedPlayTests.swift in Sources */,
 				F30000000000000000000035 /* Phase8BetweenUsTests.swift in Sources */,
+				F30000000000000000000037 /* Phase9TogetherSelectionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

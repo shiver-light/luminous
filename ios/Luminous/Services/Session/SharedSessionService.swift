@@ -19,6 +19,54 @@ struct SharedSessionPayload: Decodable, Sendable, Equatable {
     let completedAt: String?
 }
 
+struct TogetherPromptCandidate: Codable, Sendable, Equatable, Identifiable {
+    var id: String { promptId }
+    let promptId: String
+    let promptTitle: String
+    let promptType: String
+    let visualSeed: Int64
+    let catalogVersion: String
+    let fromLabel: String?
+}
+
+struct TogetherCadencePayload: Codable, Sendable, Equatable {
+    let cadenceMode: String
+    let cadenceWeekday: Int?
+    let pendingCadenceMode: String?
+    let pendingCadenceWeekday: Int?
+    let pendingByUserId: String?
+    let deciderTurn: String
+}
+
+struct TogetherSessionPayload: Codable, Sendable, Equatable {
+    let sessionId: String
+    let pairingId: String
+    let sessionDate: String
+    let initiatorUserId: String
+    let userAId: String
+    let userBId: String
+    let captureFormat: String
+    let selectionMode: String
+    let scheduleKind: String
+    let status: String
+    let revision: Int64
+    let startsAt: String
+    let expiresAt: String
+    let sharedSeed: Int64
+    let myCandidates: [TogetherPromptCandidate]?
+    let myChoiceId: String?
+    let partnerHasChosen: Bool
+    let partnerEligible: Bool?
+    let eligibilitySummary: String
+    let selectionLockedAt: String?
+    let myResolvedPrompt: TogetherPromptCandidate?
+    let conflictResolvedBy: String?
+    let deciderTurn: String
+    let userAShotAt: String?
+    let userBShotAt: String?
+    let completedAt: String?
+}
+
 final class SharedSessionService: @unchecked Sendable {
     private let client: APIClient
     private let identity: DeviceIdentityService
@@ -30,13 +78,11 @@ final class SharedSessionService: @unchecked Sendable {
 
     func fetchCurrent(date: String? = nil) async throws -> SharedSessionPayload? {
         let token = try requireAccessToken()
-        let queryItems = date.map { [URLQueryItem(name: "date", value: $0)] } ?? []
-        let endpoint = APIEndpoint(
-            path: "/api/v1/sessions/current",
-            method: .get,
-            queryItems: queryItems,
-            bearerToken: token
-        )
+        var queryItems: [URLQueryItem] = []
+        if let date, !date.isEmpty {
+            queryItems.append(URLQueryItem(name: "date", value: date))
+        }
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/current", method: .get, queryItems: queryItems, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<SharedSessionPayload?>.self).value.data
     }
 
@@ -50,7 +96,7 @@ final class SharedSessionService: @unchecked Sendable {
         sharedSeed: Int64? = nil
     ) async throws -> SharedSessionPayload {
         let token = try requireAccessToken()
-        var dict: [String: Any] = [
+        var payloadDict: [String: Any] = [
             "sessionDate": sessionDate,
             "timezone": timezone,
             "promptId": promptId,
@@ -59,9 +105,9 @@ final class SharedSessionService: @unchecked Sendable {
             "captureFormat": captureFormat
         ]
         if let sharedSeed {
-            dict["sharedSeed"] = sharedSeed
+            payloadDict["sharedSeed"] = sharedSeed
         }
-        let body = try JSONSerialization.data(withJSONObject: dict)
+        let body = try JSONSerialization.data(withJSONObject: payloadDict)
         let endpoint = APIEndpoint(path: "/api/v1/sessions", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<SharedSessionPayload>.self).value.data
     }
@@ -78,6 +124,79 @@ final class SharedSessionService: @unchecked Sendable {
         let body = try JSONSerialization.data(withJSONObject: ["localDate": localDate])
         let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/shoot", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<SharedSessionPayload>.self).value.data
+    }
+
+    // MARK: - Phase 9 Together Selection, Eligibility & Cadence
+
+    func getCadence() async throws -> TogetherCadencePayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/together/cadence", method: .get, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherCadencePayload>.self).value.data
+    }
+
+    func updateCadence(cadenceMode: String, weekday: Int? = nil, confirm: Bool = false) async throws -> TogetherCadencePayload {
+        let token = try requireAccessToken()
+        var dict: [String: Any] = ["cadenceMode": cadenceMode, "confirm": confirm]
+        if let weekday { dict["cadenceWeekday"] = weekday }
+        let body = try JSONSerialization.data(withJSONObject: dict)
+        let endpoint = APIEndpoint(path: "/api/v1/together/cadence", method: .post, body: body, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherCadencePayload>.self).value.data
+    }
+
+    func createTogetherSession(
+        sessionDate: String,
+        timezone: String = TimeZone.current.identifier,
+        captureFormat: String = "halfFrame",
+        selectionMode: String = "threeChoice",
+        scheduleKind: String = "today",
+        eligible: Bool? = nil
+    ) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        var dict: [String: Any] = [
+            "sessionDate": sessionDate,
+            "timezone": timezone,
+            "captureFormat": captureFormat,
+            "selectionMode": selectionMode,
+            "scheduleKind": scheduleKind
+        ]
+        if let eligible { dict["eligible"] = eligible }
+        let body = try JSONSerialization.data(withJSONObject: dict)
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/together", method: .post, body: body, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func reportEligibility(sessionId: String, eligible: Bool) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        let body = try JSONSerialization.data(withJSONObject: ["eligible": eligible])
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/eligibility", method: .post, body: body, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func submitSelection(sessionId: String, choiceId: String, expectedRevision: Int64? = nil) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        var dict: [String: Any] = ["choiceId": choiceId]
+        if let expectedRevision { dict["expectedRevision"] = expectedRevision }
+        let body = try JSONSerialization.data(withJSONObject: dict)
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/selection", method: .post, body: body, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func cancelTogetherSession(sessionId: String) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/cancel", method: .post, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func withdrawTogetherSession(sessionId: String) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/withdraw", method: .post, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func shootTogether(sessionId: String) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-shoot", method: .post, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 
     private func requireAccessToken() throws -> String {

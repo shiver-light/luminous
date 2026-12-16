@@ -9,12 +9,15 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var relationshipState: BetweenUsRelationshipState = .unregistered
     @Published private(set) var pairingStatus: PairingStatusPayload?
     @Published private(set) var currentSession: SharedSessionPayload?
+    @Published private(set) var togetherSession: TogetherSessionPayload?
+    @Published private(set) var cadenceState: TogetherCadencePayload?
     @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
     @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
     @Published private(set) var syncTasks: [PhotoSyncTask] = []
     @Published var privacySettings: TogetherPrivacySettings = TogetherPrivacySettings()
     @Published var isTogetherScope: Bool = false
     @Published var selectedMode: TogetherCaptureMode = .twoHalves
+    @Published var selectionMode: TogetherSelectionMode = .threeChoice
     @Published var displayName: String = "L."
     @Published var isBusy: Bool = false
     @Published var errorMessage: String?
@@ -334,6 +337,145 @@ final class TogetherCoordinator: ObservableObject {
             return isRevealAllowed(session: session) ? .readyToReveal : .developing
         }
         return session.status == "waiting_partner" ? .awaitingPartner : .active
+    }
+
+    // MARK: - Phase 9 Same-Day Join, Selection & Cadence
+
+    static func isLocallyEligibleToday(
+        hasShotToday: Bool,
+        hasConfirmedPersonalPrompt: Bool,
+        hasActiveAcrossTimeWork: Bool
+    ) -> Bool {
+        !hasShotToday && !hasConfirmedPersonalPrompt && !hasActiveAcrossTimeWork
+    }
+
+    func availableSelectionModes() -> [TogetherSelectionMode] {
+        selectedMode == .twoHalves
+            ? [.threeChoice, .random, .free, .pickForPartner]
+            : [.threeChoice, .random, .free]
+    }
+
+    func selectCaptureMode(_ mode: TogetherCaptureMode) {
+        selectedMode = mode
+        if mode == .samePrompt && selectionMode == .pickForPartner {
+            selectionMode = .threeChoice
+        }
+    }
+
+    func eligibilityBanner(localEligible: Bool) -> TogetherEligibilityBanner {
+        guard localEligible else { return .startTomorrow }
+        guard let session = togetherSession else { return .waitingConfirmation }
+        switch session.eligibilitySummary {
+        case "ready_today": return .startToday
+        case "schedule_next_day": return .startTomorrow
+        default: return .waitingConfirmation
+        }
+    }
+
+    func applyTogetherSessionIfNewer(_ incoming: TogetherSessionPayload) {
+        guard let activePairing = pairingStatus?.pairingId, incoming.pairingId == activePairing else { return }
+        if let current = togetherSession, current.sessionId == incoming.sessionId, incoming.revision < current.revision {
+            return
+        }
+        togetherSession = incoming
+    }
+
+    func startOrJoinTogetherSession(localEligible: Bool, scheduleNextDayIfIneligible: Bool = true) async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let sched = localEligible ? "today" : (scheduleNextDayIfIneligible ? "next_day" : "today")
+            let dateKey = localEligible ? Self.todayDayKey() : Self.tomorrowDayKey()
+            let effectiveSelMode = (selectedMode == .samePrompt && selectionMode == .pickForPartner) ? .threeChoice : selectionMode
+            let res = try await sessionService.createTogetherSession(
+                sessionDate: dateKey,
+                timezone: TimeZone.current.identifier,
+                captureFormat: selectedMode.wireCaptureFormat,
+                selectionMode: effectiveSelMode.rawValue,
+                scheduleKind: sched,
+                eligible: localEligible
+            )
+            applyTogetherSessionIfNewer(res)
+            if let cad = try? await sessionService.getCadence() {
+                self.cadenceState = cad
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func submitTogetherChoice(_ choiceId: String) async {
+        guard let session = togetherSession else { return }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let updated = try await sessionService.submitSelection(
+                sessionId: session.sessionId,
+                choiceId: choiceId,
+                expectedRevision: session.revision
+            )
+            applyTogetherSessionIfNewer(updated)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func cancelTogetherSession() async {
+        guard let session = togetherSession else { return }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let updated = try await sessionService.cancelTogetherSession(sessionId: session.sessionId)
+            applyTogetherSessionIfNewer(updated)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func withdrawTogetherSession() async {
+        guard let session = togetherSession else { return }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            let updated = try await sessionService.withdrawTogetherSession(sessionId: session.sessionId)
+            applyTogetherSessionIfNewer(updated)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func proposeOrConfirmCadence(_ mode: TogetherCadenceMode, weekday: Int? = nil, confirm: Bool = false) async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            _ = try await identityManager.validAccessToken()
+            self.cadenceState = try await sessionService.updateCadence(
+                cadenceMode: mode.rawValue,
+                weekday: weekday,
+                confirm: confirm
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private static func tomorrowDayKey() -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        return f.string(from: tomorrow)
     }
 
     private func applyPairingStatus(_ payload: PairingStatusPayload) {
