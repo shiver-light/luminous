@@ -1,0 +1,80 @@
+package httpserver
+
+import (
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/luminous-photo/luminous/server/internal/config"
+	"github.com/luminous-photo/luminous/server/internal/health"
+	"github.com/luminous-photo/luminous/server/internal/middleware"
+	"github.com/luminous-photo/luminous/server/internal/version"
+)
+
+func NewRouter(
+	cfg config.AppConfig,
+	logger *slog.Logger,
+	healthHandler *health.Handler,
+	versionHandler *version.Handler,
+) *gin.Engine {
+	if cfg.Environment == "staging" || cfg.Environment == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	router := gin.New()
+	router.HandleMethodNotAllowed = true
+	_ = router.SetTrustedProxies(cfg.TrustedProxies)
+
+	router.Use(
+		middleware.RequestID(),
+		middleware.Recovery(logger),
+		middleware.StructuredLogger(logger),
+		middleware.NoCache(),
+		middleware.BodySizeLimit(cfg.MaxBodyBytes),
+		middleware.RateLimit(cfg.RateLimitPerMinute),
+	)
+
+	router.NoRoute(func(c *gin.Context) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":      10404,
+			"message":   "not_found",
+			"requestId": middleware.GetRequestID(c),
+		})
+	})
+
+	router.NoMethod(func(c *gin.Context) {
+		c.JSON(http.StatusMethodNotAllowed, gin.H{
+			"code":      10405,
+			"message":   "method_not_allowed",
+			"requestId": middleware.GetRequestID(c),
+		})
+	})
+
+	router.GET("/health", healthHandler.Live)
+	router.GET("/ready", healthHandler.Ready)
+
+	v1 := router.Group("/api/v1")
+	{
+		v1.GET("/version", versionHandler.Version)
+		v1.GET("/ping", versionHandler.Ping)
+		v1.GET("/time", versionHandler.Time)
+	}
+
+	return router
+}
+
+func NewHTTPServer(cfg config.AppConfig, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              cfg.HTTPAddress,
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.HTTPReadHeaderTimeout,
+		ReadTimeout:       cfg.HTTPReadTimeout,
+		WriteTimeout:      cfg.HTTPWriteTimeout,
+		IdleTimeout:       cfg.HTTPIdleTimeout,
+	}
+}
+
+func NowUTC() time.Time {
+	return time.Now().UTC()
+}

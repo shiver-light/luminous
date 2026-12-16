@@ -1,0 +1,89 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/luminous-photo/luminous/server/internal/config"
+	"github.com/luminous-photo/luminous/server/internal/database"
+	"github.com/luminous-photo/luminous/server/internal/health"
+	"github.com/luminous-photo/luminous/server/internal/httpserver"
+	"github.com/luminous-photo/luminous/server/internal/storage"
+	"github.com/luminous-photo/luminous/server/internal/version"
+)
+
+type Application struct {
+	Config config.AppConfig
+	Logger *slog.Logger
+	DB     *database.DB
+	Store  storage.Storage
+	Server *http.Server
+}
+
+func NewLogger(cfg config.LoggingConfig) *slog.Logger {
+	var level slog.Level
+	switch strings.ToLower(cfg.Level) {
+	case "debug":
+		level = slog.LevelDebug
+	case "warn":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	default:
+		level = slog.LevelInfo
+	}
+	opts := &slog.HandlerOptions{Level: level}
+	if strings.ToLower(cfg.Format) == "text" {
+		return slog.New(slog.NewTextHandler(os.Stdout, opts))
+	}
+	return slog.New(slog.NewJSONHandler(os.Stdout, opts))
+}
+
+func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
+	logger := NewLogger(cfg.Logging)
+
+	db, err := database.Connect(ctx, cfg.Database)
+	if err != nil {
+		return nil, err
+	}
+
+	var store storage.Storage
+	switch strings.ToLower(cfg.Storage.Driver) {
+	case "local", "":
+		store, err = storage.NewLocalStorage(cfg.Storage.Root, cfg.Storage.MaxFileSizeBytes)
+		if err != nil {
+			_ = db.Close()
+			return nil, err
+		}
+	case "s3":
+		store = &storage.S3Storage{}
+	default:
+		_ = db.Close()
+		return nil, errors.New("unsupported storage driver")
+	}
+
+	checker := health.DefaultReadinessChecker{DB: db, Storage: store}
+	healthHandler := health.NewHandler(cfg.AppName, checker, logger)
+	versionHandler := version.NewHandler(cfg.AppName, cfg.Version, httpserver.NowUTC)
+
+	router := httpserver.NewRouter(cfg, logger, healthHandler, versionHandler)
+	srv := httpserver.NewHTTPServer(cfg, router)
+
+	return &Application{
+		Config: cfg,
+		Logger: logger,
+		DB:     db,
+		Store:  store,
+		Server: srv,
+	}, nil
+}
+
+func (a *Application) Close() {
+	if a.DB != nil {
+		_ = a.DB.Close()
+	}
+}

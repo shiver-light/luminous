@@ -1,0 +1,33 @@
+appName: luminous
+environment: production
+version: 0.1.0
+httpAddress: "0.0.0.0:8080"
+httpReadHeaderTimeout: 5s
+httpReadTimeout: 15s
+httpWriteTimeout: 15s
+httpIdleTimeout: 60s
+shutdownTimeout: 10s
+publicBaseURL: "https://api.shiverlight.date"
+trustedProxies: []
+rateLimitPerMinute: 120
+maxBodyBytes: 1048576
+
+database:
+  host: postgres
+  port: 5432
+  name: luminous
+  user: luminous
+  password: ""
+  sslMode: require
+  maxOpenConns: 20
+  maxIdleConns: 5
+  connMaxLifetime: 30m
+
+storage:
+  driver: local
+  root: /data/photos
+  maxFileSizeBytes: 26214400
+
+logging:
+  level: info
+  format: json
