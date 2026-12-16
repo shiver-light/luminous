@@ -20,6 +20,8 @@ enum class HttpMethod(val rawValue: String) {
 data class ApiEndpoint(
     val path: String,
     val method: HttpMethod = HttpMethod.GET,
+    val bodyJson: String? = null,
+    val bearerToken: String? = null,
 ) {
     fun resolveUrl(baseUrl: String): String {
         val trimmedBase = baseUrl.trimEnd('/')
@@ -83,6 +85,7 @@ interface HttpTransport {
         url: String,
         method: String,
         headers: Map<String, String>,
+        bodyJson: String?,
         timeoutMillis: Int,
     ): RawHttpResponse
 }
@@ -98,6 +101,7 @@ class UrlConnectionHttpTransport : HttpTransport {
         url: String,
         method: String,
         headers: Map<String, String>,
+        bodyJson: String?,
         timeoutMillis: Int,
     ): RawHttpResponse = withContext(Dispatchers.IO) {
         val parsedUrl = try {
@@ -113,6 +117,11 @@ class UrlConnectionHttpTransport : HttpTransport {
             conn.readTimeout = timeoutMillis
             conn.useCaches = false
             headers.forEach { (key, value) -> conn.setRequestProperty(key, value) }
+            if (bodyJson != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.outputStream.use { it.write(bodyJson.toByteArray(Charsets.UTF_8)) }
+            }
 
             val statusCode = conn.responseCode
             val stream = if (statusCode in 200..299) conn.inputStream else conn.errorStream
@@ -145,17 +154,21 @@ class ApiClient(
 ) {
     suspend inline fun <reified T> send(endpoint: ApiEndpoint): ApiResponse<T> {
         val url = endpoint.resolveUrl(configuration.baseUrl)
-        val headers = mapOf(
-            "Accept" to "application/json",
-            "X-Client-Platform" to "Android",
-            "X-Client-Version" to configuration.appVersion,
-            "X-Request-Id" to UUID.randomUUID().toString().lowercase(),
-        )
+        val headers = buildMap {
+            put("Accept", "application/json")
+            put("X-Client-Platform", "Android")
+            put("X-Client-Version", configuration.appVersion)
+            put("X-Request-Id", UUID.randomUUID().toString().lowercase())
+            if (!endpoint.bearerToken.isNullOrBlank()) {
+                put("Authorization", "Bearer ${endpoint.bearerToken}")
+            }
+        }
         val started = System.nanoTime()
         val raw = transport.execute(
             url = url,
             method = endpoint.method.rawValue,
             headers = headers,
+            bodyJson = endpoint.bodyJson,
             timeoutMillis = configuration.requestTimeoutMillis,
         )
         val latencyMs = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)

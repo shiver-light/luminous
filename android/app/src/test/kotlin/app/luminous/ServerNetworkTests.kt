@@ -34,6 +34,7 @@ class ServerNetworkTests {
                 url: String,
                 method: String,
                 headers: Map<String, String>,
+                bodyJson: String?,
                 timeoutMillis: Int,
             ): RawHttpResponse {
                 assertEquals("https://dev-api.shiverlight.date/api/v1/ping", url)
@@ -65,6 +66,7 @@ class ServerNetworkTests {
                 url: String,
                 method: String,
                 headers: Map<String, String>,
+                bodyJson: String?,
                 timeoutMillis: Int,
             ): RawHttpResponse {
                 return RawHttpResponse(
@@ -89,6 +91,7 @@ class ServerNetworkTests {
                 url: String,
                 method: String,
                 headers: Map<String, String>,
+                bodyJson: String?,
                 timeoutMillis: Int,
             ): RawHttpResponse {
                 throw ApiException.Timeout(SocketTimeoutException("timeout"))
@@ -111,6 +114,7 @@ class ServerNetworkTests {
                 url: String,
                 method: String,
                 headers: Map<String, String>,
+                bodyJson: String?,
                 timeoutMillis: Int,
             ): RawHttpResponse {
                 val body = when {
@@ -135,7 +139,7 @@ class ServerNetworkTests {
         val failingService = ServerHealthService(
             configuration = ApiConfiguration(environment = ApiEnvironment.STAGING),
             transport = object : HttpTransport {
-                override suspend fun execute(url: String, method: String, headers: Map<String, String>, timeoutMillis: Int): RawHttpResponse {
+                override suspend fun execute(url: String, method: String, headers: Map<String, String>, bodyJson: String?, timeoutMillis: Int): RawHttpResponse {
                     throw ApiException.Offline(RuntimeException("offline"))
                 }
             },
