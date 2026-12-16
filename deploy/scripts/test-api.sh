@@ -12,7 +12,7 @@ echo "Testing Luminous API at ${BASE_URL} ..."
 
 for path in "/health" "/ready" "/api/v1/version" "/api/v1/ping" "/api/v1/time"; do
   echo "--- GET ${path} ---"
-  curl -fsS -i "${BASE_URL}${path}"
+  curl --noproxy 127.0.0.1,localhost -fsS -i "${BASE_URL}${path}"
   echo ""
 done
 

@@ -2,7 +2,7 @@ name: luminous
 
 services:
   cloudflared:
-    image: cloudflare/cloudflared:2024.12.2
+    image: cloudflare/cloudflared:latest
     container_name: luminous-cloudflared
     restart: unless-stopped
     command: tunnel --no-autoupdate run --token-file /run/secrets/cloudflare_tunnel_token
