@@ -32,9 +32,24 @@ data class TogetherPhotoRenderMeta(
         runCatching { TogetherArtworkComposer.json.encodeToString(this) }.getOrNull()
 
     companion object {
+        private const val B64_PREFIX = "b64:"
+
+        fun encodeAsciiSafe(rawJson: String): String {
+            if (rawJson.startsWith(B64_PREFIX)) return rawJson
+            val b64 = java.util.Base64.getEncoder().encodeToString(rawJson.toByteArray(Charsets.UTF_8))
+            return "$B64_PREFIX$b64"
+        }
+
         fun decode(raw: String?): TogetherPhotoRenderMeta? {
             if (raw.isNullOrBlank()) return null
-            return runCatching { TogetherArtworkComposer.json.decodeFromString<TogetherPhotoRenderMeta>(raw) }.getOrNull()
+            val jsonText = if (raw.startsWith(B64_PREFIX)) {
+                runCatching {
+                    String(java.util.Base64.getDecoder().decode(raw.removePrefix(B64_PREFIX)), Charsets.UTF_8)
+                }.getOrNull() ?: return null
+            } else {
+                raw
+            }
+            return runCatching { TogetherArtworkComposer.json.decodeFromString<TogetherPhotoRenderMeta>(jsonText) }.getOrNull()
         }
     }
 }
@@ -151,6 +166,31 @@ object TogetherArtworkComposer {
         manifestForSessionId(session.sessionId, rootDir)?.let { existing ->
             val artwork = artworkDao.getByDayKey(dayKey)
             if (artwork != null && artwork.originalName == existing.composedOriginalName) {
+                val myIsRole01 = existing.role01UserId == myUserId
+                val incoming01 = if (myIsRole01) myRenderMeta else partnerRenderMeta
+                val incoming02 = if (myIsRole01) partnerRenderMeta else myRenderMeta
+                val next01 = if (TogetherPhotoRenderMeta.decode(existing.role01RenderMeta) == null &&
+                    TogetherPhotoRenderMeta.decode(incoming01) != null
+                ) {
+                    incoming01
+                } else {
+                    existing.role01RenderMeta
+                }
+                val next02 = if (TogetherPhotoRenderMeta.decode(existing.role02RenderMeta) == null &&
+                    TogetherPhotoRenderMeta.decode(incoming02) != null
+                ) {
+                    incoming02
+                } else {
+                    existing.role02RenderMeta
+                }
+                if (next01 != existing.role01RenderMeta || next02 != existing.role02RenderMeta) {
+                    val updated = existing.copy(role01RenderMeta = next01, role02RenderMeta = next02)
+                    withContext(Dispatchers.IO) {
+                        val sessionDir = File(rootDir, session.sessionId).apply { mkdirs() }
+                        File(sessionDir, "manifest.json").writeText(json.encodeToString(updated))
+                    }
+                    return updated
+                }
                 return existing
             }
         }

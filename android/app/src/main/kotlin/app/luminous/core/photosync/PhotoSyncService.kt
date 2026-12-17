@@ -98,7 +98,7 @@ class PhotoSyncService(
                 put("X-Reveal-Delay-Seconds", revealDelaySeconds.toString())
             }
             if (!renderMeta.isNullOrBlank()) {
-                put("X-Render-Meta", renderMeta)
+                put("X-Render-Meta", app.luminous.core.together.TogetherPhotoRenderMeta.encodeAsciiSafe(renderMeta))
             }
         }
         return client.send<ApiEnvelope<SharedPhotoPayload>>(

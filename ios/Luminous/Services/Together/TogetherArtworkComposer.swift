@@ -12,8 +12,25 @@ struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
         return String(data: data, encoding: .utf8)
     }
 
+    private static let b64Prefix = "b64:"
+
+    static func encodeASCIISafe(_ rawJSON: String) -> String {
+        if rawJSON.hasPrefix(b64Prefix) { return rawJSON }
+        let b64 = Data(rawJSON.utf8).base64EncodedString()
+        return b64Prefix + b64
+    }
+
     static func decode(from raw: String?) -> TogetherPhotoRenderMeta? {
-        guard let raw, !raw.isEmpty, let data = raw.data(using: .utf8) else { return nil }
+        guard let raw, !raw.isEmpty else { return nil }
+        let data: Data
+        if raw.hasPrefix(b64Prefix) {
+            let b64 = String(raw.dropFirst(b64Prefix.count))
+            guard let decoded = Data(base64Encoded: b64) else { return nil }
+            data = decoded
+        } else {
+            guard let utf8 = raw.data(using: .utf8) else { return nil }
+            data = utf8
+        }
         return try? JSONDecoder().decode(TogetherPhotoRenderMeta.self, from: data)
     }
 }
@@ -139,14 +156,33 @@ enum TogetherArtworkComposer {
         guard !myOriginalData.isEmpty && !partnerOriginalData.isEmpty else {
             return nil
         }
+        let myIsA = (session.userAId == myUserId)
+        let myIdx = session.assignments?.first(where: { $0.userId == myUserId })?.assignmentIndex ?? (myIsA ? 0 : 1)
+
         if let existing = manifest(forSessionId: session.sessionId),
            (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil,
            (try? await storage.image(named: existing.composedThumbnailName, thumbnail: true)) != nil {
+            let incoming01 = (myIdx == 0) ? myRenderMeta : partnerRenderMeta
+            let incoming02 = (myIdx == 0) ? partnerRenderMeta : myRenderMeta
+            let next01 = (TogetherPhotoRenderMeta.decode(from: existing.role01RenderMeta) == nil &&
+                          TogetherPhotoRenderMeta.decode(from: incoming01) != nil) ? incoming01 : existing.role01RenderMeta
+            let next02 = (TogetherPhotoRenderMeta.decode(from: existing.role02RenderMeta) == nil &&
+                          TogetherPhotoRenderMeta.decode(from: incoming02) != nil) ? incoming02 : existing.role02RenderMeta
+            if next01 != existing.role01RenderMeta || next02 != existing.role02RenderMeta {
+                var updated = existing
+                updated.role01RenderMeta = next01
+                updated.role02RenderMeta = next02
+                let sessionDir = baseDir().appendingPathComponent(session.sessionId, isDirectory: true)
+                let enc = JSONEncoder()
+                enc.dateEncodingStrategy = .iso8601
+                if let mData = try? enc.encode(updated) {
+                    try? mData.write(to: sessionDir.appendingPathComponent("manifest.json"), options: .atomic)
+                }
+                return updated
+            }
             return existing
         }
 
-        let myIsA = (session.userAId == myUserId)
-        let myIdx = session.assignments?.first(where: { $0.userId == myUserId })?.assignmentIndex ?? (myIsA ? 0 : 1)
         let rawRole01 = (myIdx == 0) ? myOriginalData : partnerOriginalData
         let rawRole02 = (myIdx == 0) ? partnerOriginalData : myOriginalData
         let role01Meta = (myIdx == 0) ? myRenderMeta : partnerRenderMeta

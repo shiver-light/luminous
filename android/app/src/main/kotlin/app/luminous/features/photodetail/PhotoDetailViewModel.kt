@@ -137,20 +137,45 @@ class PhotoDetailViewModel(
                     null
                 }
                 val composedFrames = if (togetherManifest != null && bitmap != null) {
-                    val filmPresets = container.catalogSnapshot?.filmPresets ?: emptyList()
+                    val filmPresets = container.catalogSnapshot?.filmPresets?.takeIf { it.isNotEmpty() }
+                        ?: runCatching { container.assetLoader.loadSnapshot().filmPresets }.getOrDefault(emptyList())
+                    val myUserId = container.togetherCoordinator.uiState.value.currentUserId
+                    val localFallbackMeta = if (artwork != null) {
+                        app.luminous.core.together.TogetherPhotoRenderMeta(
+                            filmPresetId = artwork.filmPresetId,
+                            renderSeed = artwork.renderSeed,
+                            seasonalParams = moment?.developmentSnapshot?.resolvedRenderParameters,
+                        ).encodeCompactJson()
+                    } else {
+                        null
+                    }
+                    val meta01 = if (app.luminous.core.together.TogetherPhotoRenderMeta.decode(togetherManifest.role01RenderMeta) != null) {
+                        togetherManifest.role01RenderMeta
+                    } else if (myUserId != null && togetherManifest.role01UserId == myUserId) {
+                        localFallbackMeta
+                    } else {
+                        togetherManifest.role01RenderMeta
+                    }
+                    val meta02 = if (app.luminous.core.together.TogetherPhotoRenderMeta.decode(togetherManifest.role02RenderMeta) != null) {
+                        togetherManifest.role02RenderMeta
+                    } else if (myUserId != null && togetherManifest.role02UserId == myUserId) {
+                        localFallbackMeta
+                    } else {
+                        togetherManifest.role02RenderMeta
+                    }
                     val f1Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(togetherManifest.role01OriginalPath)
                     val f2Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(togetherManifest.role02OriginalPath)
                     val f1 = f1Bytes?.let {
                         app.luminous.core.together.TogetherArtworkComposer.renderStyledBitmap(
                             rawBytes = it,
-                            metaJson = togetherManifest.role01RenderMeta,
+                            metaJson = meta01,
                             filmPresets = filmPresets,
                         )
                     }
                     val f2 = f2Bytes?.let {
                         app.luminous.core.together.TogetherArtworkComposer.renderStyledBitmap(
                             rawBytes = it,
-                            metaJson = togetherManifest.role02RenderMeta,
+                            metaJson = meta02,
                             filmPresets = filmPresets,
                         )
                     }

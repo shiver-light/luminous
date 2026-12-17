@@ -114,7 +114,7 @@ final class PhotoSyncService: @unchecked Sendable {
             headers["X-Reveal-Delay-Seconds"] = String(revealDelaySeconds)
         }
         if let renderMeta, !renderMeta.isEmpty {
-            headers["X-Render-Meta"] = renderMeta
+            headers["X-Render-Meta"] = TogetherPhotoRenderMeta.encodeASCIISafe(renderMeta)
         }
 
         let endpoint = APIEndpoint(

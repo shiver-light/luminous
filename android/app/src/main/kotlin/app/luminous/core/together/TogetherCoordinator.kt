@@ -851,7 +851,21 @@ class TogetherCoordinator(
                 }
             }
         }
-        val myPhotoMeta = if (myId != null) photos.firstOrNull { it.uploaderUserId == myId }?.renderMeta else null
+        val serverMyMeta = if (myId != null) photos.firstOrNull { it.uploaderUserId == myId }?.renderMeta else null
+        val myPhotoMeta = if (TogetherPhotoRenderMeta.decode(serverMyMeta) != null) {
+            serverMyMeta
+        } else {
+            attachedArtworkDao?.getByDayKey(ts.sessionDate)?.let { art ->
+                val moment = art.momentJson?.let { mj ->
+                    runCatching { json.decodeFromString<app.luminous.models.MomentMetadata>(mj) }.getOrNull()
+                }
+                TogetherPhotoRenderMeta(
+                    filmPresetId = art.filmPresetId,
+                    renderSeed = art.renderSeed,
+                    seasonalParams = moment?.developmentSnapshot?.resolvedRenderParameters,
+                ).encodeCompactJson()
+            } ?: serverMyMeta
+        }
         val manifest = if (partnerBytes != null && myId != null && attachedArtworkDao != null && attachedPhotoStorage != null) {
             runCatching {
                 TogetherArtworkComposer.composeIfReady(
