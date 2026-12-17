@@ -237,10 +237,10 @@ private fun AppearanceLivePreviewCard(previewTab: Int) {
                             }
                         }
                         LuminousLayoutVariant.DARKROOM -> {
-                            Text(text = "POETRY / 诗意", style = LuminousTypography.eyebrow, color = colors.accent)
+                            Text(text = "POETRY / 诗意", style = LuminousTypography.eyebrow, color = colors.forest)
                             Text(text = "光落下的地方", style = LuminousTypography.detailPrompt, color = colors.ink)
                             LuminousDivider(subtle = true)
-                            Text(text = "前往拍摄  ↗", style = LuminousTypography.control, color = colors.accent)
+                            Text(text = "前往拍摄  ↗", style = LuminousTypography.control, color = colors.forest)
                         }
                         LuminousLayoutVariant.EDITORIAL -> {
                             Text(text = "POETRY / 诗意", style = LuminousTypography.eyebrow, color = colors.muted)
@@ -287,7 +287,7 @@ private fun AppearanceLivePreviewCard(previewTab: Int) {
                 }
                 else -> {
                     // Sample Archive preview
-                    Text(text = "NO. 001 · MOMENT ARCHIVE", style = LuminousTypography.eyebrow, color = colors.accent)
+                    Text(text = "NO. 001 · MOMENT ARCHIVE", style = LuminousTypography.eyebrow, color = colors.forest)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),

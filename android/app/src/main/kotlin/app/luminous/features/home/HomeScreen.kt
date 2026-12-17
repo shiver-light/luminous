@@ -113,19 +113,8 @@ fun HomeScreen(
         if (togetherState?.isPaired == true) {
             if (togetherState.togetherSession == null) {
                 togetherCoordinator?.loadOrCreateDayContext()
-            }
-            while (true) {
-                val cur = togetherCoordinator?.uiState?.value
-                val ts = cur?.togetherSession
-                val isDone = ts?.status == "completed" &&
-                    (cur.partnerPhotoBytes != null || cur.sessionPhotos.isEmpty())
-                val delayMs = when {
-                    ts?.selectionLockedAt == null -> 4000L
-                    isDone -> 20000L
-                    else -> 12000L
-                }
-                kotlinx.coroutines.delay(delayMs)
-                togetherCoordinator?.loadOrCreateDayContext()
+            } else {
+                togetherCoordinator?.refreshTogetherProgress()
             }
         }
     }
@@ -445,68 +434,69 @@ fun HomeScreen(
                                 val dayMsg = if (assignment.myScheduledDay == "TODAY") "今天，由你记录。" else "等待下一束光。"
                                 Text("$step · $dayMsg", style = LuminousTypography.supporting, color = colors.forest)
                             }
-                            val myIsA = ts.userAId == togetherState.currentUserId
-                            val serverMyShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
-                            val syncRec = togetherState.shutterSyncRecord?.takeIf { it.dayKey == ts.sessionDate }
-                            val myShot = when {
-                                syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.WITHDRAWN -> false
-                                syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.CONSUMED -> true
-                                else -> serverMyShot
-                            }
-                            val partnerShot = if (myIsA) ts.userBShotAt != null else ts.userAShotAt != null
-                            TogetherStatusDots(
-                                leftInitial = togetherState.displayName,
-                                rightInitial = togetherState.partnerDisplayInitial,
-                                leftShot = myShot,
-                                rightShot = partnerShot,
+                            var showSheet by remember { mutableStateOf(false) }
+                            val snapshot = app.luminous.core.together.TogetherProgressResolver.resolve(
+                                session = ts,
+                                myUserId = togetherState.currentUserId,
+                                myName = togetherState.displayName,
+                                partnerName = togetherState.partnerDisplayInitial,
+                                localShutterConsumed = state.shutter != null,
+                                shutterRecord = togetherState.shutterSyncRecord,
+                                pendingOps = togetherState.pendingOps,
+                                syncTasks = togetherState.syncTasks,
+                                sessionPhotos = togetherState.sessionPhotos,
+                                partnerPhotoAvailable = togetherState.partnerPhotoBytes != null,
+                                myChromaHex = state.chromaSignature?.representativeHex,
+                                partnerChromaHex = null,
+                                isStale = togetherState.lastSyncFailed,
                             )
-                            val partnerBitmap = remember(togetherState.partnerPhotoBytes) {
-                                togetherState.partnerPhotoBytes?.let { bytes ->
+                            TogetherStatusDots(
+                                leftInitial = snapshot.myName,
+                                rightInitial = snapshot.partnerName,
+                                leftProgress = snapshot.myProgress,
+                                rightProgress = snapshot.partnerProgress,
+                                leftChromaHex = snapshot.myChromaHex,
+                                rightChromaHex = snapshot.partnerChromaHex,
+                                accentColor = colors.forest,
+                                onClick = { showSheet = true },
+                            )
+                            val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
+                                togetherState.composedManifest?.dayKey == ts.sessionDate
+                            val partnerBitmap = remember(togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
+                                if (isComposedMode || !snapshot.isRevealed) null
+                                else togetherState.partnerPhotoBytes?.let { bytes ->
                                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
                                 }
                             }
                             if (partnerBitmap != null) {
-                                Column(
-                                    modifier = Modifier.padding(top = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = "彼此 · 合作影像",
-                                        style = LuminousTypography.eyebrow,
-                                        color = colors.forest,
-                                    )
-                                    Image(
-                                        bitmap = partnerBitmap,
-                                        contentDescription = "彼此合作影像",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(180.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                    )
-                                }
-                            } else if (myShot && partnerShot &&
-                                togetherState.sessionPhotos.any { !it.downloadAllowed }
-                            ) {
+                                Image(
+                                    bitmap = partnerBitmap,
+                                    contentDescription = "彼此合作影像",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(180.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .padding(top = 4.dp),
+                                )
+                            } else if (snapshot.statusHint != null) {
                                 Text(
-                                    text = "双方已拍摄，等待显影完成后同步合作照片",
+                                    text = snapshot.statusHint,
                                     style = LuminousTypography.supporting,
                                     color = colors.muted,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
-                            } else if (partnerShot && !myShot) {
-                                Text(
-                                    text = "对方已完成今日拍摄，等待你记录",
-                                    style = LuminousTypography.supporting,
-                                    color = colors.muted,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            } else if (myShot && !partnerShot) {
-                                Text(
-                                    text = "等待对方完成今日拍摄",
-                                    style = LuminousTypography.supporting,
-                                    color = colors.muted,
-                                    modifier = Modifier.padding(top = 4.dp),
+                            }
+                            if (showSheet) {
+                                val fmtTitle = app.luminous.core.together.TogetherCoordinator.modeFromWire(
+                                    ts.confirmedCaptureFormat ?: ts.captureFormat,
+                                ).title
+                                app.luminous.features.together.TogetherDetailBottomSheet(
+                                    promptTitle = ts.myResolvedPrompt?.promptTitle ?: state.dailyPrompt?.prompt?.title ?: "今日灵光",
+                                    captureFormatTitle = fmtTitle,
+                                    snapshot = snapshot,
+                                    myRoleText = ts.myResolvedPrompt?.hint,
+                                    onDismiss = { showSheet = false },
                                 )
                             }
                         } else if (ts != null && ts.myCandidates.isNotEmpty()) {
@@ -1221,36 +1211,41 @@ private fun TogetherPostCaptureSection(
             style = LuminousTypography.eyebrow,
             color = colors.forest,
         )
-        val myIsA = ts.userAId == togetherState.currentUserId
-        val serverMyShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
-        val syncRec = togetherState.shutterSyncRecord?.takeIf { it.dayKey == ts.sessionDate }
-        val myShot = when {
-            syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.WITHDRAWN -> false
-            syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.CONSUMED -> true
-            else -> serverMyShot
-        }
-        val partnerShot = if (myIsA) ts.userBShotAt != null else ts.userAShotAt != null
+        var showSheet by remember { mutableStateOf(false) }
+        val snapshot = app.luminous.core.together.TogetherProgressResolver.resolve(
+            session = ts,
+            myUserId = togetherState.currentUserId,
+            myName = togetherState.displayName,
+            partnerName = togetherState.partnerDisplayInitial,
+            localShutterConsumed = true,
+            shutterRecord = togetherState.shutterSyncRecord,
+            pendingOps = togetherState.pendingOps,
+            syncTasks = togetherState.syncTasks,
+            sessionPhotos = togetherState.sessionPhotos,
+            partnerPhotoAvailable = togetherState.partnerPhotoBytes != null,
+            myChromaHex = null,
+            partnerChromaHex = null,
+            isStale = togetherState.lastSyncFailed,
+        )
         TogetherStatusDots(
-            leftInitial = togetherState.displayName,
-            rightInitial = togetherState.partnerDisplayInitial,
-            leftShot = myShot,
-            rightShot = partnerShot,
+            leftInitial = snapshot.myName,
+            rightInitial = snapshot.partnerName,
+            leftProgress = snapshot.myProgress,
+            rightProgress = snapshot.partnerProgress,
+            leftChromaHex = snapshot.myChromaHex,
+            rightChromaHex = snapshot.partnerChromaHex,
+            accentColor = colors.forest,
+            onClick = { showSheet = true },
         )
         val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
             togetherState.composedManifest?.dayKey == ts.sessionDate
-        val partnerBitmap = remember(togetherState.partnerPhotoBytes, isComposedMode) {
-            if (isComposedMode) null
+        val partnerBitmap = remember(togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
+            if (isComposedMode || !snapshot.isRevealed) null
             else togetherState.partnerPhotoBytes?.let { bytes ->
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }
         }
         if (partnerBitmap != null) {
-            Text(
-                text = "彼此 · 合作影像",
-                style = LuminousTypography.eyebrow,
-                color = colors.forest,
-                modifier = Modifier.padding(top = 4.dp),
-            )
             Image(
                 bitmap = partnerBitmap,
                 contentDescription = "彼此合作影像",
@@ -1258,27 +1253,26 @@ private fun TogetherPostCaptureSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(RoundedCornerShape(8.dp))
+                    .padding(top = 4.dp),
             )
-        } else if (myShot && partnerShot &&
-            togetherState.sessionPhotos.any { !it.downloadAllowed }
-        ) {
+        } else if (snapshot.statusHint != null) {
             Text(
-                text = "双方已拍摄，等待显影完成后同步合作照片",
+                text = snapshot.statusHint,
                 style = LuminousTypography.supporting,
                 color = colors.muted,
             )
-        } else if (partnerShot && !myShot) {
-            Text(
-                text = "对方已完成今日拍摄，等待你记录",
-                style = LuminousTypography.supporting,
-                color = colors.muted,
-            )
-        } else if (myShot && !partnerShot) {
-            Text(
-                text = "等待对方完成今日拍摄",
-                style = LuminousTypography.supporting,
-                color = colors.muted,
+        }
+        if (showSheet) {
+            val fmtTitle = app.luminous.core.together.TogetherCoordinator.modeFromWire(
+                ts.confirmedCaptureFormat ?: ts.captureFormat,
+            ).title
+            app.luminous.features.together.TogetherDetailBottomSheet(
+                promptTitle = ts.myResolvedPrompt?.promptTitle ?: "今日灵光",
+                captureFormatTitle = fmtTitle,
+                snapshot = snapshot,
+                myRoleText = ts.myResolvedPrompt?.hint,
+                onDismiss = { showSheet = false },
             )
         }
     }

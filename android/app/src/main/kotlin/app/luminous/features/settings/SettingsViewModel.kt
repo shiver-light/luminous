@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.luminous.app.LuminousAppContainer
+import app.luminous.core.seasonal.SeasonalDevelopmentMode
 import app.luminous.core.storage.DevelopmentMode
 import app.luminous.core.storage.UserSettings
 import app.luminous.designsystem.LuminousAppearance
@@ -64,6 +65,12 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
     fun selectDevelopmentMode(mode: DevelopmentMode) {
         viewModelScope.launch {
             container.preferences.setDevelopmentMode(mode)
+        }
+    }
+
+    fun selectSeasonalDevelopmentMode(mode: SeasonalDevelopmentMode) {
+        viewModelScope.launch {
+            container.preferences.setSeasonalDevelopmentMode(mode)
         }
     }
 

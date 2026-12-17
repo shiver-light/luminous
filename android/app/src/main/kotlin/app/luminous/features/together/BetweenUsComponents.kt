@@ -6,17 +6,21 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +29,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.style.TextOverflow
+import app.luminous.core.together.TogetherParticipantProgress
+import app.luminous.core.together.TogetherProgressSnapshot
+import kotlin.math.abs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -242,37 +253,294 @@ fun QrScannerDialog(
 fun TogetherStatusDots(
     leftInitial: String,
     rightInitial: String,
+    leftProgress: TogetherParticipantProgress,
+    rightProgress: TogetherParticipantProgress,
+    leftChromaHex: String? = null,
+    rightChromaHex: String? = null,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    onClick: (() -> Unit)? = null,
+) {
+    val rowModifier = if (onClick != null) {
+        Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    } else {
+        Modifier.defaultMinSize(minHeight = 24.dp)
+    }
+    Row(
+        modifier = rowModifier,
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDotItem(leftInitial, leftProgress, leftChromaHex, accentColor)
+        StatusDotItem(rightInitial, rightProgress, rightChromaHex, accentColor)
+    }
+}
+
+@Composable
+fun TogetherStatusDots(
+    leftInitial: String,
+    rightInitial: String,
     leftShot: Boolean,
     rightShot: Boolean,
     leftChromaHex: String? = null,
     rightChromaHex: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        StatusDotItem(leftInitial, leftShot, leftChromaHex, accentColor)
-        StatusDotItem(rightInitial, rightShot, rightChromaHex, accentColor)
+    TogetherStatusDots(
+        leftInitial = leftInitial,
+        rightInitial = rightInitial,
+        leftProgress = if (leftChromaHex != null) TogetherParticipantProgress.REVEALED else if (leftShot) TogetherParticipantProgress.UPLOADED else TogetherParticipantProgress.AVAILABLE,
+        rightProgress = if (rightChromaHex != null) TogetherParticipantProgress.REVEALED else if (rightShot) TogetherParticipantProgress.UPLOADED else TogetherParticipantProgress.AVAILABLE,
+        leftChromaHex = leftChromaHex,
+        rightChromaHex = rightChromaHex,
+        accentColor = accentColor,
+    )
+}
+
+@Composable
+private fun StatusDotItem(
+    initial: String,
+    progress: TogetherParticipantProgress,
+    chromaHex: String?,
+    accent: Color,
+) {
+    val stateDesc = when (progress) {
+        TogetherParticipantProgress.AVAILABLE, TogetherParticipantProgress.WITHDRAW_PENDING -> "尚未拍摄"
+        TogetherParticipantProgress.CAPTURED, TogetherParticipantProgress.SYNCING -> "正在同步"
+        TogetherParticipantProgress.UPLOADED, TogetherParticipantProgress.DEVELOPING -> "已拍摄"
+        TogetherParticipantProgress.REVEALED -> "已共同显影"
+        TogetherParticipantProgress.UNKNOWN -> "暂未同步"
+        TogetherParticipantProgress.UNAVAILABLE, TogetherParticipantProgress.FAILED -> "不可用"
+    }
+    val parsed = if (progress == TogetherParticipantProgress.REVEALED) parseHexColor(chromaHex) else null
+    val animatedChroma by animateColorAsState(
+        targetValue = parsed ?: accent,
+        animationSpec = tween(durationMillis = 350),
+        label = "chromaTransition",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$initial $stateDesc" },
+    ) {
+        ParticipantGlyph(progress = progress, parsedChroma = parsed, animatedColor = animatedChroma, accent = accent)
+        Text(
+            text = initial,
+            fontSize = 12.5.sp,
+            fontFamily = FontFamily.Serif,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun StatusDotItem(initial: String, shot: Boolean, chromaHex: String?, accent: Color) {
-    val label = "$initial ${if (shot) "已拍摄" else "尚未拍摄"}"
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label },
-    ) {
-        val parsed = parseHexColor(chromaHex)
-        if (parsed != null) {
-            Box(modifier = Modifier.size(9.dp).background(parsed))
-        } else if (shot) {
-            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accent))
-        } else {
-            Canvas(modifier = Modifier.size(7.dp)) {
-                drawCircle(color = accent.copy(alpha = 0.55f), style = Stroke(width = 1.dp.toPx()))
+private fun ParticipantGlyph(
+    progress: TogetherParticipantProgress,
+    parsedChroma: Color?,
+    animatedColor: Color,
+    accent: Color,
+) {
+    if (parsedChroma != null) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .background(animatedColor)
+                .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+        )
+    } else {
+        when (progress) {
+            TogetherParticipantProgress.SYNCING, TogetherParticipantProgress.CAPTURED -> {
+                Canvas(modifier = Modifier.size(7.dp)) {
+                    drawArc(
+                        color = accent,
+                        startAngle = 90f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                    )
+                    drawCircle(color = accent, style = Stroke(width = 0.9.dp.toPx()))
+                }
+            }
+            TogetherParticipantProgress.UPLOADED,
+            TogetherParticipantProgress.DEVELOPING,
+            TogetherParticipantProgress.REVEALED -> {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accent))
+            }
+            TogetherParticipantProgress.UNKNOWN -> {
+                Canvas(modifier = Modifier.size(7.dp)) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.38f),
+                        style = Stroke(
+                            width = 0.9.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f),
+                        ),
+                    )
+                }
+            }
+            TogetherParticipantProgress.UNAVAILABLE, TogetherParticipantProgress.FAILED -> {
+                Canvas(modifier = Modifier.size(7.dp)) {
+                    drawCircle(color = accent.copy(alpha = 0.45f), style = Stroke(width = 0.9.dp.toPx()))
+                    drawLine(
+                        color = accent.copy(alpha = 0.55f),
+                        start = Offset(2.dp.toPx(), size.height / 2f),
+                        end = Offset(size.width - 2.dp.toPx(), size.height / 2f),
+                        strokeWidth = 0.9.dp.toPx(),
+                    )
+                }
+            }
+            TogetherParticipantProgress.AVAILABLE, TogetherParticipantProgress.WITHDRAW_PENDING -> {
+                Canvas(modifier = Modifier.size(7.dp)) {
+                    drawCircle(color = accent.copy(alpha = 0.55f), style = Stroke(width = 0.9.dp.toPx()))
+                }
             }
         }
-        Text(text = initial, fontSize = 12.sp, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TogetherDetailBottomSheet(
+    promptTitle: String,
+    captureFormatTitle: String,
+    snapshot: TogetherProgressSnapshot,
+    myRoleText: String? = null,
+    partnerRoleText: String? = null,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "BETWEEN US",
+                    fontSize = 10.sp,
+                    letterSpacing = 1.6.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "彼此",
+                    fontSize = 20.sp,
+                    fontFamily = FontFamily.Serif,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = promptTitle,
+                    fontSize = 18.sp,
+                    fontFamily = FontFamily.Serif,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = captureFormatTitle,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SheetParticipantRow(
+                    name = snapshot.myName,
+                    progress = snapshot.myProgress,
+                    chromaHex = snapshot.myChromaHex,
+                    shotAt = snapshot.myShotAt,
+                    isRevealed = snapshot.isRevealed,
+                    roleText = myRoleText,
+                )
+                SheetParticipantRow(
+                    name = snapshot.partnerName,
+                    progress = snapshot.partnerProgress,
+                    chromaHex = snapshot.partnerChromaHex,
+                    shotAt = snapshot.partnerShotAt,
+                    isRevealed = snapshot.isRevealed,
+                    roleText = partnerRoleText,
+                )
+            }
+            val timeFmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+            val footerLeft: String?
+            val footerRight: String?
+            if (snapshot.isRevealed && snapshot.myShotAt != null && snapshot.partnerShotAt != null) {
+                val mins = abs(Duration.between(snapshot.myShotAt, snapshot.partnerShotAt).toMinutes())
+                val h = mins / 60
+                val m = mins % 60
+                footerLeft = "相隔"
+                footerRight = if (h > 0) "${h}h ${m}m" else "${m}m"
+            } else if (snapshot.finalRevealAt != null) {
+                footerLeft = "共同显影"
+                footerRight = timeFmt.format(snapshot.finalRevealAt)
+            } else {
+                footerLeft = null
+                footerRight = null
+            }
+            if (footerLeft != null && footerRight != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(text = footerLeft, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(text = footerRight, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetParticipantRow(
+    name: String,
+    progress: TogetherParticipantProgress,
+    chromaHex: String?,
+    shotAt: java.time.Instant?,
+    isRevealed: Boolean,
+    roleText: String?,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val parsed = if (progress == TogetherParticipantProgress.REVEALED) parseHexColor(chromaHex) else null
+    val statusText = if (isRevealed && shotAt != null) {
+        DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(shotAt)
+    } else {
+        when (progress) {
+            TogetherParticipantProgress.AVAILABLE, TogetherParticipantProgress.WITHDRAW_PENDING -> "等待拍摄"
+            TogetherParticipantProgress.CAPTURED, TogetherParticipantProgress.SYNCING -> "正在同步"
+            TogetherParticipantProgress.UPLOADED,
+            TogetherParticipantProgress.DEVELOPING,
+            TogetherParticipantProgress.REVEALED -> "已拍摄"
+            TogetherParticipantProgress.UNKNOWN -> "暂未同步"
+            TogetherParticipantProgress.UNAVAILABLE, TogetherParticipantProgress.FAILED -> "不可用"
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ParticipantGlyph(progress = progress, parsedChroma = parsed, animatedColor = parsed ?: accent, accent = accent)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                fontSize = 14.sp,
+                fontFamily = FontFamily.Serif,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!roleText.isNullOrBlank()) {
+                Text(
+                    text = roleText,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text(text = statusText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

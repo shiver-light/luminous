@@ -18,7 +18,8 @@ struct ContentView: View {
     @State private var showingDebugConfirmation = false
     @State private var debugAction: DebugEasterEggAction = .shutter
     #endif
-    private let refreshTimer = Timer.publish(every: 12, on: .main, in: .common).autoconnect()
+    private let refreshTimer = Timer.publish(every: 4, on: .main, in: .common).autoconnect()
+    @State private var lastAdaptivePollAt: Date = .distantPast
 
     var body: some View {
         TabView(selection: $selection) {
@@ -106,11 +107,18 @@ struct ContentView: View {
             }
             if phase == .background { cameraViewModel?.camera.stop() }
         }
-        .onReceive(refreshTimer) { _ in
-            Task {
-                await refreshStatus()
-                if selection == 1, cameraViewModel?.todayState == .pendingReveal {
-                    await cameraViewModel?.prepare()
+        .onReceive(refreshTimer) { now in
+            guard scenePhase == .active else { return }
+            let interval = TogetherCoordinator.shared.recommendedPollIntervalSeconds(now: now)
+            if interval > 0 && now.timeIntervalSince(lastAdaptivePollAt) >= interval {
+                lastAdaptivePollAt = now
+                Task {
+                    await TogetherCoordinator.shared.refreshTogetherProgress()
+                    await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
+                    await viewModel?.refresh()
+                    if selection == 1, cameraViewModel?.todayState == .pendingReveal {
+                        await cameraViewModel?.prepare()
+                    }
                 }
             }
         }
@@ -128,7 +136,8 @@ struct ContentView: View {
     @MainActor private func refreshStatus() async {
         calendarNavigation.syncWithClock()
         if TogetherCoordinator.shared.isPaired {
-            await TogetherCoordinator.shared.loadOrCreateDayContext()
+            lastAdaptivePollAt = Date()
+            await TogetherCoordinator.shared.refreshTogetherProgress()
         } else if TogetherCoordinator.shared.relationshipState == .invitationPending {
             await TogetherCoordinator.shared.refreshAll()
         }
@@ -554,69 +563,70 @@ private struct InspirationScreen: View {
         togetherPostCaptureCard
     }
 
+    @State private var showTogetherDetailSheet = false
+
     @ViewBuilder
     private var togetherPostCaptureCard: some View {
         if togetherCoordinator.isPaired,
            let ts = togetherCoordinator.togetherSession,
            (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil || togetherCoordinator.partnerPhotoData != nil) {
-            let hasPendingUpload = togetherCoordinator.syncTasks.contains {
-                $0.sessionId == ts.sessionId && $0.state != .completed && $0.state != .cancelled
-            }
-            let myIsA = ts.userAId == togetherCoordinator.cachedUserId
+            let snapshot = TogetherProgressResolver.resolve(
+                session: ts,
+                myUserId: togetherCoordinator.cachedUserId,
+                myName: togetherCoordinator.displayName,
+                partnerName: togetherCoordinator.partnerDisplayInitial,
+                localShutterConsumed: viewModel?.shutterState != nil,
+                shutterRecord: togetherCoordinator.shutterSyncRecord,
+                pendingOps: togetherCoordinator.pendingOps,
+                syncTasks: togetherCoordinator.syncTasks,
+                sessionPhotos: togetherCoordinator.sessionPhotos,
+                partnerPhotoAvailable: togetherCoordinator.partnerPhotoData != nil,
+                myChromaHex: viewModel?.todayChroma?.representativeHex,
+                partnerChromaHex: nil,
+                isStale: togetherCoordinator.lastSyncFailed
+            )
             VStack(alignment: .leading, spacing: 8) {
-                Text("BETWEEN US · 彼此协作")
-                    .font(LuminousTypography.eyebrow)
-                    .foregroundStyle(LuminousTheme.forest)
-                let serverMyShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
-                let syncRec = (togetherCoordinator.shutterSyncRecord?.dayKey == ts.sessionDate) ? togetherCoordinator.shutterSyncRecord : nil
-                let myShot: Bool = {
-                    if syncRec?.needsSync == true && syncRec?.phase == .withdrawn { return false }
-                    if syncRec?.needsSync == true && syncRec?.phase == .consumed { return true }
-                    return serverMyShot
-                }()
-                let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
                 TogetherStatusDotsView(
-                    leftInitial: togetherCoordinator.displayName,
-                    rightInitial: togetherCoordinator.partnerDisplayInitial,
-                    leftShot: myShot,
-                    rightShot: partnerShot,
-                    leftSyncing: hasPendingUpload || (syncRec?.needsSync == true),
-                    rightSyncing: false,
-                    leftChromaHex: nil,
-                    rightChromaHex: nil,
-                    accentColor: LuminousTheme.forest
+                    leftInitial: snapshot.myName,
+                    rightInitial: snapshot.partnerName,
+                    leftProgress: snapshot.myProgress,
+                    rightProgress: snapshot.partnerProgress,
+                    leftChromaHex: snapshot.myChromaHex,
+                    rightChromaHex: snapshot.partnerChromaHex,
+                    accentColor: LuminousTheme.forest,
+                    onTap: { showTogetherDetailSheet = true }
                 )
                 let isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure")
                     && togetherCoordinator.composedManifest?.dayKey == ts.sessionDate
-                if isComposedMode {
-                    EmptyView()
-                } else if let partnerData = togetherCoordinator.partnerPhotoData,
+                if !isComposedMode,
+                   snapshot.isRevealed,
+                   let partnerData = togetherCoordinator.partnerPhotoData,
                    let partnerImage = UIImage(data: partnerData) {
-                    Text("彼此 · 合作影像")
-                        .font(LuminousTypography.eyebrow)
-                        .foregroundStyle(LuminousTheme.forest)
-                        .padding(.top, 4)
                     Image(uiImage: partnerImage)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(maxWidth: .infinity)
                         .frame(height: 180)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
-                } else if myShot && partnerShot && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
-                    Text("双方已拍摄，等待显影完成后同步合作照片")
-                        .font(LuminousTypography.supporting)
-                        .foregroundStyle(LuminousTheme.muted)
-                } else if partnerShot && !myShot {
-                    Text("对方已完成今日拍摄，等待你记录")
-                        .font(LuminousTypography.supporting)
-                        .foregroundStyle(LuminousTheme.muted)
-                } else if myShot && !partnerShot {
-                    Text("等待对方完成今日拍摄")
+                        .padding(.top, 4)
+                } else if let hint = snapshot.statusHint {
+                    Text(hint)
                         .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)
                 }
             }
-            .padding(.top, 12)
+            .padding(.top, 10)
+            .sheet(isPresented: $showTogetherDetailSheet) {
+                let formatTitle = togetherCoordinator.effectiveCaptureFormat.title
+                let promptTitle = ts.myResolvedPrompt?.promptTitle ?? viewModel?.prompt?.title ?? "今日灵光"
+                TogetherDetailSheetView(
+                    promptTitle: promptTitle,
+                    captureFormatTitle: formatTitle,
+                    snapshot: snapshot,
+                    myRoleText: ts.myResolvedPrompt?.hint,
+                    partnerRoleText: nil
+                )
+            }
         }
     }
 
@@ -729,56 +739,44 @@ private struct InspirationScreen: View {
                             .font(LuminousTypography.supporting)
                             .foregroundStyle(LuminousTheme.forest)
                     }
-                    let hasPendingUpload = togetherCoordinator.syncTasks.contains {
-                        $0.sessionId == ts.sessionId && $0.state != .completed && $0.state != .cancelled
-                    }
-                    let myIsA = ts.userAId == togetherCoordinator.cachedUserId
-                    let serverMyShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
-                    let syncRec = (togetherCoordinator.shutterSyncRecord?.dayKey == ts.sessionDate) ? togetherCoordinator.shutterSyncRecord : nil
-                    let myShot: Bool = {
-                        if syncRec?.needsSync == true && syncRec?.phase == .withdrawn { return false }
-                        if syncRec?.needsSync == true && syncRec?.phase == .consumed { return true }
-                        return serverMyShot
-                    }()
-                    let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
+                    let snapshot = TogetherProgressResolver.resolve(
+                        session: ts,
+                        myUserId: togetherCoordinator.cachedUserId,
+                        myName: togetherCoordinator.displayName,
+                        partnerName: togetherCoordinator.partnerDisplayInitial,
+                        localShutterConsumed: viewModel?.shutterState != nil,
+                        shutterRecord: togetherCoordinator.shutterSyncRecord,
+                        pendingOps: togetherCoordinator.pendingOps,
+                        syncTasks: togetherCoordinator.syncTasks,
+                        sessionPhotos: togetherCoordinator.sessionPhotos,
+                        partnerPhotoAvailable: togetherCoordinator.partnerPhotoData != nil,
+                        myChromaHex: viewModel?.todayChroma?.representativeHex,
+                        partnerChromaHex: nil,
+                        isStale: togetherCoordinator.lastSyncFailed
+                    )
                     TogetherStatusDotsView(
-                        leftInitial: togetherCoordinator.displayName,
-                        rightInitial: togetherCoordinator.partnerDisplayInitial,
-                        leftShot: myShot,
-                        rightShot: partnerShot,
-                        leftSyncing: hasPendingUpload || (syncRec?.needsSync == true),
-                        rightSyncing: false,
-                        leftChromaHex: nil,
-                        rightChromaHex: nil,
-                        accentColor: LuminousTheme.forest
+                        leftInitial: snapshot.myName,
+                        rightInitial: snapshot.partnerName,
+                        leftProgress: snapshot.myProgress,
+                        rightProgress: snapshot.partnerProgress,
+                        leftChromaHex: snapshot.myChromaHex,
+                        rightChromaHex: snapshot.partnerChromaHex,
+                        accentColor: LuminousTheme.forest,
+                        onTap: { showTogetherDetailSheet = true }
                     )
                     .padding(.top, 4)
-                    if let partnerData = togetherCoordinator.partnerPhotoData,
+                    if snapshot.isRevealed,
+                       let partnerData = togetherCoordinator.partnerPhotoData,
                        let partnerImage = UIImage(data: partnerData) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("彼此 · 合作影像")
-                                .font(LuminousTypography.eyebrow)
-                                .foregroundStyle(LuminousTheme.forest)
-                            Image(uiImage: partnerImage)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 180)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
-                        .padding(.top, 8)
-                    } else if myShot && partnerShot && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
-                        Text("双方已拍摄，等待显影完成后同步合作照片")
-                            .font(LuminousTypography.supporting)
-                            .foregroundStyle(LuminousTheme.muted)
-                            .padding(.top, 4)
-                    } else if partnerShot && !myShot {
-                        Text("对方已完成今日拍摄，等待你记录")
-                            .font(LuminousTypography.supporting)
-                            .foregroundStyle(LuminousTheme.muted)
-                            .padding(.top, 4)
-                    } else if myShot && !partnerShot {
-                        Text("等待对方完成今日拍摄")
+                        Image(uiImage: partnerImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 180)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .padding(.top, 8)
+                    } else if let hint = snapshot.statusHint {
+                        Text(hint)
                             .font(LuminousTypography.supporting)
                             .foregroundStyle(LuminousTheme.muted)
                             .padding(.top, 4)

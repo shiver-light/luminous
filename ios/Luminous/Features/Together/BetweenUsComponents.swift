@@ -162,49 +162,309 @@ final class QRScannerViewController: UIViewController, AVCaptureMetadataOutputOb
 struct TogetherStatusDotsView: View {
     let leftInitial: String
     let rightInitial: String
-    let leftShot: Bool
-    let rightShot: Bool
-    let leftSyncing: Bool
-    let rightSyncing: Bool
+    let leftProgress: TogetherParticipantProgress
+    let rightProgress: TogetherParticipantProgress
     let leftChromaHex: String?
     let rightChromaHex: String?
     let accentColor: Color
+    var onTap: (() -> Void)? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        leftInitial: String,
+        rightInitial: String,
+        leftProgress: TogetherParticipantProgress,
+        rightProgress: TogetherParticipantProgress,
+        leftChromaHex: String? = nil,
+        rightChromaHex: String? = nil,
+        accentColor: Color,
+        onTap: (() -> Void)? = nil
+    ) {
+        self.leftInitial = leftInitial
+        self.rightInitial = rightInitial
+        self.leftProgress = leftProgress
+        self.rightProgress = rightProgress
+        self.leftChromaHex = leftChromaHex
+        self.rightChromaHex = rightChromaHex
+        self.accentColor = accentColor
+        self.onTap = onTap
+    }
+
+    init(
+        leftInitial: String,
+        rightInitial: String,
+        leftShot: Bool,
+        rightShot: Bool,
+        leftSyncing: Bool,
+        rightSyncing: Bool,
+        leftChromaHex: String?,
+        rightChromaHex: String?,
+        accentColor: Color,
+        onTap: (() -> Void)? = nil
+    ) {
+        self.leftInitial = leftInitial
+        self.rightInitial = rightInitial
+        self.leftProgress = leftChromaHex != nil ? .revealed : (leftSyncing ? .syncing : (leftShot ? .uploaded : .available))
+        self.rightProgress = rightChromaHex != nil ? .revealed : (rightSyncing ? .syncing : (rightShot ? .uploaded : .available))
+        self.leftChromaHex = leftChromaHex
+        self.rightChromaHex = rightChromaHex
+        self.accentColor = accentColor
+        self.onTap = onTap
+    }
 
     var body: some View {
-        HStack(spacing: 18) {
-            dotItem(initial: leftInitial, shot: leftShot, syncing: leftSyncing, chromaHex: leftChromaHex)
-            dotItem(initial: rightInitial, shot: rightShot, syncing: rightSyncing, chromaHex: rightChromaHex)
+        let content = HStack(spacing: 22) {
+            dotItem(initial: leftInitial, progress: leftProgress, chromaHex: leftChromaHex)
+            dotItem(initial: rightInitial, progress: rightProgress, chromaHex: rightChromaHex)
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+
+        if let onTap {
+            Button(action: onTap) {
+                content
+            }
+            .buttonStyle(.plain)
+        } else {
+            content
         }
     }
 
     @ViewBuilder
-    private func dotItem(initial: String, shot: Bool, syncing: Bool, chromaHex: String?) -> some View {
+    private func dotItem(initial: String, progress: TogetherParticipantProgress, chromaHex: String?) -> some View {
+        let hexColor = (progress == .revealed) ? chromaHex.flatMap(Color.init(hexString:)) : nil
         HStack(spacing: 6) {
-            if let hex = chromaHex, let color = Color(hexString: hex) {
-                Rectangle()
-                    .fill(color)
-                    .frame(width: 9, height: 9)
-            } else if syncing {
-                Circle()
-                    .trim(from: 0, to: 0.5)
-                    .fill(accentColor)
-                    .overlay(Circle().stroke(accentColor, lineWidth: 1))
-                    .frame(width: 7, height: 7)
-            } else if shot {
-                Circle()
-                    .fill(accentColor)
-                    .frame(width: 7, height: 7)
-            } else {
-                Circle()
-                    .stroke(accentColor.opacity(0.55), lineWidth: 1)
-                    .frame(width: 7, height: 7)
+            Group {
+                if let color = hexColor {
+                    Rectangle()
+                        .fill(color)
+                        .overlay(Rectangle().stroke(Color.primary.opacity(0.14), lineWidth: 0.5))
+                        .frame(width: 9, height: 9)
+                } else {
+                    switch progress {
+                    case .syncing, .captured:
+                        Canvas { ctx, size in
+                            let rect = CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)
+                            var half = Path()
+                            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                            half.move(to: center)
+                            half.addArc(
+                                center: center,
+                                radius: rect.width / 2,
+                                startAngle: .degrees(90),
+                                endAngle: .degrees(270),
+                                clockwise: false
+                            )
+                            half.closeSubpath()
+                            ctx.fill(half, with: .color(accentColor))
+                            ctx.stroke(Path(ellipseIn: rect), with: .color(accentColor), lineWidth: 0.9)
+                        }
+                        .frame(width: 7, height: 7)
+                    case .uploaded, .developing, .revealed:
+                        Circle()
+                            .fill(accentColor)
+                            .frame(width: 7, height: 7)
+                    case .unknown:
+                        Circle()
+                            .stroke(accentColor.opacity(0.38), style: StrokeStyle(lineWidth: 0.9, dash: [2, 2]))
+                            .frame(width: 7, height: 7)
+                    case .unavailable, .failed:
+                        Canvas { ctx, size in
+                            let rect = CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)
+                            ctx.stroke(Path(ellipseIn: rect), with: .color(accentColor.opacity(0.45)), lineWidth: 0.9)
+                            var dash = Path()
+                            dash.move(to: CGPoint(x: 2, y: size.height / 2))
+                            dash.addLine(to: CGPoint(x: size.width - 2, y: size.height / 2))
+                            ctx.stroke(dash, with: .color(accentColor.opacity(0.55)), lineWidth: 0.9)
+                        }
+                        .frame(width: 7, height: 7)
+                    case .available, .withdrawPending:
+                        Circle()
+                            .stroke(accentColor.opacity(0.55), lineWidth: 0.9)
+                            .frame(width: 7, height: 7)
+                    }
+                }
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: hexColor != nil ? 0.35 : 0.2), value: progress)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: chromaHex)
+
             Text(initial)
-                .font(.system(size: 12, weight: .regular, design: .serif))
+                .font(.system(size: 12.5, weight: .regular, design: .serif))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(initial) \(shot ? "已拍摄" : (syncing ? "同步中" : "尚未拍摄"))")
+        .accessibilityLabel("\(initial) \(accessibilityStateText(progress))")
+    }
+
+    private func accessibilityStateText(_ progress: TogetherParticipantProgress) -> String {
+        switch progress {
+        case .available, .withdrawPending: return "尚未拍摄"
+        case .captured, .syncing: return "正在同步"
+        case .uploaded, .developing: return "已拍摄"
+        case .revealed: return "已共同显影"
+        case .unknown: return "暂未同步"
+        case .unavailable, .failed: return "不可用"
+        }
+    }
+}
+
+struct TogetherDetailSheetView: View {
+    let promptTitle: String
+    let captureFormatTitle: String
+    let snapshot: TogetherProgressSnapshot
+    let myRoleText: String?
+    let partnerRoleText: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("BETWEEN US")
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(LuminousTheme.muted)
+                Text("彼此")
+                    .font(LuminousTypography.section)
+                    .foregroundStyle(LuminousTheme.ink)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(promptTitle)
+                    .font(.system(size: 18, weight: .regular, design: .serif))
+                    .foregroundStyle(LuminousTheme.ink)
+                Text(captureFormatTitle)
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(LuminousTheme.muted)
+            }
+
+            VStack(spacing: 14) {
+                participantRow(
+                    name: snapshot.myName,
+                    progress: snapshot.myProgress,
+                    chromaHex: snapshot.myChromaHex,
+                    shotAt: snapshot.myShotAt,
+                    roleText: myRoleText
+                )
+                participantRow(
+                    name: snapshot.partnerName,
+                    progress: snapshot.partnerProgress,
+                    chromaHex: snapshot.partnerChromaHex,
+                    shotAt: snapshot.partnerShotAt,
+                    roleText: partnerRoleText
+                )
+            }
+
+            if let footer = footerPair {
+                Divider()
+                HStack {
+                    Text(footer.0)
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.muted)
+                    Spacer()
+                    Text(footer.1)
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.ink)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, LuminousSpacing.large)
+        .padding(.top, LuminousSpacing.large)
+        .padding(.bottom, LuminousSpacing.medium)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var footerPair: (String, String)? {
+        if snapshot.isRevealed, let a = snapshot.myShotAt, let b = snapshot.partnerShotAt {
+            let diffMinutes = max(0, Int(abs(b.timeIntervalSince(a)) / 60))
+            let hours = diffMinutes / 60
+            let mins = diffMinutes % 60
+            let label = hours > 0 ? "\(hours)h \(mins)m" : "\(mins)m"
+            return ("相隔", label)
+        }
+        if let revealAt = snapshot.finalRevealAt {
+            let f = DateFormatter()
+            f.dateFormat = "HH:mm"
+            return ("共同显影", f.string(from: revealAt))
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func participantRow(
+        name: String,
+        progress: TogetherParticipantProgress,
+        chromaHex: String?,
+        shotAt: Date?,
+        roleText: String?
+    ) -> some View {
+        HStack(spacing: 10) {
+            TogetherStatusDotsView(
+                leftInitial: name,
+                rightInitial: "",
+                leftProgress: progress,
+                rightProgress: .available,
+                leftChromaHex: chromaHex,
+                accentColor: LuminousTheme.forest
+            )
+            .hidden()
+            .frame(width: 0, height: 0)
+
+            participantGlyph(progress: progress, chromaHex: chromaHex)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(.system(size: 14, weight: .regular, design: .serif))
+                    .foregroundStyle(LuminousTheme.ink)
+                    .lineLimit(1)
+                if let roleText, !roleText.isEmpty {
+                    Text(roleText)
+                        .font(.system(size: 11, design: .serif))
+                        .foregroundStyle(LuminousTheme.muted)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            Text(statusText(progress: progress, shotAt: shotAt))
+                .font(LuminousTypography.supporting)
+                .foregroundStyle(LuminousTheme.muted)
+        }
+    }
+
+    @ViewBuilder
+    private func participantGlyph(progress: TogetherParticipantProgress, chromaHex: String?) -> some View {
+        if progress == .revealed, let hex = chromaHex, let color = Color(hexString: hex) {
+            Rectangle()
+                .fill(color)
+                .overlay(Rectangle().stroke(Color.primary.opacity(0.14), lineWidth: 0.5))
+                .frame(width: 9, height: 9)
+        } else if progress == .uploaded || progress == .developing || progress == .revealed {
+            Circle().fill(LuminousTheme.forest).frame(width: 7, height: 7)
+        } else if progress == .syncing || progress == .captured {
+            Circle().stroke(LuminousTheme.forest, lineWidth: 0.9).frame(width: 7, height: 7)
+        } else if progress == .unknown {
+            Circle().stroke(LuminousTheme.muted.opacity(0.5), style: StrokeStyle(lineWidth: 0.9, dash: [2, 2])).frame(width: 7, height: 7)
+        } else {
+            Circle().stroke(LuminousTheme.forest.opacity(0.55), lineWidth: 0.9).frame(width: 7, height: 7)
+        }
+    }
+
+    private func statusText(progress: TogetherParticipantProgress, shotAt: Date?) -> String {
+        if snapshot.isRevealed, let shotAt {
+            let f = DateFormatter()
+            f.dateFormat = "HH:mm"
+            return f.string(from: shotAt)
+        }
+        switch progress {
+        case .available, .withdrawPending: return "等待拍摄"
+        case .captured, .syncing: return "正在同步"
+        case .uploaded, .developing, .revealed: return "已拍摄"
+        case .unknown: return "暂未同步"
+        case .unavailable, .failed: return "不可用"
+        }
     }
 }
 

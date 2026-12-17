@@ -124,6 +124,8 @@ private fun InspirationThemeFullContent(
             ThemeArtworkBlock(
                 theme = theme,
                 type = type,
+                mode = ThemeRenderMode.FULL,
+                animated = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
@@ -187,6 +189,8 @@ private fun InspirationThemeCompactContent(
     val isSpecial = theme.isSpecial == true
     val eyebrow = if (isSpecial) {
         "SPECIAL INSPIRATION / 特别灵光"
+    } else if (type == ThemeType.WALK) {
+        "WALK / 偶然的散步"
     } else {
         "${type.englishName} / ${type.chineseName}"
     }
@@ -201,8 +205,9 @@ private fun InspirationThemeCompactContent(
         ThemeArtworkBlock(
             theme = theme,
             type = type,
+            mode = ThemeRenderMode.COMPACT,
             cornerRadiusDp = 10f,
-            modifier = Modifier.size(80.dp),
+            modifier = if (type == ThemeType.WALK) Modifier.size(width = 84.dp, height = 63.dp) else Modifier.size(80.dp),
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -261,8 +266,9 @@ private fun InspirationThemeDetailContent(
         ThemeArtworkBlock(
             theme = theme,
             type = type,
+            mode = ThemeRenderMode.DETAIL,
             cornerRadiusDp = 8f,
-            modifier = Modifier.size(64.dp),
+            modifier = if (type == ThemeType.WALK) Modifier.size(width = 64.dp, height = 48.dp) else Modifier.size(64.dp),
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -296,6 +302,8 @@ fun ThemeArtworkBlock(
     theme: PhotoPrompt,
     type: ThemeType,
     modifier: Modifier = Modifier,
+    mode: ThemeRenderMode = ThemeRenderMode.FULL,
+    animated: Boolean = false,
     cornerRadiusDp: Float = 14f,
 ) {
     val colors = LuminousTheme.colors
@@ -304,11 +312,16 @@ fun ThemeArtworkBlock(
     }
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
     val needsBorder = type == ThemeType.COLOR || type == ThemeType.COLOR_PAIR
+    val isTransparentWalk = type == ThemeType.WALK
 
     Surface(
         modifier = modifier,
-        color = colors.paper,
-        border = if (needsBorder) BorderStroke(0.7.dp, colors.divider) else BorderStroke(0.5.dp, colors.subtleDivider),
+        color = if (isTransparentWalk) Color.Transparent else colors.paper,
+        border = when {
+            isTransparentWalk -> null
+            needsBorder -> BorderStroke(0.7.dp, colors.divider)
+            else -> BorderStroke(0.5.dp, colors.subtleDivider)
+        },
         shape = shape,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -462,6 +475,14 @@ fun ThemeArtworkBlock(
                             color = colors.ink,
                         )
                     }
+                }
+                ThemeType.WALK -> {
+                    WalkingRouteArtwork(
+                        visual = theme.visual,
+                        mode = mode,
+                        animated = animated,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         }

@@ -21,6 +21,10 @@ struct FilmLabView: View {
     @State private var zoomScale: CGFloat = 1.0
     @State private var exportedJSON: String?
     @State private var showingJSONSheet = false
+    @State private var seasonalEnabled = false
+    @State private var debugTemperatureCelsius: Double = -5.0
+    @State private var debugIncludeDefects = true
+    @State private var debugForcedDefect: ChemicalDefectType = .none
 
     private var currentProfile: FilmProfile {
         workingProfiles[selectedProfileID] ?? FilmProfileCatalog.polaroid600
@@ -42,6 +46,8 @@ struct FilmLabView: View {
                 comparisonGridSection
 
                 profileSelectorSection
+
+                seasonalLabSection
 
                 stageTogglesSection
 
@@ -321,17 +327,34 @@ struct FilmLabView: View {
         let opts = renderOptions
         let paper = includePaper
         let curSeed = seed
+        let sEnabled = seasonalEnabled
+        let sTemp = debugTemperatureCelsius
+        let sDefects = debugIncludeDefects
+        let sForced = debugForcedDefect == .none ? nil : debugForcedDefect
         let profiles = FilmProfileCatalog.allProfiles.map { workingProfiles[$0.id] ?? $0 }
 
         var results: [String: UIImage] = [:]
         for p in profiles {
+            let seasonalParams: ResolvedSeasonalRenderParameters? = sEnabled ? TemperatureDevelopmentEngine.resolve(
+                filmStockID: p.id,
+                mode: .seasonal,
+                temperatureCelsius: sTemp,
+                temperatureSource: .simulated,
+                capturedAt: Date(),
+                timezoneIdentifier: TimeZone.current.identifier,
+                developmentSeed: Int64(bitPattern: curSeed),
+                forcedDefectType: sForced,
+                includeDefects: sDefects
+            ).resolvedRenderParameters : nil
+
             let rendered = try? await Task.detached(priority: .userInitiated) {
                 let jpeg = try FilmEngine.shared.render(
                     data: data,
                     profile: p,
                     seed: curSeed,
                     options: opts,
-                    quality: .preview(maxDimension: 640, includePaper: paper)
+                    quality: .preview(maxDimension: 640, includePaper: paper),
+                    seasonalParams: seasonalParams
                 )
                 return UIImage(data: jpeg)
             }.value
@@ -351,13 +374,25 @@ struct FilmLabView: View {
         let opts = renderOptions
         let paper = includePaper
         let curSeed = seed
+        let seasonalParams: ResolvedSeasonalRenderParameters? = seasonalEnabled ? TemperatureDevelopmentEngine.resolve(
+            filmStockID: profile.id,
+            mode: .seasonal,
+            temperatureCelsius: debugTemperatureCelsius,
+            temperatureSource: .simulated,
+            capturedAt: Date(),
+            timezoneIdentifier: TimeZone.current.identifier,
+            developmentSeed: Int64(bitPattern: curSeed),
+            forcedDefectType: debugForcedDefect == .none ? nil : debugForcedDefect,
+            includeDefects: debugIncludeDefects
+        ).resolvedRenderParameters : nil
         let img = try? await Task.detached(priority: .userInitiated) {
             let jpeg = try FilmEngine.shared.render(
                 data: data,
                 profile: profile,
                 seed: curSeed,
                 options: opts,
-                quality: .preview(maxDimension: 960, includePaper: paper)
+                quality: .preview(maxDimension: 960, includePaper: paper),
+                seasonalParams: seasonalParams
             )
             return UIImage(data: jpeg)
         }.value
@@ -365,6 +400,46 @@ struct FilmLabView: View {
             detailImage = img
             comparisonImages[profile.id] = img
         }
+    }
+
+    private var seasonalLabSection: some View {
+        let presets: [Double] = [-15, -5, 0, 5, 10, 15, 18, 22, 25, 28, 32, 35, 40, 45]
+        return VStack(alignment: .leading, spacing: 10) {
+            Toggle("启用季节显影预览", isOn: $seasonalEnabled)
+                .onChange(of: seasonalEnabled) { _, _ in Task { await renderAll() } }
+
+            if seasonalEnabled {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(presets, id: \.self) { temp in
+                            let selected = Int(debugTemperatureCelsius.rounded()) == Int(temp)
+                            Button("\(Int(temp))°C") {
+                                debugTemperatureCelsius = temp
+                                Task { await renderAll() }
+                            }
+                            .font(.caption.monospacedDigit())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(selected ? LuminousTheme.forest : LuminousTheme.surface)
+                            .foregroundStyle(selected ? LuminousTheme.onPrimary : LuminousTheme.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                    }
+                }
+
+                Toggle("启用化学缺陷", isOn: $debugIncludeDefects)
+                    .onChange(of: debugIncludeDefects) { _, _ in Task { await renderAll() } }
+
+                Picker("指定缺陷", selection: $debugForcedDefect) {
+                    ForEach(ChemicalDefectType.allCases, id: \.self) { kind in
+                        Text(kind.rawValue).tag(kind)
+                    }
+                }
+                .onChange(of: debugForcedDefect) { _, _ in Task { await renderAll() } }
+            }
+        }
+        .padding(12)
+        .background(LuminousTheme.surface, in: RoundedRectangle(cornerRadius: 10))
     }
 
     static func makeSamplePhotoData() -> Data {
