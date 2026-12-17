@@ -141,29 +141,55 @@ func (m *memPhotoSyncStore) ListSessionPhotos(_ context.Context, sessionID, user
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var out []photosync.SharedPhotoRecord
+	var rows []photosync.SharedPhotoRecord
 	for _, p := range m.photos {
 		if p.SessionID == sessionID && p.Status != "deleted" {
-			cp := p
-			cp.Status = photosync.EffectiveStatus(cp, now)
-			out = append(out, cp)
+			rows = append(rows, p)
 		}
 	}
+	meta := &photosync.SessionRevealMeta{
+		UserAID:   ses.UserAID,
+		UserBID:   ses.UserBID,
+		UserAShot: ses.UserAShotAt != nil,
+		UserBShot: ses.UserBShotAt != nil,
+		Status:    ses.Status,
+	}
+	out, _, _ := photosync.ApplyMutualRevealStatus(rows, meta, userID, now)
 	return out, nil
 }
 
 func (m *memPhotoSyncStore) GetPhotoForUser(_ context.Context, photoID, userID string, now time.Time) (photosync.SharedPhotoRecord, error) {
 	m.mu.Lock()
 	p, ok := m.photos[photoID]
-	m.mu.Unlock()
 	if !ok {
+		m.mu.Unlock()
 		return photosync.SharedPhotoRecord{}, photosync.ErrPhotoNotFound
 	}
+	var sessionRows []photosync.SharedPhotoRecord
+	for _, row := range m.photos {
+		if row.SessionID == p.SessionID && row.Status != "deleted" {
+			sessionRows = append(sessionRows, row)
+		}
+	}
+	m.mu.Unlock()
 	m.sessions.mu.Lock()
 	ses, ok := m.sessions.sessions[p.SessionID]
 	m.sessions.mu.Unlock()
 	if !ok || (ses.UserAID != userID && ses.UserBID != userID) {
 		return photosync.SharedPhotoRecord{}, photosync.ErrPhotoNotFound
+	}
+	meta := &photosync.SessionRevealMeta{
+		UserAID:   ses.UserAID,
+		UserBID:   ses.UserBID,
+		UserAShot: ses.UserAShotAt != nil,
+		UserBShot: ses.UserBShotAt != nil,
+		Status:    ses.Status,
+	}
+	resolved, _, _ := photosync.ApplyMutualRevealStatus(sessionRows, meta, userID, now)
+	for _, item := range resolved {
+		if item.ID == photoID {
+			return item, nil
+		}
 	}
 	p.Status = photosync.EffectiveStatus(p, now)
 	return p, nil
@@ -186,10 +212,12 @@ func (m *memPhotoSyncStore) PurgeExpiredPhotos(_ context.Context, now time.Time)
 func TestPhase5PhotoSyncUploadIdempotencyAndDevelopingGate(t *testing.T) {
 	cfg := config.Default()
 	cfg.Environment = "test"
+	nowVar := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	nowFn := func() time.Time { return nowVar }
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	h := health.NewHandler("luminous", stubChecker{}, logger)
-	v := version.NewHandler("luminous", "0.1.0", NowUTC)
-	tokens := auth.NewTokenManager("test-secret-key-32-chars-minimum!", 15*time.Minute, NowUTC)
+	v := version.NewHandler("luminous", "0.1.0", nowFn)
+	tokens := auth.NewTokenManager("test-secret-key-32-chars-minimum!", 2*time.Hour, nowFn)
 	authStore := newMemAuthStore()
 	pairingStore := newMemPairingStore()
 	sessionStore := newMemSessionStore(pairingStore)
@@ -201,10 +229,10 @@ func TestPhase5PhotoSyncUploadIdempotencyAndDevelopingGate(t *testing.T) {
 
 	router := NewRouter(
 		cfg, logger, h, v,
-		auth.NewHandler(authStore, tokens, 30*24*time.Hour, 5*time.Minute, NowUTC),
-		pairing.NewHandler(pairingStore, 24*time.Hour, NowUTC),
-		session.NewHandler(sessionStore, NowUTC),
-		photosync.NewHandler(photoSyncStore, blobStore, 25<<20, NowUTC),
+		auth.NewHandler(authStore, tokens, 30*24*time.Hour, 5*time.Minute, nowFn),
+		pairing.NewHandler(pairingStore, 24*time.Hour, nowFn),
+		session.NewHandler(sessionStore, nowFn),
+		photosync.NewHandler(photoSyncStore, blobStore, 25<<20, nowFn),
 		nil,
 		nil,
 		nil,
@@ -239,6 +267,9 @@ func TestPhase5PhotoSyncUploadIdempotencyAndDevelopingGate(t *testing.T) {
 		"promptId": "half_001", "promptTitle": "距离", "promptType": "poetry", "captureFormat": "halfFrame",
 	}, tokenA)
 	sessionID := ses["data"].(map[string]any)["sessionId"].(string)
+	if c, b := doJSON(t, router, http.MethodPost, "/api/v1/sessions/"+sessionID+"/join", map[string]string{"localDate": "2026-12-16"}, tokenB); c != http.StatusOK {
+		t.Fatalf("join failed status=%d body=%v", c, b)
+	}
 
 	// Issue upload ticket for A
 	code, ticketRes := doJSON(t, router, http.MethodPost, "/api/v1/photos/upload-ticket", map[string]string{"sessionId": sessionID}, tokenA)
@@ -311,6 +342,13 @@ func TestPhase5PhotoSyncUploadIdempotencyAndDevelopingGate(t *testing.T) {
 		t.Fatalf("upload B status=%d", putBRec.Code)
 	}
 
+	if c, b := doJSON(t, router, http.MethodPost, "/api/v1/sessions/"+sessionID+"/shoot", map[string]string{"localDate": "2026-12-16"}, tokenA); c != http.StatusOK {
+		t.Fatalf("shootA failed status=%d body=%v", c, b)
+	}
+	if c, b := doJSON(t, router, http.MethodPost, "/api/v1/sessions/"+sessionID+"/shoot", map[string]string{"localDate": "2026-12-16"}, tokenB); c != http.StatusOK {
+		t.Fatalf("shootB failed status=%d body=%v", c, b)
+	}
+
 	code, listRes2 := doJSON(t, router, http.MethodGet, "/api/v1/sessions/"+sessionID+"/photos", nil, tokenA)
 	if code != http.StatusOK {
 		t.Fatalf("list photos 2 status=%d", code)
@@ -320,13 +358,27 @@ func TestPhase5PhotoSyncUploadIdempotencyAndDevelopingGate(t *testing.T) {
 		m := item.(map[string]any)
 		if m["halfFrameSlot"] == "right" {
 			photoBID = m["photoId"].(string)
+			if m["downloadAllowed"] != false {
+				t.Fatalf("expected mutual reveal gate to block partner download before max(revealAt)")
+			}
 		}
 	}
+	// Before max(revealAtA, revealAtB), A still cannot download B's photo
+	dlBPreReq := httptest.NewRequest(http.MethodGet, "/api/v1/photos/"+photoBID+"/download", nil)
+	dlBPreReq.Header.Set("Authorization", "Bearer "+tokenA)
+	dlBPreRec := httptest.NewRecorder()
+	router.ServeHTTP(dlBPreRec, dlBPreReq)
+	if dlBPreRec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 before mutual reveal time, got %d", dlBPreRec.Code)
+	}
+
+	// Advance clock past 1 hour so both photos are mutually revealed
+	nowVar = nowVar.Add(61 * time.Minute)
 	dlBReq := httptest.NewRequest(http.MethodGet, "/api/v1/photos/"+photoBID+"/download", nil)
 	dlBReq.Header.Set("Authorization", "Bearer "+tokenA)
 	dlBRec := httptest.NewRecorder()
 	router.ServeHTTP(dlBRec, dlBReq)
 	if dlBRec.Code != http.StatusOK || !bytes.Equal(dlBRec.Body.Bytes(), cipherB) {
-		t.Fatalf("expected 200 and matching ciphertext, got %d", dlBRec.Code)
+		t.Fatalf("expected 200 and matching ciphertext after mutual reveal, got %d", dlBRec.Code)
 	}
 }

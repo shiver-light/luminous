@@ -20,6 +20,17 @@ type TogetherCandidateBundle struct {
 	UserB  []PromptCandidate `json:"userB,omitempty"`
 }
 
+type TogetherParticipantServerStatus struct {
+	ShutterConsumed bool `json:"shutterConsumed"`
+	PhotoUploaded   bool `json:"photoUploaded"`
+	CaptureFailed   bool `json:"captureFailed"`
+}
+
+type TogetherRevealServerStatus struct {
+	Ready         bool    `json:"ready"`
+	FinalRevealAt *string `json:"finalRevealAt,omitempty"`
+}
+
 type TogetherSessionView struct {
 	SessionID          string            `json:"sessionId"`
 	PairingID          string            `json:"pairingId"`
@@ -54,9 +65,12 @@ type TogetherSessionView struct {
 	MyResolvedPrompt   *PromptCandidate  `json:"myResolvedPrompt"`
 	ConflictResolvedBy *string           `json:"conflictResolvedBy"`
 	DeciderTurn        string            `json:"deciderTurn"`
-	UserAShotAt        *string           `json:"userAShotAt"`
-	UserBShotAt        *string           `json:"userBShotAt"`
-	CompletedAt        *string           `json:"completedAt"`
+	UserAShotAt        *string                          `json:"userAShotAt"`
+	UserBShotAt        *string                          `json:"userBShotAt"`
+	CompletedAt        *string                          `json:"completedAt"`
+	MyStatus           *TogetherParticipantServerStatus `json:"myStatus,omitempty"`
+	PartnerStatus      *TogetherParticipantServerStatus `json:"partnerStatus,omitempty"`
+	RevealStatus       *TogetherRevealServerStatus      `json:"revealStatus,omitempty"`
 }
 
 type TogetherCreateInput struct {
@@ -123,6 +137,10 @@ type togetherSessionRecord struct {
 	ConflictResolvedBy *string
 	UserAShotAt        *time.Time
 	UserBShotAt        *time.Time
+	UserAShootOpID     *string
+	UserBShootOpID     *string
+	UserACaptureFailed bool
+	UserBCaptureFailed bool
 	UserAWithdrewAt    *time.Time
 	UserBWithdrewAt    *time.Time
 	CancelledAt        *time.Time
@@ -532,15 +550,79 @@ func (h *TogetherHandler) WithdrawSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": rec.viewForUser(userID, cadence.DeciderTurn), "requestId": middleware.GetRequestID(c)})
 }
 
+func (h *TogetherHandler) enrichViewProgress(ctx context.Context, view *TogetherSessionView, userID string, now time.Time) {
+	if view == nil || h.svc.db == nil {
+		return
+	}
+	var photos []struct {
+		UploaderUserID string    `gorm:"column:uploader_user_id"`
+		RevealAt       time.Time `gorm:"column:reveal_at"`
+		ExpiresAt      time.Time `gorm:"column:expires_at"`
+		Status         string    `gorm:"column:status"`
+	}
+	if err := h.svc.db.WithContext(ctx).
+		Table("shared_photos").
+		Select("uploader_user_id, reveal_at, expires_at, status").
+		Where("session_id = ? AND status <> ?", view.SessionID, "deleted").
+		Find(&photos).Error; err != nil {
+		return
+	}
+	var aUploaded, bUploaded bool
+	var maxReveal time.Time
+	hasReveal := false
+	for _, p := range photos {
+		if p.Status == "expired" || !p.ExpiresAt.After(now) {
+			continue
+		}
+		if p.UploaderUserID == view.UserAID {
+			aUploaded = true
+		} else if p.UploaderUserID == view.UserBID {
+			bUploaded = true
+		}
+		if !hasReveal || p.RevealAt.After(maxReveal) {
+			maxReveal = p.RevealAt
+			hasReveal = true
+		}
+	}
+	isA := userID == view.UserAID
+	if view.MyStatus != nil {
+		if isA {
+			view.MyStatus.PhotoUploaded = aUploaded
+		} else {
+			view.MyStatus.PhotoUploaded = bUploaded
+		}
+	}
+	if view.PartnerStatus != nil {
+		if isA {
+			view.PartnerStatus.PhotoUploaded = bUploaded
+		} else {
+			view.PartnerStatus.PhotoUploaded = aUploaded
+		}
+	}
+	if aUploaded && bUploaded && view.UserAShotAt != nil && view.UserBShotAt != nil && hasReveal {
+		finalStr := maxReveal.UTC().Format(time.RFC3339)
+		ready := view.Status != StatusExpired && view.Status != StatusCancelled && !maxReveal.After(now)
+		view.RevealStatus = &TogetherRevealServerStatus{
+			Ready:         ready,
+			FinalRevealAt: &finalStr,
+		}
+	} else {
+		view.RevealStatus = &TogetherRevealServerStatus{Ready: false}
+	}
+}
+
 func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	userID := middleware.GetAuthUserID(c)
 	now := h.svc.now().UTC()
+	var shootReq struct {
+		CaptureFormat string `json:"captureFormat"`
+		OperationID   string `json:"operationId"`
+		CaptureFailed bool   `json:"captureFailed"`
+	}
+	_ = c.ShouldBindJSON(&shootReq)
+	opID := strings.TrimSpace(shootReq.OperationID)
 	if h.svc.db != nil {
-		var shootReq struct {
-			CaptureFormat string `json:"captureFormat"`
-		}
-		_ = c.ShouldBindJSON(&shootReq)
-		rec, pref, errStatus, errMsg, err := h.svc.shootTogetherDB(c.Request.Context(), c.Param("id"), userID, strings.TrimSpace(shootReq.CaptureFormat), now)
+		rec, pref, errStatus, errMsg, err := h.svc.shootTogetherDB(c.Request.Context(), c.Param("id"), userID, strings.TrimSpace(shootReq.CaptureFormat), opID, shootReq.CaptureFailed, now)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "shoot_failed", "requestId": middleware.GetRequestID(c)})
 			return
@@ -551,6 +633,7 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 		}
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
+		h.enrichViewProgress(c.Request.Context(), &view, userID, now)
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -572,16 +655,42 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	}
 	if userID == rec.UserAID {
 		if rec.UserAShotAt != nil {
+			if opID != "" && rec.UserAShootOpID != nil && *rec.UserAShootOpID == opID {
+				cadence := h.svc.ensureCadenceLocked(rec.PairingID)
+				pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+				view := rec.viewForUser(userID, cadence.DeciderTurn)
+				view.RoleTurn = pref.RoleTurn
+				c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+				return
+			}
 			c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": ErrAlreadyShot.Error(), "requestId": middleware.GetRequestID(c)})
 			return
 		}
 		rec.UserAShotAt = &now
+		if opID != "" {
+			opCopy := opID
+			rec.UserAShootOpID = &opCopy
+		}
+		rec.UserACaptureFailed = shootReq.CaptureFailed
 	} else {
 		if rec.UserBShotAt != nil {
+			if opID != "" && rec.UserBShootOpID != nil && *rec.UserBShootOpID == opID {
+				cadence := h.svc.ensureCadenceLocked(rec.PairingID)
+				pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+				view := rec.viewForUser(userID, cadence.DeciderTurn)
+				view.RoleTurn = pref.RoleTurn
+				c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+				return
+			}
 			c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": ErrAlreadyShot.Error(), "requestId": middleware.GetRequestID(c)})
 			return
 		}
 		rec.UserBShotAt = &now
+		if opID != "" {
+			opCopy := opID
+			rec.UserBShootOpID = &opCopy
+		}
+		rec.UserBCaptureFailed = shootReq.CaptureFailed
 	}
 	cadence := h.svc.ensureCadenceLocked(rec.PairingID)
 	if rec.UserAShotAt != nil && rec.UserBShotAt != nil {
@@ -618,8 +727,13 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 func (h *TogetherHandler) ResetTogetherShutter(c *gin.Context) {
 	userID := middleware.GetAuthUserID(c)
 	now := h.svc.now().UTC()
+	var resetReq struct {
+		OperationID      string `json:"operationId"`
+		ExpectedRevision int64  `json:"expectedRevision"`
+	}
+	_ = c.ShouldBindJSON(&resetReq)
 	if h.svc.db != nil {
-		rec, pref, errStatus, errMsg, err := h.svc.resetTogetherShutterDB(c.Request.Context(), c.Param("id"), userID, now)
+		rec, pref, errStatus, errMsg, err := h.svc.resetTogetherShutterDB(c.Request.Context(), c.Param("id"), userID, resetReq.ExpectedRevision, now)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "reset_shutter_failed", "requestId": middleware.GetRequestID(c)})
 			return
@@ -630,6 +744,7 @@ func (h *TogetherHandler) ResetTogetherShutter(c *gin.Context) {
 		}
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
+		h.enrichViewProgress(c.Request.Context(), &view, userID, now)
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -640,10 +755,29 @@ func (h *TogetherHandler) ResetTogetherShutter(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "session_not_found", "requestId": middleware.GetRequestID(c)})
 		return
 	}
+	myShot := rec.UserAShotAt != nil
+	if userID == rec.UserBID {
+		myShot = rec.UserBShotAt != nil
+	}
+	if resetReq.ExpectedRevision > 0 && rec.Revision > resetReq.ExpectedRevision && myShot {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "stale_reset_request", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	if !myShot {
+		pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
 	if userID == rec.UserAID {
 		rec.UserAShotAt = nil
+		rec.UserAShootOpID = nil
+		rec.UserACaptureFailed = false
 	} else {
 		rec.UserBShotAt = nil
+		rec.UserBShootOpID = nil
+		rec.UserBCaptureFailed = false
 	}
 	rec.CompletedAt = nil
 	if rec.UserAShotAt != nil || rec.UserBShotAt != nil {
@@ -844,6 +978,7 @@ func (h *TogetherHandler) GetOrCreateDayContext(c *gin.Context) {
 		}
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
+		h.enrichViewProgress(c.Request.Context(), &view, userID, now)
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -1204,6 +1339,14 @@ func (r *togetherSessionRecord) viewForUser(userID, deciderTurn string) Together
 	if life == "" {
 		life = LifecycleAvailable
 	}
+	myStatus := &TogetherParticipantServerStatus{
+		ShutterConsumed: (isA && r.UserAShotAt != nil) || (!isA && r.UserBShotAt != nil),
+		CaptureFailed:   (isA && r.UserACaptureFailed) || (!isA && r.UserBCaptureFailed),
+	}
+	partnerStatus := &TogetherParticipantServerStatus{
+		ShutterConsumed: (isA && r.UserBShotAt != nil) || (!isA && r.UserAShotAt != nil),
+		CaptureFailed:   (isA && r.UserBCaptureFailed) || (!isA && r.UserACaptureFailed),
+	}
 	return TogetherSessionView{
 		SessionID:          r.SessionID,
 		PairingID:          r.PairingID,
@@ -1239,5 +1382,8 @@ func (r *togetherSessionRecord) viewForUser(userID, deciderTurn string) Together
 		UserAShotAt:        userAShotStr,
 		UserBShotAt:        userBShotStr,
 		CompletedAt:        completedAtStr,
+		MyStatus:           myStatus,
+		PartnerStatus:      partnerStatus,
+		RevealStatus:       &TogetherRevealServerStatus{Ready: false},
 	}
 }

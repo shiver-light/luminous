@@ -104,7 +104,7 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 
 	now := h.now().UTC()
 	if existing, err := h.store.FindByIdempotencyKey(c.Request.Context(), userID, idempotencyKey); err == nil && existing != nil {
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": serializePhoto(*existing, now), "requestId": middleware.GetRequestID(c)})
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": serializePhoto(*existing, userID, now), "requestId": middleware.GetRequestID(c)})
 		return
 	}
 
@@ -142,9 +142,27 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 	}
 
 	revealAt := now
-	if rawDelay := strings.TrimSpace(c.GetHeader("X-Reveal-Delay-Seconds")); rawDelay != "" {
+	if rawRevealAt := strings.TrimSpace(c.GetHeader("X-Reveal-At")); rawRevealAt != "" {
+		if parsed, err := time.Parse(time.RFC3339, rawRevealAt); err == nil {
+			parsedUTC := parsed.UTC()
+			minAllowed := now.Add(-7 * 24 * time.Hour)
+			maxAllowed := now.Add(7 * 24 * time.Hour)
+			if !parsedUTC.Before(minAllowed) && !parsedUTC.After(maxAllowed) {
+				revealAt = parsedUTC
+			}
+		}
+	} else if rawDelay := strings.TrimSpace(c.GetHeader("X-Reveal-Delay-Seconds")); rawDelay != "" {
+		baseTime := now
+		if rawCapturedAt := strings.TrimSpace(c.GetHeader("X-Captured-At")); rawCapturedAt != "" {
+			if captured, err := time.Parse(time.RFC3339, rawCapturedAt); err == nil {
+				capturedUTC := captured.UTC()
+				if !capturedUTC.Before(now.Add(-7*24*time.Hour)) && !capturedUTC.After(now) {
+					baseTime = capturedUTC
+				}
+			}
+		}
 		if sec, err := strconv.ParseInt(rawDelay, 10, 64); err == nil && sec > 0 && sec <= 7*24*3600 {
-			revealAt = now.Add(time.Duration(sec) * time.Second)
+			revealAt = baseTime.Add(time.Duration(sec) * time.Second)
 		}
 	}
 
@@ -166,12 +184,13 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": err.Error(), "requestId": middleware.GetRequestID(c)})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": serializePhoto(rec, now), "requestId": middleware.GetRequestID(c)})
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": serializePhoto(rec, userID, now), "requestId": middleware.GetRequestID(c)})
 }
 
 func (h *Handler) ListSessionPhotos(c *gin.Context) {
 	now := h.now().UTC()
-	rows, err := h.store.ListSessionPhotos(c.Request.Context(), strings.TrimSpace(c.Param("id")), middleware.GetAuthUserID(c), now)
+	viewerUserID := middleware.GetAuthUserID(c)
+	rows, err := h.store.ListSessionPhotos(c.Request.Context(), strings.TrimSpace(c.Param("id")), viewerUserID, now)
 	if err != nil {
 		if errors.Is(err, ErrSessionNotAccessible) {
 			c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "session_not_found_or_inaccessible", "requestId": middleware.GetRequestID(c)})
@@ -182,7 +201,7 @@ func (h *Handler) ListSessionPhotos(c *gin.Context) {
 	}
 	items := make([]gin.H, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, serializePhoto(r, now))
+		items = append(items, serializePhoto(r, viewerUserID, now))
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": items, "requestId": middleware.GetRequestID(c)})
 }
@@ -222,8 +241,31 @@ func (h *Handler) DownloadPhoto(c *gin.Context) {
 	_, _ = io.Copy(c.Writer, rc)
 }
 
-func serializePhoto(rec SharedPhotoRecord, now time.Time) gin.H {
-	effective := EffectiveStatus(rec, now)
+func serializePhoto(rec SharedPhotoRecord, viewerUserID string, now time.Time) gin.H {
+	effective := rec.Status
+	if effective == "" {
+		effective = EffectiveStatus(rec, now)
+	}
+	isPartnerLocked := rec.UploaderUserID != viewerUserID && effective != "revealed"
+	if isPartnerLocked {
+		return gin.H{
+			"photoId":         rec.ID,
+			"sessionId":       rec.SessionID,
+			"pairingId":       rec.PairingID,
+			"uploaderUserId":  rec.UploaderUserID,
+			"sizeBytes":       rec.SizeBytes,
+			"contentSha256":   "",
+			"encryptionAlg":   rec.EncryptionAlg,
+			"encryptionNonce": "",
+			"halfFrameSlot":   rec.HalfFrameSlot,
+			"renderMeta":      nil,
+			"status":          effective,
+			"downloadAllowed": false,
+			"revealAt":        rec.RevealAt.UTC().Format(time.RFC3339),
+			"expiresAt":       rec.ExpiresAt.UTC().Format(time.RFC3339),
+			"createdAt":       rec.CreatedAt.UTC().Format(time.RFC3339),
+		}
+	}
 	return gin.H{
 		"photoId":         rec.ID,
 		"sessionId":       rec.SessionID,

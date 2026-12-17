@@ -79,9 +79,18 @@ type Store interface {
 	PurgeExpiredPhotos(ctx context.Context, now time.Time) (int64, error)
 }
 
+type SessionRevealMeta struct {
+	UserAID   string
+	UserBID   string
+	UserAShot bool
+	UserBShot bool
+	Status    string
+}
+
 type GormStore struct {
 	db               *gorm.DB
 	togetherResolver func(sessionID, userID string) (string, bool, bool)
+	metaResolver     func(sessionID string) (SessionRevealMeta, bool)
 }
 
 func NewGormStore(db *gorm.DB) *GormStore {
@@ -90,6 +99,10 @@ func NewGormStore(db *gorm.DB) *GormStore {
 
 func (s *GormStore) SetTogetherResolver(fn func(sessionID, userID string) (string, bool, bool)) {
 	s.togetherResolver = fn
+}
+
+func (s *GormStore) SetMetaResolver(fn func(sessionID string) (SessionRevealMeta, bool)) {
+	s.metaResolver = fn
 }
 
 func (s *GormStore) resolveSessionAccess(ctx context.Context, sessionID, userID string) (string, bool, error) {
@@ -233,9 +246,46 @@ func (s *GormStore) CompleteUpload(ctx context.Context, input CompleteUploadInpu
 			ExpiresAt:       input.ExpiresAt,
 			CreatedAt:       input.Now,
 		}
-		return tx.Create(&out).Error
+		if err := tx.Create(&out).Error; err != nil {
+			return err
+		}
+		_ = tx.Exec(
+			"UPDATE shared_sessions SET revision = revision + 1, updated_at = ? WHERE id = ?",
+			input.Now, ticket.SessionID,
+		).Error
+		return nil
 	})
 	return out, err
+}
+
+func (s *GormStore) loadSessionRevealMeta(ctx context.Context, sessionID string) *SessionRevealMeta {
+	if s.metaResolver != nil {
+		if m, ok := s.metaResolver(sessionID); ok {
+			return &m
+		}
+	}
+	var row struct {
+		UserAID   string     `gorm:"column:user_a_id"`
+		UserBID   string     `gorm:"column:user_b_id"`
+		UserAShot *time.Time `gorm:"column:user_a_shot_at"`
+		UserBShot *time.Time `gorm:"column:user_b_shot_at"`
+		Status    string     `gorm:"column:status"`
+	}
+	err := s.db.WithContext(ctx).
+		Table("shared_sessions").
+		Select("user_a_id, user_b_id, user_a_shot_at, user_b_shot_at, status").
+		Where("id = ?", sessionID).
+		First(&row).Error
+	if err != nil {
+		return nil
+	}
+	return &SessionRevealMeta{
+		UserAID:   row.UserAID,
+		UserBID:   row.UserBID,
+		UserAShot: row.UserAShot != nil,
+		UserBShot: row.UserBShot != nil,
+		Status:    row.Status,
+	}
 }
 
 func (s *GormStore) ListSessionPhotos(ctx context.Context, sessionID, userID string, now time.Time) ([]SharedPhotoRecord, error) {
@@ -250,9 +300,8 @@ func (s *GormStore) ListSessionPhotos(ctx context.Context, sessionID, userID str
 		Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	for i := range rows {
-		rows[i].Status = EffectiveStatus(rows[i], now)
-	}
+	meta := s.loadSessionRevealMeta(ctx, sessionID)
+	rows, _, _ = ApplyMutualRevealStatus(rows, meta, userID, now)
 	return rows, nil
 }
 
@@ -270,8 +319,92 @@ func (s *GormStore) GetPhotoForUser(ctx context.Context, photoID, userID string,
 		return SharedPhotoRecord{}, ErrPhotoNotFound
 	}
 
+	var sessionRows []SharedPhotoRecord
+	if err := s.db.WithContext(ctx).
+		Where("session_id = ? AND status <> ?", rec.SessionID, "deleted").
+		Find(&sessionRows).Error; err != nil {
+		return SharedPhotoRecord{}, err
+	}
+	meta := s.loadSessionRevealMeta(ctx, rec.SessionID)
+	resolved, _, _ := ApplyMutualRevealStatus(sessionRows, meta, userID, now)
+	for _, item := range resolved {
+		if item.ID == rec.ID {
+			return item, nil
+		}
+	}
 	rec.Status = EffectiveStatus(rec, now)
 	return rec, nil
+}
+
+// ApplyMutualRevealStatus enforces that partner photos remain developing until both participants
+// have shot, uploaded valid photos, and server time has reached max(userA.RevealAt, userB.RevealAt).
+func ApplyMutualRevealStatus(
+	rows []SharedPhotoRecord,
+	meta *SessionRevealMeta,
+	viewerUserID string,
+	now time.Time,
+) ([]SharedPhotoRecord, *time.Time, bool) {
+	if meta == nil {
+		out := make([]SharedPhotoRecord, len(rows))
+		for i, r := range rows {
+			r.Status = EffectiveStatus(r, now)
+			out[i] = r
+		}
+		return out, nil, false
+	}
+
+	var userAHasPhoto, userBHasPhoto bool
+	var maxRevealAt time.Time
+	hasRevealTime := false
+
+	for _, r := range rows {
+		eff := EffectiveStatus(r, now)
+		if eff == "deleted" || eff == "expired" {
+			continue
+		}
+		if r.UploaderUserID == meta.UserAID {
+			userAHasPhoto = true
+		} else if r.UploaderUserID == meta.UserBID {
+			userBHasPhoto = true
+		}
+		if !hasRevealTime || r.RevealAt.After(maxRevealAt) {
+			maxRevealAt = r.RevealAt
+			hasRevealTime = true
+		}
+	}
+
+	bothShot := meta.UserAShot && meta.UserBShot
+	bothUploaded := userAHasPhoto && userBHasPhoto
+	sessionValid := meta.Status != session.StatusExpired && meta.Status != session.StatusCancelled
+	mutualReady := sessionValid && bothShot && bothUploaded && hasRevealTime && !maxRevealAt.After(now)
+
+	var finalRevealPtr *time.Time
+	if bothUploaded && hasRevealTime {
+		t := maxRevealAt.UTC()
+		finalRevealPtr = &t
+	}
+
+	out := make([]SharedPhotoRecord, len(rows))
+	for i, r := range rows {
+		base := EffectiveStatus(r, now)
+		if base == "deleted" || base == "expired" {
+			r.Status = base
+		} else if r.UploaderUserID == viewerUserID {
+			r.Status = base
+		} else if mutualReady {
+			r.Status = "revealed"
+			if finalRevealPtr != nil {
+				r.RevealAt = *finalRevealPtr
+			}
+		} else {
+			r.Status = "developing"
+			if finalRevealPtr != nil {
+				r.RevealAt = *finalRevealPtr
+			}
+		}
+		out[i] = r
+	}
+	return out, finalRevealPtr, mutualReady
 }
 
 func (s *GormStore) PurgeExpiredPhotos(ctx context.Context, now time.Time) (int64, error) {

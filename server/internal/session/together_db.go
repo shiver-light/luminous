@@ -70,9 +70,13 @@ type sharedSessionFullDB struct {
 	AssignmentsJSON   []byte     `gorm:"column:assignments_json;type:jsonb"`
 	RoleTurn          string     `gorm:"column:role_turn"`
 	RoleRotated       bool       `gorm:"column:role_rotated"`
-	UserAShotAt       *time.Time `gorm:"column:user_a_shot_at"`
-	UserBShotAt       *time.Time `gorm:"column:user_b_shot_at"`
-	CancelledAt       *time.Time `gorm:"column:cancelled_at"`
+	UserAShotAt        *time.Time `gorm:"column:user_a_shot_at"`
+	UserBShotAt        *time.Time `gorm:"column:user_b_shot_at"`
+	UserAShootOpID     *string    `gorm:"column:user_a_shoot_op_id"`
+	UserBShootOpID     *string    `gorm:"column:user_b_shoot_op_id"`
+	UserACaptureFailed bool       `gorm:"column:user_a_capture_failed"`
+	UserBCaptureFailed bool       `gorm:"column:user_b_capture_failed"`
+	CancelledAt        *time.Time `gorm:"column:cancelled_at"`
 	CompletedAt       *time.Time `gorm:"column:completed_at"`
 	CreatedAt         time.Time  `gorm:"column:created_at"`
 	UpdatedAt         time.Time  `gorm:"column:updated_at"`
@@ -555,7 +559,8 @@ func needsRoleRotation(row sharedSessionFullDB, prompt *PromptCandidate) bool {
 
 func (s *TogetherService) shootTogetherDB(
 	ctx context.Context,
-	sessionID, userID, requestedFormat string,
+	sessionID, userID, requestedFormat, operationID string,
+	captureFailed bool,
 	now time.Time,
 ) (*togetherSessionRecord, TogetherPreferences, int, string, error) {
 	var out *togetherSessionRecord
@@ -628,19 +633,52 @@ func (s *TogetherService) shootTogetherDB(
 		}
 		if userID == row.UserAID {
 			if row.UserAShotAt != nil {
-				// Idempotent: return current session cleanly if already shot? No, tests expect 409 ErrAlreadyShot or check!
+				if operationID != "" && row.UserAShootOpID != nil && *row.UserAShootOpID == operationID {
+					var pRow togetherPreferencesDB
+					_ = tx.Where("pairing_id = ?", row.PairingID).First(&pRow).Error
+					out = row.toRecord()
+					pref = TogetherPreferences{
+						InspirationMode: pRow.InspirationMode,
+						CaptureFormat:   pRow.CaptureFormat,
+						RoleTurn:        row.RoleTurn,
+						NextRoleTurn:    pRow.NextRoleTurn,
+					}
+					return nil
+				}
 				errStatus = 409
 				errMsg = ErrAlreadyShot.Error()
 				return nil
 			}
 			row.UserAShotAt = &now
+			if operationID != "" {
+				opCopy := operationID
+				row.UserAShootOpID = &opCopy
+			}
+			row.UserACaptureFailed = captureFailed
 		} else {
 			if row.UserBShotAt != nil {
+				if operationID != "" && row.UserBShootOpID != nil && *row.UserBShootOpID == operationID {
+					var pRow togetherPreferencesDB
+					_ = tx.Where("pairing_id = ?", row.PairingID).First(&pRow).Error
+					out = row.toRecord()
+					pref = TogetherPreferences{
+						InspirationMode: pRow.InspirationMode,
+						CaptureFormat:   pRow.CaptureFormat,
+						RoleTurn:        row.RoleTurn,
+						NextRoleTurn:    pRow.NextRoleTurn,
+					}
+					return nil
+				}
 				errStatus = 409
 				errMsg = ErrAlreadyShot.Error()
 				return nil
 			}
 			row.UserBShotAt = &now
+			if operationID != "" {
+				opCopy := operationID
+				row.UserBShootOpID = &opCopy
+			}
+			row.UserBCaptureFailed = captureFailed
 		}
 
 		var pRow togetherPreferencesDB
@@ -698,6 +736,7 @@ func (s *TogetherService) shootTogetherDB(
 func (s *TogetherService) resetTogetherShutterDB(
 	ctx context.Context,
 	sessionID, userID string,
+	expectedRevision int64,
 	now time.Time,
 ) (*togetherSessionRecord, TogetherPreferences, int, string, error) {
 	var out *togetherSessionRecord
@@ -728,6 +767,33 @@ func (s *TogetherService) resetTogetherShutterDB(
 			return nil
 		}
 
+		myShot := row.UserAShotAt != nil
+		if userID == row.UserBID {
+			myShot = row.UserBShotAt != nil
+		}
+		if expectedRevision > 0 && row.Revision > expectedRevision && myShot {
+			errStatus = 409
+			errMsg = "stale_reset_request"
+			return nil
+		}
+
+		var photoCount, ticketCount int64
+		_ = tx.Table("shared_photos").Where("session_id = ? AND uploader_user_id = ? AND status <> 'deleted'", sessionID, userID).Count(&photoCount).Error
+		_ = tx.Table("photo_upload_tickets").Where("session_id = ? AND uploader_user_id = ?", sessionID, userID).Count(&ticketCount).Error
+
+		if !myShot && photoCount == 0 && ticketCount == 0 {
+			var pRow togetherPreferencesDB
+			_ = tx.Where("pairing_id = ?", row.PairingID).First(&pRow).Error
+			out = row.toRecord()
+			pref = TogetherPreferences{
+				InspirationMode: pRow.InspirationMode,
+				CaptureFormat:   pRow.CaptureFormat,
+				RoleTurn:        row.RoleTurn,
+				NextRoleTurn:    pRow.NextRoleTurn,
+			}
+			return nil
+		}
+
 		if err := tx.Exec("DELETE FROM shared_artworks WHERE session_id = ?", sessionID).Error; err != nil {
 			return err
 		}
@@ -740,8 +806,12 @@ func (s *TogetherService) resetTogetherShutterDB(
 
 		if userID == row.UserAID {
 			row.UserAShotAt = nil
+			row.UserAShootOpID = nil
+			row.UserACaptureFailed = false
 		} else {
 			row.UserBShotAt = nil
+			row.UserBShootOpID = nil
+			row.UserBCaptureFailed = false
 		}
 		row.CompletedAt = nil
 		if row.UserAShotAt != nil || row.UserBShotAt != nil {
