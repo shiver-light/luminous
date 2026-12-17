@@ -1,6 +1,9 @@
 package app.luminous.core.together
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import app.luminous.core.album.SharedAlbumService
 import app.luminous.core.album.SharedArtworkPayload
 import app.luminous.core.auth.DeviceIdentityStore
@@ -18,16 +21,37 @@ import app.luminous.core.session.SharedSessionService
 import app.luminous.core.session.TogetherCadencePayload
 import app.luminous.core.session.TogetherPreferencesPayload
 import app.luminous.core.session.TogetherSessionPayload
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+
+@Serializable
+enum class TogetherShutterSyncPhase {
+    UNCONSUMED,
+    CONSUMED,
+    WITHDRAWN,
+}
+
+@Serializable
+data class TogetherShutterSyncRecord(
+    val dayKey: String,
+    val sessionId: String? = null,
+    val phase: TogetherShutterSyncPhase,
+    val needsSync: Boolean,
+    val updatedAtEpochMillis: Long,
+)
 
 data class TogetherUiState(
     val relationshipState: BetweenUsRelationshipState = BetweenUsRelationshipState.UNREGISTERED,
@@ -51,6 +75,7 @@ data class TogetherUiState(
     val statusBanner: String? = null,
     val displayName: String = "L.",
     val currentUserId: String? = null,
+    val shutterSyncRecord: TogetherShutterSyncRecord? = null,
     val isBusy: Boolean = false,
     val errorMessage: String? = null,
 ) {
@@ -80,6 +105,9 @@ class TogetherCoordinator(
 ) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("between_us_state", Context.MODE_PRIVATE)
+    private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var hadNetworkLoss = false
     private var downloadedPartnerPhotoId: String? = null
     private var attachedArtworkDao: app.luminous.core.storage.db.ArtworkDao? = null
     private var attachedPhotoStorage: app.luminous.core.storage.PhotoStorageService? = null
@@ -111,10 +139,69 @@ class TogetherCoordinator(
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<TogetherUiState> = _uiState.asStateFlow()
 
+    init {
+        registerNetworkCallback()
+        coordinatorScope.launch {
+            val st = _uiState.value
+            val hasPending = st.shutterSyncRecord?.needsSync == true ||
+                prefs.getString("pending_reset_session_id", null) != null ||
+                prefs.getString("pending_shoot_session_id", null) != null
+            if (st.isPaired && hasPending) {
+                refreshOnForeground()
+            }
+        }
+    }
+
+    private fun registerNetworkCallback() {
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    val caps = cm.getNetworkCapabilities(network)
+                    val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+                    if (!validated) return
+                    val hasPending = _uiState.value.shutterSyncRecord?.needsSync == true ||
+                        prefs.getString("pending_reset_session_id", null) != null ||
+                        prefs.getString("pending_shoot_session_id", null) != null
+                    if (hadNetworkLoss || hasPending) {
+                        hadNetworkLoss = false
+                        coordinatorScope.launch {
+                            if (_uiState.value.isPaired) {
+                                retryPendingResetIfNeeded()
+                                retryPendingShootIfNeeded()
+                                refreshAll()
+                            }
+                        }
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    hadNetworkLoss = true
+                }
+            })
+        }
+    }
+
+    private fun saveShutterSyncRecord(record: TogetherShutterSyncRecord?) {
+        if (record != null) {
+            prefs.edit().putString("shutter_sync_record_json", json.encodeToString(record)).apply()
+        } else {
+            prefs.edit().remove("shutter_sync_record_json").apply()
+        }
+        _uiState.update { it.copy(shutterSyncRecord = record) }
+    }
+
     private fun loadInitialState(): TogetherUiState {
+        val today = LocalDate.now().toString()
         val cachedPairing = prefs.getString("cached_pairing_json", null)?.let { raw ->
             runCatching { json.decodeFromString<PairingStatusPayload>(raw) }.getOrNull()
         }
+        val cachedSession = prefs.getString("cached_together_session_json", null)?.let { raw ->
+            runCatching { json.decodeFromString<TogetherSessionPayload>(raw) }.getOrNull()
+        }?.takeIf { it.sessionDate >= today || it.captureSchedule == "acrossDays" }
+        val syncRecord = prefs.getString("shutter_sync_record_json", null)?.let { raw ->
+            runCatching { json.decodeFromString<TogetherShutterSyncRecord>(raw) }.getOrNull()
+        }?.takeIf { it.dayKey == today }
         val privacy = prefs.getString("privacy_settings_json", null)?.let { raw ->
             runCatching { json.decodeFromString<TogetherPrivacySettings>(raw) }.getOrNull()
         } ?: TogetherPrivacySettings()
@@ -125,12 +212,20 @@ class TogetherCoordinator(
             "dissolved", "none" -> BetweenUsRelationshipState.UNPAIRED
             else -> if (session != null) BetweenUsRelationshipState.UNPAIRED else BetweenUsRelationshipState.UNREGISTERED
         }
+        val lockedMode = if (cachedSession?.captureFormatLocked == true) {
+            modeFromWire(cachedSession.confirmedCaptureFormat ?: cachedSession.captureFormat)
+        } else {
+            TogetherCaptureMode.SAME_PROMPT
+        }
         return TogetherUiState(
             relationshipState = relState,
             pairingStatus = cachedPairing,
             privacySettings = privacy,
             displayName = identityManager.displayName(),
             currentUserId = session?.userId,
+            togetherSession = cachedSession,
+            selectedMode = lockedMode,
+            shutterSyncRecord = syncRecord,
         )
     }
 
@@ -210,6 +305,15 @@ class TogetherCoordinator(
             if (prefs.getString("pending_shoot_session_id", null) == session.sessionId) {
                 prefs.edit().remove("pending_shoot_session_id").apply()
             }
+            saveShutterSyncRecord(
+                TogetherShutterSyncRecord(
+                    dayKey = dayKey,
+                    sessionId = session.sessionId,
+                    phase = TogetherShutterSyncPhase.UNCONSUMED,
+                    needsSync = false,
+                    updatedAtEpochMillis = System.currentTimeMillis(),
+                ),
+            )
             syncQueue.removeTasks(session.sessionId)
             TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
             val remainingTasks = syncQueue.allTasks()
@@ -243,9 +347,17 @@ class TogetherCoordinator(
                         sharedArtworks = it.sharedArtworks.filterNot { art -> art.sessionId == cached.sessionId },
                     )
                 }
-                return
             }
-            throw ex
+            saveShutterSyncRecord(
+                TogetherShutterSyncRecord(
+                    dayKey = dayKey,
+                    sessionId = cached?.sessionId,
+                    phase = TogetherShutterSyncPhase.WITHDRAWN,
+                    needsSync = true,
+                    updatedAtEpochMillis = System.currentTimeMillis(),
+                ),
+            )
+            return
         }
     }
 
@@ -403,6 +515,7 @@ class TogetherCoordinator(
             }
             else -> state.statusBanner
         }
+        prefs.edit().putString("cached_together_session_json", json.encodeToString(incoming)).apply()
         _uiState.update {
             it.copy(
                 togetherSession = incoming,
@@ -783,9 +896,16 @@ class TogetherCoordinator(
         if (ts.status == "expired" || ts.status == "cancelled") return false
         val myIsA = ts.userAId == state.currentUserId
         val myShotAt = if (myIsA) ts.userAShotAt else ts.userBShotAt
-        val pendingResetMatches = prefs.getString("pending_reset_session_id", null) == ts.sessionId
-        val pendingShootMatches = prefs.getString("pending_shoot_session_id", null) == ts.sessionId
-        if (myShotAt != null && (!pendingResetMatches || pendingShootMatches)) return false
+        val syncRec = state.shutterSyncRecord?.takeIf { it.dayKey == dayKey }
+        if (syncRec?.needsSync == true && syncRec.phase == TogetherShutterSyncPhase.WITHDRAWN) {
+            // Locally withdrawn and waiting to sync with server; allow local re-shoot.
+        } else if (syncRec?.needsSync == true && syncRec.phase == TogetherShutterSyncPhase.CONSUMED) {
+            return false
+        } else {
+            val pendingResetMatches = prefs.getString("pending_reset_session_id", null) == ts.sessionId
+            val pendingShootMatches = prefs.getString("pending_shoot_session_id", null) == ts.sessionId
+            if (myShotAt != null && (!pendingResetMatches || pendingShootMatches)) return false
+        }
         if (ts.selectionMode == "chooseOneOfThree" && ts.selectionLockedAt == null) return false
         return true
     }
@@ -860,6 +980,15 @@ class TogetherCoordinator(
             renderMeta = renderMeta,
         )
         prefs.edit().putString("pending_shoot_session_id", sessionId).apply()
+        saveShutterSyncRecord(
+            TogetherShutterSyncRecord(
+                dayKey = _uiState.value.togetherSession?.sessionDate ?: LocalDate.now().toString(),
+                sessionId = sessionId,
+                phase = TogetherShutterSyncPhase.CONSUMED,
+                needsSync = true,
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            ),
+        )
         runCatching { identityManager.validAccessToken() }
         retryPendingResetIfNeeded()
         retryPendingShootIfNeeded()
@@ -870,17 +999,38 @@ class TogetherCoordinator(
     }
 
     private suspend fun retryPendingResetIfNeeded() {
-        val pendingSessionId = prefs.getString("pending_reset_session_id", null)?.takeIf { it.isNotBlank() } ?: return
+        val rec = _uiState.value.shutterSyncRecord
+        val pendingDayKey = if (rec?.phase == TogetherShutterSyncPhase.WITHDRAWN && rec.needsSync) rec.dayKey else null
+        var pendingSessionId = prefs.getString("pending_reset_session_id", null)?.takeIf { it.isNotBlank() }
+            ?: rec?.sessionId?.takeIf { it.isNotBlank() }
+        if (pendingSessionId == null && pendingDayKey != null) {
+            pendingSessionId = runCatching { sessionService.fetchCurrentTogether(pendingDayKey)?.sessionId }.getOrNull()
+        }
+        val targetSessionId = pendingSessionId ?: return
         try {
-            val updated = sessionService.resetTogetherShutter(pendingSessionId)
+            val updated = sessionService.resetTogetherShutter(targetSessionId)
             prefs.edit().remove("pending_reset_session_id").apply()
+            if (_uiState.value.shutterSyncRecord?.phase == TogetherShutterSyncPhase.WITHDRAWN) {
+                saveShutterSyncRecord(
+                    TogetherShutterSyncRecord(
+                        dayKey = updated.sessionDate,
+                        sessionId = updated.sessionId,
+                        phase = TogetherShutterSyncPhase.UNCONSUMED,
+                        needsSync = false,
+                        updatedAtEpochMillis = System.currentTimeMillis(),
+                    ),
+                )
+            }
             applyTogetherSessionIfNewer(updated)
         } catch (ex: ApiException.HttpStatus) {
             if (ex.statusCode == 404 || ex.statusCode == 409 || ex.statusCode == 410) {
                 prefs.edit().remove("pending_reset_session_id").apply()
+                if (_uiState.value.shutterSyncRecord?.phase == TogetherShutterSyncPhase.WITHDRAWN) {
+                    saveShutterSyncRecord(null)
+                }
             }
         } catch (_: Exception) {
-            // Keep pending_reset_session_id for next async sync attempt without blocking UI.
+            // Keep pending_reset_session_id / shutterSyncRecord for next async sync attempt without blocking UI.
         }
     }
 
@@ -889,10 +1039,24 @@ class TogetherCoordinator(
         try {
             val updated = sessionService.shootTogether(pendingSessionId)
             prefs.edit().remove("pending_shoot_session_id").apply()
+            if (_uiState.value.shutterSyncRecord?.phase == TogetherShutterSyncPhase.CONSUMED) {
+                saveShutterSyncRecord(
+                    TogetherShutterSyncRecord(
+                        dayKey = updated.sessionDate,
+                        sessionId = updated.sessionId,
+                        phase = TogetherShutterSyncPhase.CONSUMED,
+                        needsSync = false,
+                        updatedAtEpochMillis = System.currentTimeMillis(),
+                    ),
+                )
+            }
             applyTogetherSessionIfNewer(updated)
         } catch (ex: ApiException.HttpStatus) {
             if (ex.statusCode == 404 || ex.statusCode == 409 || ex.statusCode == 410) {
                 prefs.edit().remove("pending_shoot_session_id").apply()
+                if (_uiState.value.shutterSyncRecord?.phase == TogetherShutterSyncPhase.CONSUMED) {
+                    saveShutterSyncRecord(null)
+                }
             }
         } catch (_: Exception) {
             // Keep pending_shoot_session_id for next async sync attempt without blocking UI.

@@ -1,8 +1,23 @@
 import CryptoKit
 import Foundation
+import Network
 import SwiftData
 import SwiftUI
 import UserNotifications
+
+enum TogetherShutterSyncPhase: String, Codable, Sendable {
+    case unconsumed
+    case consumed
+    case withdrawn
+}
+
+struct TogetherShutterSyncRecord: Codable, Sendable, Equatable {
+    let dayKey: String
+    var sessionId: String?
+    var phase: TogetherShutterSyncPhase
+    var needsSync: Bool
+    var updatedAtEpochMillis: Int64
+}
 
 @MainActor
 final class TogetherCoordinator: ObservableObject {
@@ -67,10 +82,15 @@ final class TogetherCoordinator: ObservableObject {
     let syncQueue: PhotoSyncQueue
 
     private let pairingCacheKey = "between_us_cached_pairing_json"
+    private let togetherSessionCacheKey = "between_us_cached_together_session_json"
+    private let shutterSyncRecordKey = "between_us_shutter_sync_record_json"
     private let privacyKey = "between_us_privacy_settings_json"
     private let sessionKeySeedPrefix = "between_us_session_key_"
     private let pendingShootSessionKey = "between_us_pending_shoot_session_id"
     private let pendingResetSessionKey = "between_us_pending_reset_session_id"
+    private var pathMonitor: NWPathMonitor?
+    private var lastNetworkSatisfied: Bool?
+    @Published private(set) var shutterSyncRecord: TogetherShutterSyncRecord?
     private let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -93,6 +113,42 @@ final class TogetherCoordinator: ObservableObject {
         self.albumService = SharedAlbumService(client: client, identity: identityStore)
         self.syncQueue = PhotoSyncQueue()
         loadCachedState()
+        startNetworkMonitor()
+    }
+
+    private func startNetworkMonitor() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let satisfied = (path.status == .satisfied)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let wasSatisfied = self.lastNetworkSatisfied
+                self.lastNetworkSatisfied = satisfied
+                if satisfied && wasSatisfied == false {
+                    await self.syncPendingShutterAndRefreshIfNeeded()
+                }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.ray.Luminous.network-monitor"))
+        self.pathMonitor = monitor
+    }
+
+    private func syncPendingShutterAndRefreshIfNeeded() async {
+        guard await identityManager.currentSession() != nil else { return }
+        if isPaired {
+            await retryPendingResetIfNeeded()
+            await retryPendingShootIfNeeded()
+            await refreshAll()
+        }
+    }
+
+    private func saveShutterSyncRecord(_ record: TogetherShutterSyncRecord?) {
+        self.shutterSyncRecord = record
+        if let record, let data = try? JSONEncoder().encode(record) {
+            UserDefaults.standard.set(data, forKey: shutterSyncRecordKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: shutterSyncRecordKey)
+        }
     }
 
     var isPaired: Bool {
@@ -123,6 +179,27 @@ final class TogetherCoordinator: ObservableObject {
             default: self.relationshipState = .unpaired
             }
         }
+        if let data = UserDefaults.standard.data(forKey: togetherSessionCacheKey),
+           let cachedSession = try? JSONDecoder().decode(TogetherSessionPayload.self, from: data) {
+            let today = Self.todayDayKey()
+            if cachedSession.sessionDate == today || cachedSession.captureSchedule == "acrossDays" {
+                self.togetherSession = cachedSession
+                if cachedSession.captureFormatLocked == true {
+                    self.selectedMode = Self.modeFromWire(cachedSession.confirmedCaptureFormat ?? cachedSession.captureFormat)
+                }
+            } else {
+                UserDefaults.standard.removeObject(forKey: togetherSessionCacheKey)
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: shutterSyncRecordKey),
+           let record = try? JSONDecoder().decode(TogetherShutterSyncRecord.self, from: data) {
+            let today = Self.todayDayKey()
+            if record.dayKey == today {
+                self.shutterSyncRecord = record
+            } else {
+                UserDefaults.standard.removeObject(forKey: shutterSyncRecordKey)
+            }
+        }
         if let data = UserDefaults.standard.data(forKey: privacyKey),
            let decoded = try? JSONDecoder().decode(TogetherPrivacySettings.self, from: data) {
             self.privacySettings = decoded
@@ -134,6 +211,12 @@ final class TogetherCoordinator: ObservableObject {
             self.syncTasks = await syncQueue.allTasks()
             if session != nil && self.relationshipState == .unregistered {
                 self.relationshipState = .unpaired
+            }
+            if session != nil && self.isPaired &&
+                (self.shutterSyncRecord?.needsSync == true ||
+                 UserDefaults.standard.string(forKey: self.pendingResetSessionKey) != nil ||
+                 UserDefaults.standard.string(forKey: self.pendingShootSessionKey) != nil) {
+                await self.refreshOnForeground()
             }
         }
     }
@@ -474,9 +557,16 @@ final class TogetherCoordinator: ObservableObject {
         if ts.status == "expired" || ts.status == "cancelled" { return false }
         let myIsA = (ts.userAId == cachedUserId)
         let myShotAt = myIsA ? ts.userAShotAt : ts.userBShotAt
-        let pendingResetMatches = UserDefaults.standard.string(forKey: pendingResetSessionKey) == ts.sessionId
-        let pendingShootMatches = UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId
-        if myShotAt != nil && (!pendingResetMatches || pendingShootMatches) { return false }
+        let syncRec = (shutterSyncRecord?.dayKey == dayKey) ? shutterSyncRecord : nil
+        if syncRec?.needsSync == true && syncRec?.phase == .withdrawn {
+            // Locally withdrawn and waiting to sync with server; allow local re-shoot.
+        } else if syncRec?.needsSync == true && syncRec?.phase == .consumed {
+            return false
+        } else {
+            let pendingResetMatches = UserDefaults.standard.string(forKey: pendingResetSessionKey) == ts.sessionId
+            let pendingShootMatches = UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId
+            if myShotAt != nil && (!pendingResetMatches || pendingShootMatches) { return false }
+        }
         if ts.selectionMode == "chooseOneOfThree" && ts.selectionLockedAt == nil {
             return false
         }
@@ -554,6 +644,15 @@ final class TogetherCoordinator: ObservableObject {
             self.syncTasks = await syncQueue.allTasks()
         }
         UserDefaults.standard.set(sessionId, forKey: pendingShootSessionKey)
+        saveShutterSyncRecord(
+            TogetherShutterSyncRecord(
+                dayKey: togetherSession?.sessionDate ?? Self.todayDayKey(),
+                sessionId: sessionId,
+                phase: .consumed,
+                needsSync: true,
+                updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+        )
         _ = try? await identityManager.validAccessToken()
         await retryPendingResetIfNeeded()
         await retryPendingShootIfNeeded()
@@ -565,18 +664,37 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     private func retryPendingResetIfNeeded() async {
-        guard let pendingSessionId = UserDefaults.standard.string(forKey: pendingResetSessionKey),
-              !pendingSessionId.isEmpty else { return }
+        let rec = shutterSyncRecord
+        let pendingDayKey = (rec?.phase == .withdrawn && rec?.needsSync == true) ? rec?.dayKey : nil
+        var pendingSessionId = UserDefaults.standard.string(forKey: pendingResetSessionKey) ?? rec?.sessionId
+        if (pendingSessionId == nil || pendingSessionId?.isEmpty == true), let pendingDayKey {
+            pendingSessionId = (try? await sessionService.fetchCurrentTogether(date: pendingDayKey))?.sessionId
+        }
+        guard let targetSessionId = pendingSessionId, !targetSessionId.isEmpty else { return }
         do {
-            let updated = try await sessionService.resetTogetherShutter(sessionId: pendingSessionId)
+            let updated = try await sessionService.resetTogetherShutter(sessionId: targetSessionId)
             UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
+            if shutterSyncRecord?.phase == .withdrawn {
+                saveShutterSyncRecord(
+                    TogetherShutterSyncRecord(
+                        dayKey: updated.sessionDate,
+                        sessionId: updated.sessionId,
+                        phase: .unconsumed,
+                        needsSync: false,
+                        updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+                    )
+                )
+            }
             applyTogetherSessionIfNewer(updated)
         } catch let apiError as APIError {
             if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
                 UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
+                if shutterSyncRecord?.phase == .withdrawn {
+                    saveShutterSyncRecord(nil)
+                }
             }
         } catch {
-            // Keep pendingResetSessionKey for next async sync attempt without blocking UI.
+            // Keep pendingResetSessionKey / shutterSyncRecord for next async sync attempt without blocking UI.
         }
     }
 
@@ -586,10 +704,24 @@ final class TogetherCoordinator: ObservableObject {
         do {
             let updated = try await sessionService.shootTogether(sessionId: pendingSessionId)
             UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+            if shutterSyncRecord?.phase == .consumed {
+                saveShutterSyncRecord(
+                    TogetherShutterSyncRecord(
+                        dayKey: updated.sessionDate,
+                        sessionId: updated.sessionId,
+                        phase: .consumed,
+                        needsSync: false,
+                        updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+                    )
+                )
+            }
             applyTogetherSessionIfNewer(updated)
         } catch let apiError as APIError {
             if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
                 UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+                if shutterSyncRecord?.phase == .consumed {
+                    saveShutterSyncRecord(nil)
+                }
             }
         } catch {
             // Keep pendingSessionId for next async sync attempt without blocking UI.
@@ -877,6 +1009,15 @@ final class TogetherCoordinator: ObservableObject {
             if UserDefaults.standard.string(forKey: pendingResetSessionKey) == ts.sessionId {
                 UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
             }
+            saveShutterSyncRecord(
+                TogetherShutterSyncRecord(
+                    dayKey: dayKey,
+                    sessionId: ts.sessionId,
+                    phase: .unconsumed,
+                    needsSync: false,
+                    updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+                )
+            )
             applyTogetherSessionIfNewer(updated)
             await syncTogetherSessionPhotos(updated)
         } catch {
@@ -885,7 +1026,7 @@ final class TogetherCoordinator: ObservableObject {
                code >= 400 && code < 500 && code != 401 && code != 408 && code != 429 {
                 throw error
             }
-            // Transient network/auth error: queue offline withdrawal if we know the session, so recovery syncs automatically.
+            // Transient network/auth error: persist WITHDRAWN shutter state even if cached session is nil (e.g. cold restart offline).
             if let ts = cached {
                 UserDefaults.standard.set(ts.sessionId, forKey: pendingResetSessionKey)
                 if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
@@ -897,9 +1038,17 @@ final class TogetherCoordinator: ObservableObject {
                 self.composedManifest = nil
                 self.statusBanner = nil
                 self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
-                return
             }
-            throw error
+            saveShutterSyncRecord(
+                TogetherShutterSyncRecord(
+                    dayKey: dayKey,
+                    sessionId: cached?.sessionId,
+                    phase: .withdrawn,
+                    needsSync: true,
+                    updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+                )
+            )
+            return
         }
     }
 
@@ -1069,6 +1218,9 @@ final class TogetherCoordinator: ObservableObject {
             }
         }
         togetherSession = incoming
+        if let encoded = try? JSONEncoder().encode(incoming) {
+            UserDefaults.standard.set(encoded, forKey: togetherSessionCacheKey)
+        }
     }
 
     func startOrJoinTogetherSession(localEligible: Bool, scheduleNextDayIfIneligible: Bool = true) async {
