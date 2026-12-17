@@ -29,6 +29,7 @@ actor PhotoSyncQueue {
     private let fileURL: URL
     private let uploadsDir: URL
     private var tasks: [PhotoSyncTask] = []
+    private var isProcessing = false
 
     private let backoffSeconds: [TimeInterval] = [5, 15, 30, 60, 300, 900]
 
@@ -39,7 +40,13 @@ actor PhotoSyncQueue {
         self.uploadsDir = dir.appendingPathComponent("together_pending_uploads", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: uploadsDir, withIntermediateDirectories: true)
-        self.tasks = Self.loadFromDisk(fileURL: fileURL)
+        self.tasks = Self.loadFromDisk(fileURL: fileURL).map { task in
+            var copy = task
+            if copy.state == .uploading {
+                copy.state = .pending
+            }
+            return copy
+        }
     }
 
     func allTasks() -> [PhotoSyncTask] {
@@ -97,8 +104,14 @@ actor PhotoSyncQueue {
         activePairingId: String? = nil,
         keyForTask: ((PhotoSyncTask) -> SymmetricKey)? = nil
     ) async -> [PhotoSyncTask] {
+        guard !isProcessing else { return tasks }
+        isProcessing = true
+        defer { isProcessing = false }
         let now = Date()
         for idx in tasks.indices {
+            if tasks[idx].state == .uploading && now.timeIntervalSince(tasks[idx].updatedAt) > 45 {
+                tasks[idx].state = .pending
+            }
             let task = tasks[idx]
             guard task.state == .pending || task.state == .retryScheduled else { continue }
             if let activePairingId, let taskPairing = task.pairingId, taskPairing != activePairingId {

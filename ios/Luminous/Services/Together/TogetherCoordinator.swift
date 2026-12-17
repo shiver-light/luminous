@@ -537,7 +537,9 @@ final class TogetherCoordinator: ObservableObject {
             applyTogetherSessionIfNewer(updated)
         }
         if let ts = togetherSession, ts.sessionId == sessionId {
-            await syncTogetherSessionPhotos(ts)
+            Task { @MainActor in
+                await self.syncTogetherSessionPhotos(ts)
+            }
         }
     }
 
@@ -672,6 +674,53 @@ final class TogetherCoordinator: ObservableObject {
             if myId == nil, let session = await identityManager.currentSession() {
                 myId = session.userId
                 self.cachedUserId = session.userId
+            }
+            if let myId {
+                let myShot = (ts.userAId == myId) ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                let myUploaded = photos.contains { $0.uploaderUserId == myId }
+                let hasActiveTask = self.syncTasks.contains {
+                    $0.sessionId == ts.sessionId && ($0.state == .pending || $0.state == .retryScheduled || $0.state == .uploading)
+                }
+                if myShot && !myUploaded && !hasActiveTask,
+                   let container = attachedContainer,
+                   let storage = attachedStorage ?? (try? PhotoStorageService()) {
+                    let repo = ArtworkRepository(context: container.mainContext)
+                    if let art = try? repo.record(for: ts.sessionDate),
+                       let rawBytes = try? await storage.image(named: art.originalName, thumbnail: false) {
+                        let uprightData = TogetherArtworkComposer.normalizeUprightJPEG(rawBytes)
+                        let adj = art.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }
+                        let renderMeta = TogetherPhotoRenderMeta(
+                            filmPresetId: adj?.filmProfileID,
+                            renderSeed: adj?.filmSeed ?? 1,
+                            seasonalParams: adj?.developmentSnapshot?.resolvedRenderParameters
+                        ).encodeCompactJSON()
+                        let format = ts.confirmedCaptureFormat ?? ts.captureFormat
+                        let myIdx = ts.assignments?.first(where: { $0.userId == myId })?.assignmentIndex ?? (ts.userAId == myId ? 0 : 1)
+                        let slot: String? = (format == "halfFrame") ? (myIdx == 0 ? "left" : "right") : nil
+                        let delay = max(0, Int(art.revealAt.timeIntervalSince(art.capturedAt)))
+                        if let _ = try? await syncQueue.enqueue(
+                            sessionId: ts.sessionId,
+                            pairingId: ts.pairingId,
+                            uploaderUserId: myId,
+                            assignmentIndex: myIdx,
+                            localCaptureId: ts.sessionDate,
+                            sanitizedJPEG: uprightData,
+                            halfFrameSlot: slot,
+                            revealDelaySeconds: delay,
+                            renderMeta: renderMeta
+                        ) {
+                            self.syncTasks = await syncQueue.processPending(
+                                using: photoSyncService,
+                                encryptionKey: fallbackKey,
+                                activePairingId: activePairing,
+                                keyForTask: { [weak self] task in
+                                    let pid = task.pairingId ?? ts.pairingId
+                                    return self?.sessionSymmetricKey(sessionId: task.sessionId, pairingId: pid) ?? fallbackKey
+                                }
+                            )
+                        }
+                    }
+                }
             }
             if let myId {
                 if let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }) {

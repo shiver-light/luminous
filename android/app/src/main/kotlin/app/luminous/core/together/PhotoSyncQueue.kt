@@ -42,7 +42,15 @@ class PhotoSyncQueue(
         if (queueFile.isFile) {
             runCatching {
                 val loaded = json.decodeFromString<List<PhotoSyncTask>>(queueFile.readText())
-                tasks.addAll(loaded)
+                tasks.addAll(
+                    loaded.map { task ->
+                        if (task.state == PhotoSyncTaskState.UPLOADING) {
+                            task.copy(state = PhotoSyncTaskState.PENDING)
+                        } else {
+                            task
+                        }
+                    },
+                )
             }
         }
     }
