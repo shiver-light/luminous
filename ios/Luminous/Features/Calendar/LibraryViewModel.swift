@@ -736,7 +736,12 @@ final class LibraryViewModel {
                 return false
             }
             if TogetherCoordinator.shared.isPaired {
-                try? await TogetherCoordinator.shared.resetMyTogetherShutter(for: key)
+                do {
+                    try await TogetherCoordinator.shared.resetMyTogetherShutter(for: key)
+                } catch {
+                    errorMessage = "双人快门撤回失败，请检查网络后重试。"
+                    return false
+                }
             }
             if let artwork { context.delete(artwork) }
             if let record { context.delete(record) }

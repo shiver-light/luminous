@@ -788,7 +788,7 @@ final class TogetherCoordinator: ObservableObject {
         let session: TogetherSessionPayload? = if let ts = togetherSession, ts.sessionDate == dayKey {
             ts
         } else {
-            try? await sessionService.fetchCurrentTogether(date: dayKey)
+            try await sessionService.fetchCurrentTogether(date: dayKey)
         }
         guard let ts = session else { return }
         await syncQueue.removeTasks(forSessionId: ts.sessionId)
@@ -806,7 +806,7 @@ final class TogetherCoordinator: ObservableObject {
         let session: TogetherSessionPayload? = if let ts = togetherSession, ts.sessionDate == dayKey {
             ts
         } else {
-            try? await sessionService.fetchCurrentTogether(date: dayKey)
+            try await sessionService.fetchCurrentTogether(date: dayKey)
         }
         guard let ts = session else { return }
         let remotePhotos = (try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId)) ?? sessionPhotos
