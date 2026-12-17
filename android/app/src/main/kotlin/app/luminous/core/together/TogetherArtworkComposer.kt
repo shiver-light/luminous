@@ -68,6 +68,7 @@ data class TogetherComposedManifest(
     val composedAtEpochMillis: Long,
     val role01RenderMeta: String? = null,
     val role02RenderMeta: String? = null,
+    val partnerPhotoId: String? = null,
 )
 
 object TogetherArtworkComposer {
@@ -157,6 +158,7 @@ object TogetherArtworkComposer {
         photoStorage: PhotoStorageService,
         myRenderMeta: String? = null,
         partnerRenderMeta: String? = null,
+        partnerPhotoId: String? = null,
         rootDir: File = defaultRootDir(context),
     ): TogetherComposedManifest? {
         val format = session.confirmedCaptureFormat ?: session.captureFormat
@@ -165,7 +167,10 @@ object TogetherArtworkComposer {
 
         manifestForSessionId(session.sessionId, rootDir)?.let { existing ->
             val artwork = artworkDao.getByDayKey(dayKey)
-            if (artwork != null && artwork.originalName == existing.composedOriginalName) {
+            val partnerPhotoChanged = existing.partnerPhotoId != null &&
+                partnerPhotoId != null &&
+                existing.partnerPhotoId != partnerPhotoId
+            if (artwork != null && artwork.originalName == existing.composedOriginalName && !partnerPhotoChanged) {
                 val myIsRole01 = existing.role01UserId == myUserId
                 val incoming01 = if (myIsRole01) myRenderMeta else partnerRenderMeta
                 val incoming02 = if (myIsRole01) partnerRenderMeta else myRenderMeta
@@ -183,8 +188,16 @@ object TogetherArtworkComposer {
                 } else {
                     existing.role02RenderMeta
                 }
-                if (next01 != existing.role01RenderMeta || next02 != existing.role02RenderMeta) {
-                    val updated = existing.copy(role01RenderMeta = next01, role02RenderMeta = next02)
+                val nextPartnerPhotoId = existing.partnerPhotoId ?: partnerPhotoId
+                if (next01 != existing.role01RenderMeta ||
+                    next02 != existing.role02RenderMeta ||
+                    nextPartnerPhotoId != existing.partnerPhotoId
+                ) {
+                    val updated = existing.copy(
+                        role01RenderMeta = next01,
+                        role02RenderMeta = next02,
+                        partnerPhotoId = nextPartnerPhotoId,
+                    )
                     withContext(Dispatchers.IO) {
                         val sessionDir = File(rootDir, session.sessionId).apply { mkdirs() }
                         File(sessionDir, "manifest.json").writeText(json.encodeToString(updated))
@@ -250,6 +263,7 @@ object TogetherArtworkComposer {
                 composedAtEpochMillis = System.currentTimeMillis(),
                 role01RenderMeta = role01Meta,
                 role02RenderMeta = role02Meta,
+                partnerPhotoId = partnerPhotoId,
             )
             File(sessionDir, "manifest.json").writeText(json.encodeToString(m))
             val byDayDir = File(rootDir, "by_day").apply { mkdirs() }

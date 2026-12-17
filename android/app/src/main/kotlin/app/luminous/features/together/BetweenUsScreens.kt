@@ -74,6 +74,13 @@ fun BetweenUsRouteScreen(
         }
     }
 
+    LaunchedEffect(state.relationshipState) {
+        while (state.relationshipState == BetweenUsRelationshipState.INVITATION_PENDING) {
+            kotlinx.coroutines.delay(10_000L)
+            coordinator.refreshOnForeground()
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(

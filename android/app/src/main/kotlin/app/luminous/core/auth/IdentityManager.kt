@@ -127,6 +127,40 @@ class IdentityManager(
 
     suspend fun validAccessToken(): String = ensureAuthenticated().accessToken
 
+    suspend fun forceRefreshAccessToken(): String = refreshMutex.withLock {
+        val refreshed = try {
+            val res = authService.refreshSession()
+            StoredAuthSession(
+                userId = res.userId,
+                deviceId = res.deviceId,
+                accessToken = res.accessToken,
+                refreshToken = res.refreshToken,
+                expiresAt = res.expiresAt,
+            )
+        } catch (ex: ApiException) {
+            when (ex) {
+                is ApiException.Offline, is ApiException.Timeout, is ApiException.TlsError, is ApiException.Transport ->
+                    throw ex
+                is ApiException.HttpStatus -> {
+                    if (ex.statusCode == 401 || ex.statusCode == 404) {
+                        val verified = authService.authenticateExistingDevice()
+                        StoredAuthSession(
+                            userId = verified.userId,
+                            deviceId = verified.deviceId,
+                            accessToken = verified.accessToken,
+                            refreshToken = verified.refreshToken,
+                            expiresAt = verified.expiresAt,
+                        )
+                    } else {
+                        throw ex
+                    }
+                }
+                else -> throw ex
+            }
+        }
+        refreshed.accessToken
+    }
+
     suspend fun refreshSingleFlight(): StoredAuthSession = refreshMutex.withLock {
         val latest = identityStore.loadSession()
         if (latest != null && !isExpiringSoon(latest.expiresAt)) {

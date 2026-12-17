@@ -190,7 +190,10 @@ class ApiClient(
     val transport: HttpTransport = UrlConnectionHttpTransport(),
     val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    suspend fun sendRaw(endpoint: ApiEndpoint): ApiResponse<ByteArray> {
+    @Volatile
+    var unauthorizedTokenRefresher: (suspend () -> String)? = null
+
+    suspend fun sendRaw(endpoint: ApiEndpoint, allowAuthRetry: Boolean = true): ApiResponse<ByteArray> {
         val url = endpoint.resolveUrl(configuration.baseUrl)
         val headers = buildMap {
             put("Accept", "application/json")
@@ -213,6 +216,16 @@ class ApiClient(
         )
         val latencyMs = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
         val headerRequestId = raw.headers["x-request-id"]
+
+        if (raw.statusCode == 401 && allowAuthRetry && !endpoint.bearerToken.isNullOrBlank()) {
+            val refresher = unauthorizedTokenRefresher
+            if (refresher != null) {
+                val freshToken = refresher()
+                if (freshToken.isNotBlank()) {
+                    return sendRaw(endpoint.copy(bearerToken = freshToken), allowAuthRetry = false)
+                }
+            }
+        }
 
         if (raw.statusCode !in 200..299) {
             val bodyText = raw.body.toString(Charsets.UTF_8)

@@ -126,6 +126,7 @@ final class APIClient: @unchecked Sendable {
     private let configuration: APIConfiguration
     private let transport: URLSessionDataTransport
     private let decoder: JSONDecoder
+    var unauthorizedTokenRefresher: (@Sendable () async throws -> String)?
 
     init(
         configuration: APIConfiguration,
@@ -177,7 +178,7 @@ final class APIClient: @unchecked Sendable {
         }
     }
 
-    private func performRequest(_ endpoint: APIEndpoint) async throws -> (Data, HTTPURLResponse, Int) {
+    private func performRequest(_ endpoint: APIEndpoint, allowAuthRetry: Bool = true) async throws -> (Data, HTTPURLResponse, Int) {
         guard let url = endpoint.url(relativeTo: configuration.baseURL) else {
             throw APIError.invalidURL
         }
@@ -218,6 +219,22 @@ final class APIClient: @unchecked Sendable {
         }
 
         let headerRequestID = httpResponse.value(forHTTPHeaderField: "X-Request-Id")
+        if httpResponse.statusCode == 401,
+           allowAuthRetry,
+           endpoint.bearerToken != nil,
+           let refresher = unauthorizedTokenRefresher {
+            let freshToken = try await refresher()
+            let retriedEndpoint = APIEndpoint(
+                path: endpoint.path,
+                method: endpoint.method,
+                queryItems: endpoint.queryItems,
+                body: endpoint.body,
+                bearerToken: freshToken,
+                extraHeaders: endpoint.extraHeaders,
+                contentType: endpoint.contentType
+            )
+            return try await performRequest(retriedEndpoint, allowAuthRetry: false)
+        }
         guard (200...299).contains(httpResponse.statusCode) else {
             let errorPayload = try? decoder.decode(APIErrorPayload.self, from: data)
             throw APIError.httpStatus(

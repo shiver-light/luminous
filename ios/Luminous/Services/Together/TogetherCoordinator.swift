@@ -69,6 +69,7 @@ final class TogetherCoordinator: ObservableObject {
     private let pairingCacheKey = "between_us_cached_pairing_json"
     private let privacyKey = "between_us_privacy_settings_json"
     private let sessionKeySeedPrefix = "between_us_session_key_"
+    private let pendingShootSessionKey = "between_us_pending_shoot_session_id"
     private let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -80,7 +81,11 @@ final class TogetherCoordinator: ObservableObject {
         let client = APIClient(configuration: configuration)
         let identityStore = DeviceIdentityService()
         self.apiClient = client
-        self.identityManager = IdentityManager(client: client, identityStore: identityStore)
+        let identityMgr = IdentityManager(client: client, identityStore: identityStore)
+        self.identityManager = identityMgr
+        client.unauthorizedTokenRefresher = {
+            try await identityMgr.forceRefreshAccessToken()
+        }
         self.pairingService = PairingService(client: client, identity: identityStore)
         self.sessionService = SharedSessionService(client: client, identity: identityStore)
         self.photoSyncService = PhotoSyncService(client: client, identity: identityStore)
@@ -438,6 +443,7 @@ final class TogetherCoordinator: ObservableObject {
         defer { isBusy = false }
         do {
             _ = try await identityManager.validAccessToken()
+            await retryPendingShootIfNeeded()
             let ctx = try await sessionService.getOrCreateDayContext(
                 date: Self.todayDayKey(),
                 timezone: TimeZone.current.identifier,
@@ -446,6 +452,14 @@ final class TogetherCoordinator: ObservableObject {
             )
             applyTogetherSessionIfNewer(ctx)
             await syncTogetherSessionPhotos(ctx)
+        } catch let apiError as APIError {
+            if case .httpStatus(let statusCode, _, _, _) = apiError,
+               statusCode == 409 {
+                if let latestPairing = try? await pairingService.fetchStatus() {
+                    applyPairingStatus(latestPairing)
+                }
+            }
+            errorMessage = apiError.localizedDescription
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -533,13 +547,29 @@ final class TogetherCoordinator: ObservableObject {
         ) {
             self.syncTasks = await syncQueue.allTasks()
         }
-        if let updated = try? await sessionService.shootTogether(sessionId: sessionId) {
-            applyTogetherSessionIfNewer(updated)
-        }
+        UserDefaults.standard.set(sessionId, forKey: pendingShootSessionKey)
+        _ = try? await identityManager.validAccessToken()
+        await retryPendingShootIfNeeded()
         if let ts = togetherSession, ts.sessionId == sessionId {
             Task { @MainActor in
                 await self.syncTogetherSessionPhotos(ts)
             }
+        }
+    }
+
+    private func retryPendingShootIfNeeded() async {
+        guard let pendingSessionId = UserDefaults.standard.string(forKey: pendingShootSessionKey),
+              !pendingSessionId.isEmpty else { return }
+        do {
+            let updated = try await sessionService.shootTogether(sessionId: pendingSessionId)
+            UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+            applyTogetherSessionIfNewer(updated)
+        } catch let apiError as APIError {
+            if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
+                UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+            }
+        } catch {
+            // Keep pendingSessionId for next async sync attempt without blocking UI.
         }
     }
 
@@ -558,7 +588,9 @@ final class TogetherCoordinator: ObservableObject {
             self.cachedUserId = session.userId
         }
         guard let myId else { return }
-        if sessionPhotos.isEmpty, let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
+        if partnerPhotoData == nil, let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
+            self.sessionPhotos = photos
+        } else if sessionPhotos.isEmpty, let photos = try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId) {
             self.sessionPhotos = photos
         }
         guard let partnerMeta = sessionPhotos.first(where: { $0.uploaderUserId != myId }),
@@ -576,17 +608,29 @@ final class TogetherCoordinator: ObservableObject {
 
         if let existing = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId),
            (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil {
-            if let container = attachedContainer {
-                let repo = ArtworkRepository(context: container.mainContext)
-                if let art = try? repo.record(for: ts.sessionDate),
-                   art.originalName != existing.composedOriginalName {
-                    art.originalName = existing.composedOriginalName
-                    art.thumbnailName = existing.composedThumbnailName
-                    try? container.mainContext.save()
+            let myIsA = (ts.userAId == myId)
+            let myIdx = ts.assignments?.first(where: { $0.userId == myId })?.assignmentIndex ?? (myIsA ? 0 : 1)
+            let myPhotoMeta = sessionPhotos.first(where: { $0.uploaderUserId == myId })?.renderMeta
+            let incoming01 = (myIdx == 0) ? myPhotoMeta : partnerMeta.renderMeta
+            let incoming02 = (myIdx == 0) ? partnerMeta.renderMeta : myPhotoMeta
+            let needsMetaBackfill =
+                (TogetherPhotoRenderMeta.decode(from: existing.role01RenderMeta) == nil &&
+                 TogetherPhotoRenderMeta.decode(from: incoming01) != nil) ||
+                (TogetherPhotoRenderMeta.decode(from: existing.role02RenderMeta) == nil &&
+                 TogetherPhotoRenderMeta.decode(from: incoming02) != nil)
+            if !needsMetaBackfill {
+                if let container = attachedContainer {
+                    let repo = ArtworkRepository(context: container.mainContext)
+                    if let art = try? repo.record(for: ts.sessionDate),
+                       art.originalName != existing.composedOriginalName {
+                        art.originalName = existing.composedOriginalName
+                        art.thumbnailName = existing.composedThumbnailName
+                        try? container.mainContext.save()
+                    }
                 }
+                self.composedManifest = existing
+                return
             }
-            self.composedManifest = existing
-            return
         }
 
         // Resolve my original photo bytes from pending/completed upload task, local Artwork, or server fallback.
@@ -657,6 +701,8 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     func syncTogetherSessionPhotos(_ ts: TogetherSessionPayload) async {
+        _ = try? await identityManager.validAccessToken()
+        await retryPendingShootIfNeeded()
         let activePairing = pairingStatus?.pairingId
         let fallbackKey = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
         self.syncTasks = await syncQueue.processPending(
@@ -746,9 +792,10 @@ final class TogetherCoordinator: ObservableObject {
                             if let art = try? repo.record(for: ts.sessionDate) {
                                 art.originalName = restored.originalName
                                 art.thumbnailName = restored.thumbnailName
-                                try? container.mainContext.save()
-                                restoredArtwork = true
-                                self.lastArtworkRestoreToken = UUID()
+                                if (try? container.mainContext.save()) != nil {
+                                    restoredArtwork = true
+                                    self.lastArtworkRestoreToken = UUID()
+                                }
                             }
                         }
                         if restoredArtwork || attachedContainer == nil {
@@ -793,8 +840,13 @@ final class TogetherCoordinator: ObservableObject {
         guard let ts = session else { return }
         await syncQueue.removeTasks(forSessionId: ts.sessionId)
         self.syncTasks = await syncQueue.allTasks()
+        if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
+            UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+        }
         TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
         self.composedManifest = nil
+        self.statusBanner = nil
+        self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
         let updated = try await sessionService.resetTogetherShutter(sessionId: ts.sessionId)
         applyTogetherSessionIfNewer(updated)
         await syncTogetherSessionPhotos(updated)
@@ -912,6 +964,9 @@ final class TogetherCoordinator: ObservableObject {
         guard isPaired, let activePairing = pairingStatus?.pairingId, incoming.pairingId == activePairing else { return }
         let today = Self.todayDayKey()
         if incoming.sessionDate != today && incoming.captureSchedule != "acrossDays" {
+            if togetherSession?.sessionDate != today {
+                togetherSession = nil
+            }
             return
         }
         let current = togetherSession
@@ -927,6 +982,13 @@ final class TogetherCoordinator: ObservableObject {
         if lockedFormatNow {
             let syncedMode = Self.modeFromWire(incoming.confirmedCaptureFormat ?? incoming.captureFormat)
             self.selectedMode = syncedMode
+        } else if lockedFormatBefore {
+            self.selectedMode = .samePrompt
+            self.composedManifest = nil
+            self.partnerPhotoData = nil
+            self.downloadedPartnerPhotoId = nil
+            self.sessionPhotos = []
+            TogetherArtworkComposer.clearManifest(forSessionId: incoming.sessionId, dayKey: incoming.sessionDate)
         }
         let lastPartnerShotKey = "luminous_together_last_partner_shot_session"
         let persistedPartnerShot = UserDefaults.standard.string(forKey: lastPartnerShotKey) == incoming.sessionId
@@ -936,13 +998,13 @@ final class TogetherCoordinator: ObservableObject {
         } else if persistedPartnerShot {
             UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
         }
-        if partnerShotNow && !partnerShotBefore {
+        if lockedFormatBefore && !lockedFormatNow {
+            UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
+            statusBanner = "今日共同主题已重置，请重新选择。"
+        } else if partnerShotNow && !partnerShotBefore {
             statusBanner = "对方已完成今日拍摄"
         } else if !partnerShotNow && hadPartnerShot {
             statusBanner = "对方已撤回今日拍摄"
-        } else if lockedFormatBefore && !lockedFormatNow {
-            UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
-            statusBanner = "今日共同主题已重置，请重新选择。"
         } else if (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
                     (incoming.selectedByUserId != nil &&
                      incoming.selectedByUserId != myId &&

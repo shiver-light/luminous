@@ -82,6 +82,43 @@ actor IdentityManager {
         return session.accessToken
     }
 
+    func forceRefreshAccessToken() async throws -> String {
+        if let task = inFlightRefresh {
+            return try await task.value.accessToken
+        }
+        let task = Task<StoredAuthSession, Error> {
+            defer { inFlightRefresh = nil }
+            do {
+                let refreshed = try await authService.refreshSession()
+                return StoredAuthSession(
+                    userId: refreshed.userId,
+                    deviceId: refreshed.deviceId,
+                    accessToken: refreshed.accessToken,
+                    refreshToken: refreshed.refreshToken,
+                    expiresAt: refreshed.expiresAt
+                )
+            } catch let error as APIError {
+                switch error {
+                case .offline, .timeout, .tlsError, .transport:
+                    throw error
+                case .httpStatus(let statusCode, _, _, _) where statusCode == 401 || statusCode == 404:
+                    let verified = try await authService.authenticateExistingDevice()
+                    return StoredAuthSession(
+                        userId: verified.userId,
+                        deviceId: verified.deviceId,
+                        accessToken: verified.accessToken,
+                        refreshToken: verified.refreshToken,
+                        expiresAt: verified.expiresAt
+                    )
+                default:
+                    throw error
+                }
+            }
+        }
+        inFlightRefresh = task
+        return try await task.value.accessToken
+    }
+
     func refreshSingleFlight() async throws -> StoredAuthSession {
         if let task = inFlightRefresh {
             return try await task.value

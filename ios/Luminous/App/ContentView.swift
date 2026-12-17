@@ -129,6 +129,8 @@ struct ContentView: View {
         calendarNavigation.syncWithClock()
         if TogetherCoordinator.shared.isPaired {
             await TogetherCoordinator.shared.loadOrCreateDayContext()
+        } else if TogetherCoordinator.shared.relationshipState == .invitationPending {
+            await TogetherCoordinator.shared.refreshAll()
         }
         await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
         await viewModel?.refresh()
