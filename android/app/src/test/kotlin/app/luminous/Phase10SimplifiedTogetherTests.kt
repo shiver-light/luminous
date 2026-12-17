@@ -5,6 +5,8 @@ import app.luminous.core.together.CaptureSchedule
 import app.luminous.core.together.PromptAssignmentResolver
 import app.luminous.core.together.TogetherCaptureMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Phase10SimplifiedTogetherTests {
@@ -206,5 +208,120 @@ class Phase10SimplifiedTogetherTests {
         val encoded = json.encodeToString(app.luminous.core.together.TogetherComposedManifest.serializer(), manifest)
         val decoded = json.decodeFromString(app.luminous.core.together.TogetherComposedManifest.serializer(), encoded)
         assertEquals(manifest, decoded)
+    }
+
+    @Test
+    fun `together progress resolver separates stages and normal shot never queues reset`() {
+        val baseSession = app.luminous.core.session.TogetherSessionPayload(
+            sessionId = "s-prog",
+            pairingId = "p-prog",
+            sessionDate = "2026-12-17",
+            initiatorUserId = "uA",
+            userAId = "uA",
+            userBId = "uB",
+            captureFormat = "halfFrame",
+            confirmedCaptureFormat = "halfFrame",
+            promptLocked = true,
+            captureFormatLocked = true,
+            selectionLocked = true,
+            captureSchedule = "sameDay",
+            selectionMode = "chooseOneOfThree",
+            scheduleKind = "daily",
+            status = "ready",
+            lifecycleState = "available",
+            revision = 1L,
+            startsAt = "2026-12-17T00:00:00Z",
+            expiresAt = "2026-12-17T15:59:59Z",
+            sharedSeed = 7L,
+        )
+
+        val s1 = app.luminous.core.together.TogetherProgressResolver.resolve(
+            session = baseSession,
+            myUserId = "uA",
+            myName = "Ray",
+            partnerName = "Y",
+            localShutterConsumed = false,
+            shutterRecord = null,
+            pendingOps = emptyList(),
+            syncTasks = emptyList(),
+            sessionPhotos = emptyList(),
+            partnerPhotoAvailable = false,
+            myChromaHex = "#112233",
+            partnerChromaHex = "#445566",
+            isStale = false,
+        )
+        assertEquals(app.luminous.core.together.TogetherParticipantProgress.AVAILABLE, s1.myProgress)
+        assertEquals(app.luminous.core.together.TogetherParticipantProgress.AVAILABLE, s1.partnerProgress)
+        assertNull(s1.statusHint)
+        assertNull(s1.myChromaHex)
+
+        val shootOp = app.luminous.core.together.TogetherPendingOp(
+            operationId = "op-shoot-1",
+            operationType = app.luminous.core.together.TogetherPendingOpType.SHOOT,
+            pairingId = "p-prog",
+            sessionId = "s-prog",
+            userId = "uA",
+            dayKey = "2026-12-17",
+            expectedRevision = 1L,
+            captureFormat = "halfFrame",
+            createdAtEpochMillis = 1000L,
+        )
+        val s2 = app.luminous.core.together.TogetherProgressResolver.resolve(
+            session = baseSession,
+            myUserId = "uA",
+            myName = "Ray",
+            partnerName = "Y",
+            localShutterConsumed = true,
+            shutterRecord = app.luminous.core.together.TogetherShutterSyncRecord(
+                dayKey = "2026-12-17",
+                sessionId = "s-prog",
+                phase = app.luminous.core.together.TogetherShutterSyncPhase.CONSUMED,
+                needsSync = true,
+                updatedAtEpochMillis = 1000L,
+            ),
+            pendingOps = listOf(shootOp),
+            syncTasks = emptyList(),
+            sessionPhotos = emptyList(),
+            partnerPhotoAvailable = false,
+            myChromaHex = "#112233",
+            partnerChromaHex = null,
+            isStale = false,
+        )
+        assertEquals(app.luminous.core.together.TogetherParticipantProgress.SYNCING, s2.myProgress)
+        assertEquals("正在同步。", s2.statusHint)
+        assertTrue(listOf(shootOp).none { it.operationType == app.luminous.core.together.TogetherPendingOpType.RESET_SHUTTER })
+
+        val devSession = baseSession.copy(
+            status = "completed",
+            lifecycleState = "completed",
+            revision = 3L,
+            userAShotAt = "2026-12-17T06:00:00Z",
+            userBShotAt = "2026-12-17T07:00:00Z",
+            completedAt = "2026-12-17T07:00:00Z",
+            myStatus = app.luminous.core.session.TogetherParticipantServerStatus(shutterConsumed = true, photoUploaded = true),
+            partnerStatus = app.luminous.core.session.TogetherParticipantServerStatus(shutterConsumed = true, photoUploaded = true),
+            revealStatus = app.luminous.core.session.TogetherRevealServerStatus(ready = true, finalRevealAt = "2026-12-17T12:00:00Z"),
+        )
+        val s4 = app.luminous.core.together.TogetherProgressResolver.resolve(
+            session = devSession,
+            myUserId = "uA",
+            myName = "Ray",
+            partnerName = "Y",
+            localShutterConsumed = true,
+            shutterRecord = null,
+            pendingOps = emptyList(),
+            syncTasks = emptyList(),
+            sessionPhotos = emptyList(),
+            partnerPhotoAvailable = true,
+            myChromaHex = "#112233",
+            partnerChromaHex = "#445566",
+            isStale = false,
+        )
+        assertEquals(app.luminous.core.together.TogetherParticipantProgress.REVEALED, s4.myProgress)
+        assertEquals(app.luminous.core.together.TogetherParticipantProgress.REVEALED, s4.partnerProgress)
+        assertTrue(s4.isRevealed)
+        assertEquals("#112233", s4.myChromaHex)
+        assertEquals("#445566", s4.partnerChromaHex)
+        assertNull(s4.statusHint)
     }
 }

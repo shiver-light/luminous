@@ -24,10 +24,10 @@ class InspirationThemeVisualTest {
     }
 
     @Test
-    fun `shared prompts catalog matches exact 880 counts and unique ids`() {
+    fun `shared prompts catalog matches exact 980 counts and unique ids`() {
         val prompts = loadSharedPrompts()
-        assertEquals(880, prompts.size)
-        assertEquals(880, prompts.map { it.id }.toSet().size)
+        assertEquals(980, prompts.size)
+        assertEquals(980, prompts.map { it.id }.toSet().size)
         assertEquals(6, prompts.count { it.isSpecial == true })
 
         val counts = prompts.groupingBy { ThemeType.fromRaw(it.type) }.eachCount()
@@ -45,10 +45,18 @@ class InspirationThemeVisualTest {
         assertEquals(100, counts[ThemeType.NARRATIVE])
         assertEquals(60, counts[ThemeType.CONTRAST])
         assertEquals(100, counts[ThemeType.OBJECT])
+        assertEquals(100, counts[ThemeType.WALK])
+
+        val walkThemes = prompts.filter { ThemeType.fromRaw(it.type) == ThemeType.WALK }
+        assertEquals(100, walkThemes.map { it.hint }.toSet().size)
+        val walkSubtypes = walkThemes.groupingBy { it.subtype ?: it.visual?.subtype }.eachCount()
+        assertEquals(10, walkSubtypes.size)
+        walkSubtypes.values.forEach { assertEquals(10, it) }
+        assertTrue(walkThemes.mapNotNull { it.visual?.variant }.toSet().size >= 30)
     }
 
     @Test
-    fun `all 880 themes have valid structured visual parameters`() {
+    fun `all 980 themes have valid structured visual parameters`() {
         val prompts = loadSharedPrompts()
         val hexRegex = Regex("^#[0-9A-Fa-f]{6}$")
 
@@ -84,6 +92,12 @@ class InspirationThemeVisualTest {
                     assertTrue("Empty contrast title on ${p.id}", p.title.isNotBlank())
                 }
                 ThemeType.POETRY, ThemeType.NARRATIVE, ThemeType.CONSTRAINT -> Unit
+                ThemeType.WALK -> {
+                    assertEquals("walkingRoute", p.visual?.kind)
+                    assertNotNull("Missing subtype on ${p.id}", p.visual?.subtype)
+                    assertNotNull("Missing variant on ${p.id}", p.visual?.variant)
+                    assertNotNull("Missing visualSeed on ${p.id}", p.visual?.visualSeed)
+                }
             }
         }
     }

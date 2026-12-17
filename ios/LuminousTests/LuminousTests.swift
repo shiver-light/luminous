@@ -83,11 +83,12 @@ final class LuminousTests: XCTestCase {
         let expected: [ThemeType: Int] = [
             .poetry: 200, .character: 50, .color: 80, .colorPair: 40, .geometry: 30,
             .light: 30, .emotion: 50, .texture: 40, .symbol: 20, .perspective: 30,
-            .constraint: 50, .narrative: 100, .contrast: 60, .object: 100
+            .constraint: 50, .narrative: 100, .contrast: 60, .object: 100, .walk: 100
         ]
-        XCTAssertEqual(themes.count, 880)
+        XCTAssertEqual(themes.count, 980)
         XCTAssertTrue(ThemeCatalog.validate(themes))
-        XCTAssertEqual(Set(themes.map(\.title)).count, 880)
+        let nonWalk: [PhotoPrompt] = themes.filter { (item: PhotoPrompt) in item.themeType != ThemeType.walk }
+        XCTAssertEqual(Set(nonWalk.map(\.title)).count, 880)
         for (type, count) in expected { XCTAssertEqual(themes.filter { $0.themeType == type }.count, count) }
         XCTAssertEqual(themes.filter { $0.isSpecial == true }.count, 6)
         XCTAssertTrue(themes.filter { $0.themeType == .color }.allSatisfy { $0.visual?.colors?.count == 1 })
@@ -104,7 +105,7 @@ final class LuminousTests: XCTestCase {
 
     @MainActor func testEveryThemeTypeRendersFullCompactAndDetail() throws {
         let themes = ThemeCatalog.load()
-        XCTAssertEqual(themes.count, 880)
+        XCTAssertEqual(themes.count, 980)
         for type in ThemeType.allCases {
             let theme = try XCTUnwrap(themes.first { $0.themeType == type })
             for size in [ThemeDisplaySize.full, .compact, .detail] {

@@ -329,4 +329,123 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
         let deComposed = try await storage.image(named: deManifest!.composedOriginalName, thumbnail: false)
         XCTAssertFalse(deComposed.isEmpty)
     }
+
+    func testTogetherProgressResolverStagesAndNormalShotNeverQueuesReset() {
+        let baseSession = TogetherSessionPayload(
+            sessionId: "s-prog",
+            pairingId: "p-prog",
+            sessionDate: "2026-12-17",
+            initiatorUserId: "uA",
+            userAId: "uA",
+            userBId: "uB",
+            captureFormat: "halfFrame",
+            confirmedCaptureFormat: "halfFrame",
+            promptLocked: true,
+            captureFormatLocked: true,
+            selectionLocked: true,
+            captureSchedule: "sameDay",
+            selectionMode: "chooseOneOfThree",
+            scheduleKind: "daily",
+            status: "ready",
+            lifecycleState: "available",
+            revision: 1,
+            startsAt: "2026-12-17T00:00:00Z",
+            expiresAt: "2026-12-17T15:59:59Z",
+            sharedSeed: 7,
+            myCandidates: nil,
+            myChoiceId: nil,
+            selectedByUserId: "uA",
+            alreadyConfirmed: false,
+            assignments: nil,
+            roleTurn: "A",
+            partnerHasChosen: false,
+            partnerEligible: true,
+            eligibilitySummary: "ready_today",
+            selectionLockedAt: "2026-12-17T01:00:00Z",
+            myResolvedPrompt: nil,
+            conflictResolvedBy: nil,
+            deciderTurn: "A",
+            userAShotAt: nil,
+            userBShotAt: nil,
+            completedAt: nil
+        )
+
+        // 1. Both available -> no hint
+        let s1 = TogetherProgressResolver.resolve(
+            session: baseSession, myUserId: "uA", myName: "Ray", partnerName: "Y",
+            localShutterConsumed: false, shutterRecord: nil, pendingOps: [],
+            syncTasks: [], sessionPhotos: [], partnerPhotoAvailable: false,
+            myChromaHex: "#112233", partnerChromaHex: "#445566", isStale: false
+        )
+        XCTAssertEqual(s1.myProgress, .available)
+        XCTAssertEqual(s1.partnerProgress, .available)
+        XCTAssertNil(s1.statusHint)
+        XCTAssertNil(s1.myChromaHex)
+        XCTAssertNil(s1.partnerChromaHex)
+
+        // 2. Normal shot consumed -> syncing, never reset
+        let shootOp = TogetherPendingOp(
+            operationId: "op-shoot-1", operationType: .shoot, pairingId: "p-prog",
+            sessionId: "s-prog", userId: "uA", dayKey: "2026-12-17",
+            expectedRevision: 1, captureFormat: "halfFrame", captureFailed: false,
+            createdAtEpochMillis: 1000, retryCount: 0, nextRetryAtEpochMillis: 0
+        )
+        let s2 = TogetherProgressResolver.resolve(
+            session: baseSession, myUserId: "uA", myName: "Ray", partnerName: "Y",
+            localShutterConsumed: true,
+            shutterRecord: TogetherShutterSyncRecord(dayKey: "2026-12-17", sessionId: "s-prog", phase: .consumed, needsSync: true, updatedAtEpochMillis: 1000),
+            pendingOps: [shootOp], syncTasks: [], sessionPhotos: [], partnerPhotoAvailable: false,
+            myChromaHex: "#112233", partnerChromaHex: nil, isStale: false
+        )
+        XCTAssertEqual(s2.myProgress, .syncing)
+        XCTAssertEqual(s2.statusHint, "正在同步。")
+        XCTAssertFalse([shootOp].contains { $0.operationType == .resetShutter })
+
+        // 3. Both uploaded, waiting reveal -> developing + reveal caption, CHROMA hidden
+        var devSession = baseSession
+        devSession = TogetherSessionPayload(
+            sessionId: baseSession.sessionId, pairingId: baseSession.pairingId, sessionDate: baseSession.sessionDate,
+            initiatorUserId: baseSession.initiatorUserId, userAId: baseSession.userAId, userBId: baseSession.userBId,
+            captureFormat: baseSession.captureFormat, confirmedCaptureFormat: baseSession.confirmedCaptureFormat,
+            promptLocked: true, captureFormatLocked: true, selectionLocked: true,
+            captureSchedule: "sameDay", selectionMode: "chooseOneOfThree", scheduleKind: "daily",
+            status: "completed", lifecycleState: "completed", revision: 3,
+            startsAt: baseSession.startsAt, expiresAt: baseSession.expiresAt, sharedSeed: 7,
+            myCandidates: nil, myChoiceId: nil, selectedByUserId: "uA", alreadyConfirmed: false,
+            assignments: nil, roleTurn: "A", partnerHasChosen: true, partnerEligible: true,
+            eligibilitySummary: "ready_today", selectionLockedAt: baseSession.selectionLockedAt,
+            myResolvedPrompt: nil, conflictResolvedBy: nil, deciderTurn: "A",
+            userAShotAt: "2026-12-17T06:00:00Z", userBShotAt: "2026-12-17T07:00:00Z", completedAt: "2026-12-17T07:00:00Z",
+            myStatus: TogetherParticipantServerStatus(shutterConsumed: true, photoUploaded: true, captureFailed: false),
+            partnerStatus: TogetherParticipantServerStatus(shutterConsumed: true, photoUploaded: true, captureFailed: false),
+            revealStatus: TogetherRevealServerStatus(ready: false, finalRevealAt: "2026-12-17T12:00:00Z")
+        )
+        let s3 = TogetherProgressResolver.resolve(
+            session: devSession, myUserId: "uA", myName: "Ray", partnerName: "Y",
+            localShutterConsumed: true, shutterRecord: nil, pendingOps: [],
+            syncTasks: [], sessionPhotos: [], partnerPhotoAvailable: false,
+            myChromaHex: "#112233", partnerChromaHex: "#445566", isStale: false,
+            now: Date(timeIntervalSince1970: 1797490000)
+        )
+        XCTAssertEqual(s3.myProgress, .developing)
+        XCTAssertEqual(s3.partnerProgress, .developing)
+        XCTAssertFalse(s3.isRevealed)
+        XCTAssertNil(s3.myChromaHex)
+        XCTAssertNil(s3.partnerChromaHex)
+
+        // 4. Revealed -> CHROMA exposed and hint cleared
+        devSession.revealStatus = TogetherRevealServerStatus(ready: true, finalRevealAt: "2026-12-17T12:00:00Z")
+        let s4 = TogetherProgressResolver.resolve(
+            session: devSession, myUserId: "uA", myName: "Ray", partnerName: "Y",
+            localShutterConsumed: true, shutterRecord: nil, pendingOps: [],
+            syncTasks: [], sessionPhotos: [], partnerPhotoAvailable: true,
+            myChromaHex: "#112233", partnerChromaHex: "#445566", isStale: false
+        )
+        XCTAssertEqual(s4.myProgress, .revealed)
+        XCTAssertEqual(s4.partnerProgress, .revealed)
+        XCTAssertTrue(s4.isRevealed)
+        XCTAssertEqual(s4.myChromaHex, "#112233")
+        XCTAssertEqual(s4.partnerChromaHex, "#445566")
+        XCTAssertNil(s4.statusHint)
+    }
 }
