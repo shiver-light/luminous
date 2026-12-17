@@ -16,6 +16,7 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
     @Published private(set) var partnerPhotoData: Data?
     @Published private(set) var composedManifest: TogetherComposedManifest?
+    @Published private(set) var lastArtworkRestoreToken: UUID = UUID()
     private var downloadedPartnerPhotoId: String?
     private var isComposingSessionId: String?
     private weak var attachedContainer: ModelContainer?
@@ -644,6 +645,7 @@ final class TogetherCoordinator: ObservableObject {
                     art.originalName = manifest.composedOriginalName
                     art.thumbnailName = manifest.composedThumbnailName
                     try? container.mainContext.save()
+                    UserDefaults.standard.set(manifest.composedOriginalName, forKey: "luminous_together_composed_orig_\(ts.sessionId)")
                 }
             }
             self.composedManifest = manifest
@@ -682,6 +684,7 @@ final class TogetherCoordinator: ObservableObject {
                     self.partnerPhotoData = nil
                     self.downloadedPartnerPhotoId = nil
                     if let existingManifest = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
+                        var restoredArtwork = false
                         if let storage = attachedStorage ?? (try? PhotoStorageService()),
                            let myRaw = TogetherArtworkComposer.loadMyOriginalFrameData(
                                manifest: existingManifest,
@@ -695,10 +698,34 @@ final class TogetherCoordinator: ObservableObject {
                                 art.originalName = restored.originalName
                                 art.thumbnailName = restored.thumbnailName
                                 try? container.mainContext.save()
+                                restoredArtwork = true
+                                self.lastArtworkRestoreToken = UUID()
                             }
                         }
-                        TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: ts.sessionDate)
-                        self.composedManifest = nil
+                        if restoredArtwork || attachedContainer == nil {
+                            TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: ts.sessionDate)
+                            self.composedManifest = nil
+                        }
+                    } else if let container = attachedContainer,
+                              let storage = attachedStorage ?? (try? PhotoStorageService()) {
+                        let repo = ArtworkRepository(context: container.mainContext)
+                        let composedKey = "luminous_together_composed_orig_\(ts.sessionId)"
+                        let healedKey = "luminous_together_healed_\(ts.sessionId)_\(ts.revision)"
+                        if let art = try? repo.record(for: ts.sessionDate),
+                           !UserDefaults.standard.bool(forKey: healedKey),
+                           (UserDefaults.standard.string(forKey: composedKey) == art.originalName ||
+                            (ts.captureFormat == "doubleExposure" || ts.captureFormat == "halfFrame")),
+                           let myMeta = photos.first(where: { $0.uploaderUserId == myId && $0.downloadAllowed }),
+                           let myRaw = try? await photoSyncService.downloadAndDecryptPhoto(photo: myMeta, encryptionKey: fallbackKey),
+                           let restored = try? await storage.save(data: myRaw) {
+                            art.originalName = restored.originalName
+                            art.thumbnailName = restored.thumbnailName
+                            try? container.mainContext.save()
+                            UserDefaults.standard.removeObject(forKey: composedKey)
+                            UserDefaults.standard.set(true, forKey: healedKey)
+                            self.composedManifest = nil
+                            self.lastArtworkRestoreToken = UUID()
+                        }
                     }
                 }
             }

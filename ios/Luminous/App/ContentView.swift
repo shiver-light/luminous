@@ -366,6 +366,12 @@ private struct InspirationScreen: View {
                 await libraryViewModel?.refresh(visibleMonth: Date())
             }
         }
+        .onChange(of: togetherCoordinator.lastArtworkRestoreToken) { _, _ in
+            Task {
+                await viewModel?.refresh()
+                await libraryViewModel?.refresh(visibleMonth: Date())
+            }
+        }
     }
 
     private var topBar: some View {
