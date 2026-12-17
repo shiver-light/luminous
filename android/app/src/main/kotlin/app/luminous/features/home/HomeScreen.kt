@@ -97,7 +97,10 @@ fun HomeScreen(
         viewModel.refresh()
     }
 
-    LaunchedEffect(togetherState?.composedManifest?.composedOriginalName) {
+    LaunchedEffect(
+        togetherState?.composedManifest?.composedOriginalName,
+        togetherState?.togetherSession?.revision,
+    ) {
         viewModel.refresh()
     }
 

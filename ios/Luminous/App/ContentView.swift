@@ -357,6 +357,12 @@ private struct InspirationScreen: View {
                 await libraryViewModel?.refresh(visibleMonth: Date())
             }
         }
+        .onChange(of: togetherCoordinator.togetherSession?.revision) { _, _ in
+            Task {
+                await viewModel?.refresh()
+                await libraryViewModel?.refresh(visibleMonth: Date())
+            }
+        }
     }
 
     private var topBar: some View {

@@ -326,6 +326,8 @@ class TogetherCoordinator(
         val modeLabel = if (lockedMode == TogetherCaptureMode.SAME_PROMPT) "单幅" else lockedMode.title
         val newBanner = when {
             partnerShotNow && !partnerShotBefore -> "对方已完成今日拍摄"
+            !partnerShotNow && partnerShotBefore -> "对方已撤回今日拍摄"
+            lockedFormatBefore && !lockedFormatNow -> "今日共同主题已重置，请重新选择。"
             (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
                 (incoming.selectedByUserId != null &&
                     incoming.selectedByUserId != myId &&

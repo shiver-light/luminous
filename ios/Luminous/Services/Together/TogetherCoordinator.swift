@@ -854,6 +854,10 @@ final class TogetherCoordinator: ObservableObject {
         }
         if partnerShotNow && !partnerShotBefore {
             statusBanner = "对方已完成今日拍摄"
+        } else if !partnerShotNow && partnerShotBefore {
+            statusBanner = "对方已撤回今日拍摄"
+        } else if lockedFormatBefore && !lockedFormatNow {
+            statusBanner = "今日共同主题已重置，请重新选择。"
         } else if (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
                     (incoming.selectedByUserId != nil &&
                      incoming.selectedByUserId != myId &&
