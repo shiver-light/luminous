@@ -79,6 +79,12 @@ data class HomeUiState(
 }
 
 class HomeViewModel(private val container: LuminousAppContainer) : ViewModel() {
+    val catalogPrompts: List<app.luminous.models.PhotoPrompt> by lazy {
+        container.assetLoader.loadPrompts()
+    }
+
+    fun pairedPromptsFor(format: app.luminous.core.acrosstime.CaptureFormat): List<app.luminous.core.acrosstime.PairedPrompt> =
+        container.pairedPromptRepository.promptsFor(format)
     private val json = Json { ignoreUnknownKeys = true }
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()

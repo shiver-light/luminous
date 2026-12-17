@@ -230,7 +230,11 @@ private struct InspirationScreen: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("确认选定") {
-                            Task { await viewModel?.confirm(candidateID: candidate.id) }
+                            if togetherCoordinator.isPaired && togetherCoordinator.isTogetherScope {
+                                Task { await togetherCoordinator.confirmFirstWins(choiceId: candidate.id) }
+                            } else {
+                                Task { await viewModel?.confirm(candidateID: candidate.id) }
+                            }
                             candidateToConfirm = nil
                         }
                     }
@@ -272,7 +276,11 @@ private struct InspirationScreen: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("确认选定") {
-                            Task { await viewModel?.confirmPairedCandidate(id: candidate.id) }
+                            if togetherCoordinator.isPaired && togetherCoordinator.isTogetherScope {
+                                Task { await togetherCoordinator.confirmFirstWins(choiceId: candidate.id) }
+                            } else {
+                                Task { await viewModel?.confirmPairedCandidate(id: candidate.id) }
+                            }
                             pairedCandidateToConfirm = nil
                         }
                     }
@@ -660,26 +668,47 @@ private struct InspirationScreen: View {
                 }
                 if let ts = togetherCoordinator.togetherSession,
                    let assignment = togetherCoordinator.currentAssignment() {
-                    if !assignment.englishTitle.isEmpty {
-                        Text(assignment.englishTitle)
-                            .font(LuminousTypography.eyebrow)
-                            .foregroundStyle(LuminousTheme.muted)
-                    }
-                    Text(assignment.fullTitle)
-                        .font(.system(size: promptSize, weight: .regular, design: .serif))
-                        .foregroundStyle(LuminousTheme.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let p1 = ts.myResolvedPrompt?.firstPrompt,
-                       let p2 = ts.myResolvedPrompt?.secondPrompt,
-                       !p1.isEmpty, !p2.isEmpty {
-                        HStack {
-                            Text("01 · \(p1)")
-                                .foregroundStyle(assignment.emphasizedHalf == 0 ? LuminousTheme.ink : LuminousTheme.muted)
-                            Spacer()
-                            Text("02 · \(p2)")
-                                .foregroundStyle(assignment.emphasizedHalf == 1 ? LuminousTheme.ink : LuminousTheme.muted)
+                    if let resolved = ts.myResolvedPrompt {
+                        if let paired = Self.resolvePairedPrompt(from: resolved, format: togetherCoordinator.effectiveCaptureFormat) {
+                            PairedPromptArtwork(prompt: paired, size: .full)
+                                .frame(height: compact ? 130 : 165)
+                                .frame(maxWidth: .infinity)
+                                .background(LuminousTheme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+                            Text(paired.englishTitle)
+                                .font(LuminousTypography.eyebrow)
+                                .foregroundStyle(LuminousTheme.muted)
+                            Text(paired.title)
+                                .font(.system(size: promptSize, weight: .regular, design: .serif))
+                                .foregroundStyle(LuminousTheme.ink)
+                            HStack {
+                                Text("01 · \(paired.firstPrompt)")
+                                    .foregroundStyle(assignment.emphasizedHalf == 0 ? LuminousTheme.ink : LuminousTheme.muted)
+                                Spacer()
+                                Text("02 · \(paired.secondPrompt)")
+                                    .foregroundStyle(assignment.emphasizedHalf == 1 ? LuminousTheme.ink : LuminousTheme.muted)
+                            }
+                            .font(LuminousTypography.supporting)
+                        } else {
+                            let theme = Self.resolvePhotoPrompt(from: resolved)
+                            if isBotanical {
+                                InspirationThemeView(theme: theme, size: .full)
+                                    .padding(LuminousSpacing.large)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 20))
+                            } else {
+                                InspirationThemeView(theme: theme, size: .full)
+                            }
                         }
-                        .font(LuminousTypography.supporting)
+                    } else {
+                        if !assignment.englishTitle.isEmpty {
+                            Text(assignment.englishTitle)
+                                .font(LuminousTypography.eyebrow)
+                                .foregroundStyle(LuminousTheme.muted)
+                        }
+                        Text(assignment.fullTitle)
+                            .font(.system(size: promptSize, weight: .regular, design: .serif))
+                            .foregroundStyle(LuminousTheme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if togetherCoordinator.captureSchedule == .acrossDays {
                         let step = (ts.userAShotAt != nil || ts.userBShotAt != nil) ? "02 / 02" : "01 / 02"
@@ -728,30 +757,51 @@ private struct InspirationScreen: View {
                     }
                 } else if let ts = togetherCoordinator.togetherSession,
                           let candidates = ts.myCandidates, !candidates.isEmpty {
-                    Text("选择今日共同灵感（先确认先生效）")
+                    Text("选择今日共同灵感")
                         .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)
-                    Text("选定灵感时，将同时确定摄影形式。")
+                    Text("先确认先生效，选定灵感时将同时确定摄影形式。")
                         .font(.caption)
                         .foregroundStyle(LuminousTheme.tertiary)
                     ForEach(candidates) { cand in
-                        Button {
-                            Task { await togetherCoordinator.confirmFirstWins(choiceId: cand.promptId) }
-                        } label: {
-                            HStack {
-                                Text(cand.promptTitle)
-                                    .foregroundStyle(LuminousTheme.ink)
-                                Spacer()
-                                Text("确认")
-                                    .font(LuminousTypography.eyebrow)
-                                    .foregroundStyle(LuminousTheme.forest)
+                        if let paired = Self.resolvePairedPrompt(from: cand, format: togetherCoordinator.effectiveCaptureFormat) {
+                            Button { pairedCandidateToConfirm = paired } label: {
+                                HStack(spacing: LuminousSpacing.medium) {
+                                    PairedPromptArtwork(prompt: paired, size: .compact)
+                                        .frame(width: 72, height: 72)
+                                        .background(LuminousTheme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(paired.title)
+                                            .font(.system(size: 19, weight: .regular, design: .serif))
+                                            .foregroundStyle(LuminousTheme.ink)
+                                        Text("01 \(paired.firstPrompt)  ·  02 \(paired.secondPrompt)")
+                                            .font(LuminousTypography.supporting)
+                                            .foregroundStyle(LuminousTheme.muted)
+                                    }
+                                    Spacer(minLength: 4)
+                                }
+                                .padding(LuminousSpacing.small)
+                                .background(isBotanical ? LuminousTheme.surface : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 16))
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(LuminousTheme.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+                            .buttonStyle(.plain)
+                            .disabled(togetherCoordinator.isBusy)
+                        } else {
+                            let resolved = Self.resolvePhotoPrompt(from: cand)
+                            Button { candidateToConfirm = resolved } label: {
+                                if isBotanical {
+                                    InspirationThemeView(theme: resolved, size: .compact)
+                                        .padding(LuminousSpacing.medium)
+                                        .background(LuminousTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                                } else {
+                                    InspirationThemeView(theme: resolved, size: .compact)
+                                        .overlay(alignment: .bottom) { LuminousTheme.divider.frame(height: 1) }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(togetherCoordinator.isBusy)
+                            .accessibilityLabel("预览并选择，\(resolved.themeType.chineseName)主题，\(resolved.title)")
                         }
-                        .buttonStyle(.plain)
-                        .disabled(togetherCoordinator.isBusy)
                     }
                 } else {
                     Button {
@@ -1152,6 +1202,52 @@ struct CalendarGridMetrics: Equatable {
             columnSpacing: columnSpacing,
             dateHeaderHeight: dateHeaderHeight,
             thumbnailSize: thumbnailSize
+        )
+    }
+}
+
+private extension InspirationScreen {
+    private static let catalogByID: [String: PhotoPrompt] = Dictionary(
+        uniqueKeysWithValues: ThemeCatalog.load().map { ($0.id, $0) }
+    )
+
+    static func resolvePhotoPrompt(from candidate: TogetherPromptCandidate) -> PhotoPrompt {
+        if let hit = catalogByID[candidate.promptId] {
+            return hit
+        }
+        let colors = [candidate.colorHexA, candidate.colorHexB].compactMap { $0 }.filter { !$0.isEmpty }
+        let visual = colors.isEmpty ? nil : ThemeVisual(colors: colors)
+        return PhotoPrompt(
+            id: candidate.promptId,
+            title: candidate.promptTitle,
+            hint: candidate.hint ?? "",
+            type: candidate.promptType,
+            englishTitle: candidate.englishTitle,
+            visual: visual
+        )
+    }
+
+    static func resolvePairedPrompt(from candidate: TogetherPromptCandidate, format: TogetherCaptureMode) -> PairedPrompt? {
+        guard let p1 = candidate.firstPrompt, !p1.isEmpty,
+              let p2 = candidate.secondPrompt, !p2.isEmpty else {
+            return nil
+        }
+        let targetFormat: CaptureFormat = (format == .doubleExposure) ? .doubleExposure : .halfFrame
+        if let hit = PairedPromptRepository.shared.prompts(for: targetFormat).first(where: { $0.id == candidate.promptId }) {
+            return hit
+        }
+        let colors = [candidate.colorHexA, candidate.colorHexB].compactMap { $0 }.filter { !$0.isEmpty }
+        return PairedPrompt(
+            id: candidate.promptId,
+            format: targetFormat.rawValue,
+            title: candidate.promptTitle,
+            englishTitle: candidate.englishTitle ?? "BETWEEN US",
+            firstPrompt: p1,
+            secondPrompt: p2,
+            visualType: candidate.promptType,
+            visualVariant: "split",
+            visualSeed: Int(candidate.visualSeed),
+            colors: colors.isEmpty ? nil : colors
         )
     }
 }

@@ -92,6 +92,7 @@ fun HomeScreen(
     var pairedCandidateToConfirm by remember { mutableStateOf<PairedPrompt?>(null) }
     var showFormatSheet by remember { mutableStateOf(false) }
     var showFinalizeUnfinishedConfirm by remember { mutableStateOf(false) }
+    val dialogScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -372,27 +373,72 @@ fun HomeScreen(
                             )
                         }
                         if (assignment != null && ts != null) {
-                            if (assignment.englishTitle.isNotBlank()) {
+                            val resolvedPromptObj = ts.myResolvedPrompt
+                            val resolvedPaired = resolvedPromptObj?.let {
+                                resolveTogetherPairedPrompt(
+                                    candidate = it,
+                                    format = togetherState.effectiveCaptureFormat,
+                                    pairedPromptsProvider = { fmt -> viewModel.pairedPromptsFor(fmt) },
+                                )
+                            }
+                            if (resolvedPaired != null) {
+                                PairedPromptArtwork(
+                                    prompt = resolvedPaired,
+                                    mode = ThemeRenderMode.FULL,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(155.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(colors.surface.copy(alpha = 0.6f)),
+                                )
                                 Text(
-                                    text = assignment.englishTitle,
+                                    text = resolvedPaired.englishTitle,
                                     style = LuminousTypography.eyebrow,
                                     color = colors.muted,
                                 )
-                            }
-                            Text(
-                                text = assignment.fullTitle,
-                                style = LuminousTypography.prompt,
-                                color = colors.ink,
-                            )
-                            if (ts.myResolvedPrompt?.firstPrompt?.isNotBlank() == true &&
-                                ts.myResolvedPrompt.secondPrompt?.isNotBlank() == true) {
+                                Text(
+                                    text = resolvedPaired.title,
+                                    style = LuminousTypography.prompt,
+                                    color = colors.ink,
+                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text("01 · ${ts.myResolvedPrompt.firstPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 0) colors.ink else colors.muted)
-                                    Text("02 · ${ts.myResolvedPrompt.secondPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 1) colors.ink else colors.muted)
+                                    Text("01 · ${resolvedPaired.firstPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 0) colors.ink else colors.muted)
+                                    Text("02 · ${resolvedPaired.secondPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 1) colors.ink else colors.muted)
                                 }
+                            } else if (resolvedPromptObj != null) {
+                                val resolvedTheme = resolveTogetherPhotoPrompt(
+                                    candidate = resolvedPromptObj,
+                                    catalogPrompts = viewModel.catalogPrompts,
+                                )
+                                if (LuminousTheme.appearance.layoutVariant == LuminousLayoutVariant.BENTO) {
+                                    Surface(
+                                        color = colors.moss,
+                                        shape = RoundedCornerShape(LuminousTheme.metrics.cornerMedium),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Box(modifier = Modifier.padding(LuminousSpacing.large)) {
+                                            InspirationThemeFullView(theme = resolvedTheme)
+                                        }
+                                    }
+                                } else {
+                                    InspirationThemeFullView(theme = resolvedTheme)
+                                }
+                            } else {
+                                if (assignment.englishTitle.isNotBlank()) {
+                                    Text(
+                                        text = assignment.englishTitle,
+                                        style = LuminousTypography.eyebrow,
+                                        color = colors.muted,
+                                    )
+                                }
+                                Text(
+                                    text = assignment.fullTitle,
+                                    style = LuminousTypography.prompt,
+                                    color = colors.ink,
+                                )
                             }
                             if (togetherState.captureSchedule == CaptureSchedule.ACROSS_DAYS) {
                                 val step = if (ts.userAShotAt != null || ts.userBShotAt != null) "02 / 02" else "01 / 02"
@@ -444,22 +490,93 @@ fun HomeScreen(
                                 )
                             }
                         } else if (ts != null && ts.myCandidates.isNotEmpty()) {
-                            Text("选择今日共同灵感（先确认先生效）", style = LuminousTypography.supporting, color = colors.muted)
-                            ts.myCandidates.forEach { cand ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(colors.surface.copy(alpha = 0.7f))
-                                        .clickable(enabled = !togetherState.isBusy) {
-                                            scopeScope.launch { togetherCoordinator?.confirmFirstWins(cand.promptId) }
+                            val variant = LuminousTheme.appearance.layoutVariant
+                            val metrics = LuminousTheme.metrics
+                            Text(
+                                text = "CHOICE / 选择今日灵光",
+                                style = LuminousTypography.eyebrow,
+                                color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
+                            )
+                            Text(
+                                text = "选择今日共同灵感",
+                                style = LuminousTypography.section,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = "先确认先生效，选定灵感时将同时确定摄影形式。",
+                                style = LuminousTypography.caption,
+                                color = colors.muted,
+                            )
+                            Spacer(modifier = Modifier.height(LuminousSpacing.small))
+                            val catalogPrompts = viewModel.catalogPrompts
+                            ts.myCandidates.forEachIndexed { index, cand ->
+                                val pairedCand = resolveTogetherPairedPrompt(
+                                    candidate = cand,
+                                    format = togetherState.effectiveCaptureFormat,
+                                    pairedPromptsProvider = { fmt -> viewModel.pairedPromptsFor(fmt) },
+                                )
+                                if (pairedCand != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(colors.surface.copy(alpha = 0.7f))
+                                            .clickable(enabled = !togetherState.isBusy) {
+                                                pairedCandidateToConfirm = pairedCand
+                                            }
+                                            .padding(LuminousSpacing.small),
+                                        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.medium),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        PairedPromptArtwork(
+                                            prompt = pairedCand,
+                                            mode = ThemeRenderMode.COMPACT,
+                                            modifier = Modifier
+                                                .size(68.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(colors.paper),
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(text = pairedCand.title, style = LuminousTypography.section, color = colors.ink)
+                                            Text(
+                                                text = "01 ${pairedCand.firstPrompt}  ·  02 ${pairedCand.secondPrompt}",
+                                                style = LuminousTypography.caption,
+                                                color = colors.muted,
+                                            )
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(cand.promptTitle, style = LuminousTypography.control, color = colors.ink)
-                                    Text("确认", style = LuminousTypography.eyebrow, color = colors.forest)
+                                    }
+                                } else {
+                                    val resolvedCand = resolveTogetherPhotoPrompt(cand, catalogPrompts)
+                                    val rowModifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = !togetherState.isBusy) {
+                                            candidateToConfirm = resolvedCand
+                                        }
+                                        .padding(
+                                            horizontal = if (variant == LuminousLayoutVariant.BENTO) LuminousSpacing.medium else 0.dp,
+                                        )
+                                    if (variant == LuminousLayoutVariant.BENTO) {
+                                        Surface(
+                                            color = colors.surface,
+                                            shape = RoundedCornerShape(metrics.cornerMedium),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            InspirationThemeRenderer(
+                                                theme = resolvedCand,
+                                                mode = ThemeRenderMode.COMPACT,
+                                                modifier = rowModifier,
+                                            )
+                                        }
+                                    } else {
+                                        InspirationThemeRenderer(
+                                            theme = resolvedCand,
+                                            mode = ThemeRenderMode.COMPACT,
+                                            modifier = rowModifier,
+                                        )
+                                        if (index < ts.myCandidates.lastIndex) {
+                                            LuminousDivider(subtle = true)
+                                        }
+                                    }
                                 }
                             }
                         } else {
@@ -749,7 +866,11 @@ fun HomeScreen(
                         LuminousButton(
                             text = "确认选定",
                             onClick = {
-                                viewModel.confirmPairedChoice(candidate.id)
+                                if (togetherState?.isPaired == true && togetherState.isTogetherScope) {
+                                    dialogScope.launch { togetherCoordinator?.confirmFirstWins(candidate.id) }
+                                } else {
+                                    viewModel.confirmPairedChoice(candidate.id)
+                                }
                                 pairedCandidateToConfirm = null
                             },
                             modifier = Modifier.weight(1f),
@@ -802,7 +923,11 @@ fun HomeScreen(
                             text = "确认选定",
                             color = colors.forest,
                             onClick = {
-                                viewModel.confirmChoice(candidate.id)
+                                if (togetherState?.isPaired == true && togetherState.isTogetherScope) {
+                                    dialogScope.launch { togetherCoordinator?.confirmFirstWins(candidate.id) }
+                                } else {
+                                    viewModel.confirmChoice(candidate.id)
+                                }
                                 candidateToConfirm = null
                             },
                         )
@@ -1237,4 +1362,49 @@ private fun RevealedStage(
             ChromaMicroSwatch(signature = chromaSignature)
         }
     }
+}
+
+private fun resolveTogetherPhotoPrompt(
+    candidate: app.luminous.core.session.TogetherPromptCandidate,
+    catalogPrompts: List<PhotoPrompt>,
+): PhotoPrompt {
+    catalogPrompts.firstOrNull { it.id == candidate.promptId }?.let { return it }
+    val colors = listOfNotNull(candidate.colorHexA, candidate.colorHexB).filter { it.isNotBlank() }
+    val visual = if (colors.isNotEmpty()) app.luminous.models.ThemeVisual(colors = colors) else null
+    return PhotoPrompt(
+        id = candidate.promptId,
+        title = candidate.promptTitle,
+        hint = candidate.hint.orEmpty(),
+        type = candidate.promptType,
+        englishTitle = candidate.englishTitle,
+        visual = visual,
+    )
+}
+
+private fun resolveTogetherPairedPrompt(
+    candidate: app.luminous.core.session.TogetherPromptCandidate,
+    format: TogetherCaptureMode,
+    pairedPromptsProvider: (CaptureFormat) -> List<PairedPrompt>,
+): PairedPrompt? {
+    val p1 = candidate.firstPrompt?.takeIf { it.isNotBlank() } ?: return null
+    val p2 = candidate.secondPrompt?.takeIf { it.isNotBlank() } ?: return null
+    val targetFormat = if (format == TogetherCaptureMode.DOUBLE_EXPOSURE) {
+        CaptureFormat.DOUBLE_EXPOSURE
+    } else {
+        CaptureFormat.HALF_FRAME
+    }
+    pairedPromptsProvider(targetFormat).firstOrNull { it.id == candidate.promptId }?.let { return it }
+    val colors = listOfNotNull(candidate.colorHexA, candidate.colorHexB).filter { it.isNotBlank() }
+    return PairedPrompt(
+        id = candidate.promptId,
+        format = targetFormat.id,
+        title = candidate.promptTitle,
+        englishTitle = candidate.englishTitle ?: "BETWEEN US",
+        firstPrompt = p1,
+        secondPrompt = p2,
+        visualType = candidate.promptType,
+        visualVariant = "split",
+        visualSeed = candidate.visualSeed.toInt(),
+        colors = colors.ifEmpty { null },
+    )
 }
