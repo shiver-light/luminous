@@ -180,10 +180,18 @@ class TogetherCoordinator(
     }
 
     suspend fun resetMyTogetherShutter(dayKey: String) {
-        if (!_uiState.value.isPaired) return
+        if (identityManager.currentSession() == null) return
         identityManager.validAccessToken()
         val session = _uiState.value.togetherSession?.takeIf { it.sessionDate == dayKey }
             ?: runCatching { sessionService.fetchCurrentTogether(dayKey) }.getOrNull()
+            ?: runCatching {
+                sessionService.getOrCreateDayContext(
+                    date = dayKey,
+                    timezone = java.util.TimeZone.getDefault().id,
+                    format = _uiState.value.effectiveCaptureFormat.wireCaptureFormat,
+                    schedule = _uiState.value.captureSchedule.wireValue,
+                )
+            }.getOrNull()
             ?: return
         syncQueue.removeTasks(session.sessionId)
         TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)

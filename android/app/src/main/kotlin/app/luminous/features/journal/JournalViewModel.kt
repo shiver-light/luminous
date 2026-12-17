@@ -205,8 +205,18 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
     fun reexposeToday() {
         viewModelScope.launch {
             val todayKey = container.dayKeys.key(container.clock.now())
-            if (container.togetherCoordinator.uiState.value.isPaired) {
-                runCatching { container.togetherCoordinator.resetMyTogetherShutter(todayKey) }
+            val togetherResetResult = runCatching {
+                container.togetherCoordinator.resetMyTogetherShutter(todayKey)
+            }
+            if (togetherResetResult.isFailure && container.togetherCoordinator.uiState.value.isPaired) {
+                val err = togetherResetResult.exceptionOrNull()
+                android.util.Log.e("JournalViewModel", "resetMyTogetherShutter failed", err)
+                _uiState.value = _uiState.value.copy(
+                    showEasterEgg = false,
+                    exceptionPresentation = null,
+                    easterEggErrorMessage = "双人快门撤回失败，请检查网络后重试。",
+                )
+                return@launch
             }
             val artwork = container.database.artworkDao().getByDayKey(todayKey)
             if (artwork != null) {
