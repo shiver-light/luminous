@@ -45,6 +45,7 @@ IOS_SYNC_MAP = [
     (SHARED / "colors/chroma_palette.json", IOS_RESOURCES / "chroma_palette.json"),
     (SHARED / "inspiration/themes/half_frame.json", IOS_RESOURCES / "half_frame.json"),
     (SHARED / "inspiration/themes/double_exposure.json", IOS_RESOURCES / "double_exposure.json"),
+    (SHARED / "time_exception/quotes.json", IOS_RESOURCES / "time_exception_quotes.json"),
 ]
 
 ANDROID_SYNC_DIRS = [
@@ -54,6 +55,7 @@ ANDROID_SYNC_DIRS = [
     SHARED / "design",
     SHARED / "config",
     SHARED / "colors",
+    SHARED / "time_exception",
 ]
 
 

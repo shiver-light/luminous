@@ -1,0 +1,141 @@
+{
+  "version": 2,
+  "category": "birthday",
+  "quotes": [
+    {
+      "id": "BIRTHDAY_01",
+      "language": "zh-Hans",
+      "type": "literature",
+      "lines": [
+        "这世界之所以会有无主的东西，",
+        "就因为有人失去了记忆。"
+      ],
+      "author": "王小波",
+      "work": "万寿寺"
+    },
+    {
+      "id": "BIRTHDAY_02",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "你来人间一趟",
+        "你要看看太阳"
+      ],
+      "author": "海子",
+      "work": "夏天的太阳"
+    },
+    {
+      "id": "BIRTHDAY_03",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "活在这珍贵的人间",
+        "太阳强烈",
+        "水波温柔"
+      ],
+      "author": "海子",
+      "work": "活在珍贵的人间"
+    },
+    {
+      "id": "BIRTHDAY_04",
+      "language": "zh-Hant",
+      "type": "film",
+      "lines": [
+        "因為你，",
+        "我會記住這一分鐘。"
+      ],
+      "author": null,
+      "work": "阿飛正傳"
+    },
+    {
+      "id": "BIRTHDAY_05",
+      "language": "en",
+      "type": "literature",
+      "lines": [
+        "Only when the clock stops",
+        "does time come to life."
+      ],
+      "author": "William Faulkner",
+      "work": "The Sound and the Fury"
+    },
+    {
+      "id": "BIRTHDAY_06",
+      "language": "en",
+      "type": "poetry",
+      "lines": [
+        "there's a bluebird in my heart",
+        "that wants to get out"
+      ],
+      "author": "Charles Bukowski",
+      "work": "Bluebird"
+    },
+    {
+      "id": "BIRTHDAY_07",
+      "language": "en",
+      "type": "poetry",
+      "lines": [
+        "there is light somewhere."
+      ],
+      "author": "Charles Bukowski",
+      "work": "The Laughing Heart"
+    },
+    {
+      "id": "BIRTHDAY_08",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "雨是一生的过错",
+        "雨是悲欢离合"
+      ],
+      "author": "海子",
+      "work": "我请求：雨"
+    },
+    {
+      "id": "BIRTHDAY_09",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "芦花丛中",
+        "村庄是一只白色的船",
+        "我妹妹叫芦花",
+        "我妹妹很美丽"
+      ],
+      "author": "海子",
+      "work": "村庄"
+    },
+    {
+      "id": "BIRTHDAY_10",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "母亲如门",
+        "对我轻轻开着"
+      ],
+      "author": "海子",
+      "work": "思念前生"
+    },
+    {
+      "id": "BIRTHDAY_11",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "我无限的热爱着新的一日",
+        "今天的太阳 今天的马 今天的花楸树",
+        "使我健康 富足 拥有一生"
+      ],
+      "author": "海子",
+      "work": "幸福的一日——致秋天的花楸树"
+    },
+    {
+      "id": "BIRTHDAY_12",
+      "language": "zh-Hans",
+      "type": "poetry",
+      "lines": [
+        "草原尽头我两手空空",
+        "悲痛时握不住一颗泪滴"
+      ],
+      "author": "海子",
+      "work": "日记"
+    }
+  ]
+}

@@ -1,4 +1,3 @@
-#if DEBUG
 import AVFoundation
 import SwiftUI
 import UIKit
@@ -205,20 +204,24 @@ struct TimeExceptionPalette {
                 .padding(.top, 13)
                 .accessibilityHidden(true)
 
-            Text(monologue.preferredLineBreaks)
-                .font(.system(size: monologueSize, weight: .regular, design: .serif))
-                .foregroundStyle(palette.monologue)
-                .multilineTextAlignment(.center)
-                .lineSpacing(8)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 58)
-                .padding(.top, 36)
-                .opacity(entered ? 1 : 0)
-                .animation(.easeOut(duration: 0.22).delay(0.10), value: entered)
-                .accessibilityLabel(monologue.text)
+            ScrollView(.vertical, showsIndicators: false) {
+                Text(monologue.preferredLineBreaks)
+                    .font(.system(size: monologueSize, weight: .regular, design: .serif))
+                    .foregroundStyle(palette.monologue)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+            }
+            .frame(maxHeight: 220)
+            .scrollBounceBehavior(.basedOnSize)
+            .padding(.top, 36)
+            .opacity(entered ? 1 : 0)
+            .animation(.easeOut(duration: 0.22).delay(0.10), value: entered)
+            .accessibilityLabel(monologue.text)
 
             attribution
-                .padding(.top, 16)
+                .padding(.top, 20)
                 .opacity(entered ? 1 : 0)
                 .animation(.easeOut(duration: 0.22).delay(0.18), value: entered)
 
@@ -288,6 +291,19 @@ struct TimeExceptionPalette {
                 .stroke(palette.accent, style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
                 .frame(width: 42, height: 30)
                 .accessibilityLabel("L 签名")
+        } else if let author = monologue.authorAttribution, let work = monologue.workAttribution {
+            VStack(spacing: 3) {
+                Text(author)
+                    .font(.system(.caption2, design: .serif, weight: .regular))
+                    .foregroundStyle(palette.secondary)
+                Text(work)
+                    .font(.system(.caption2, design: .serif, weight: .regular).italic())
+                    .foregroundStyle(palette.secondary.opacity(0.82))
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("\(author), \(work)")
         } else {
             Text(monologue.attribution)
                 .font(.system(.caption2, design: .serif, weight: .regular))
@@ -428,4 +444,27 @@ struct TimeExceptionSerendipityStar: Shape {
         return path
     }
 }
-#endif
+
+#Preview("Birthday Quotes (1-12)") {
+    let quotes = TimeExceptionTextResolver.loadSharedCatalog()?.quotes ?? []
+    let dismissals = TimeExceptionDismissal.all
+    ScrollView {
+        VStack(spacing: 24) {
+            ForEach(Array(quotes.enumerated()), id: \.element.id) { index, item in
+                let sel = TimeExceptionSelection(
+                    monologue: TimeExceptionTextResolver.monologue(from: item),
+                    dismissal: dismissals[index % dismissals.count]
+                )
+                TimeExceptionLetter(
+                    reduceMotion: true,
+                    selection: sel,
+                    appearance: .editorial,
+                    onReexpose: {},
+                    onReselect: {},
+                    onDismiss: {}
+                )
+            }
+        }
+        .padding(.vertical, 24)
+    }
+}

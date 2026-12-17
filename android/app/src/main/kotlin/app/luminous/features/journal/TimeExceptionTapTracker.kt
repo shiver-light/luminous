@@ -14,8 +14,8 @@ class TimeExceptionTapTracker(
 
     fun register(dayKey: String): Boolean = registerTap(dayKey).triggered
 
-    fun registerTap(dayKey: String): TimeExceptionTapResult {
-        if (dayKey !in TRIGGER_KEYS) {
+    fun registerTap(dayKey: String, isTriggerable: Boolean = dayKey in TRIGGER_KEYS): TimeExceptionTapResult {
+        if (!isTriggerable) {
             reset()
             return TimeExceptionTapResult(tapCount = 0, triggered = false)
         }

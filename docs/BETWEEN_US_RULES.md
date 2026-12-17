@@ -29,3 +29,9 @@
 - **三选一确认**：`POST /api/v1/sessions/:id/confirm` 在同一个数据库事务中同时原子锁定 `promptLocked = true` 与 `captureFormatLocked = true`（First-Confirm-Wins），后到请求直接收敛返回先确认方的 `(selectedPrompt, confirmedCaptureFormat)`。
 - **每日随机 / 无主题**：主题可提前确定（`promptLocked = true`），`captureFormatLocked` 保持 `false` 直到第一位拍摄者按下快门前完成服务端锁定；若此时离线或锁定失败，不消耗快门。
 - **锁定后与次日解锁**：锁定后当日双方禁止修改摄影形式，UI 显示轻量锁图标；进入下一摄影日创建新会话时自动解除锁定。
+
+## 6. 双人三选一候选生成策略
+- **服务端统一生成与持久化**：`chooseOneOfThree` 候选列表与顺序统一由 Go 服务端 `selectThreeChoiceCandidates` 生成并持久化于数据库，双端直接展示，不二次过滤或重排。
+- **特殊主题上限与概率**：需要双方拆分拍摄的特殊主题（`colorPair`、`firstPrompt + secondPrompt`、`halfFrame`/`doubleExposure` 专属双主题）每组最多 1 个；60% 概率为「2 个普通主题 + 1 个特殊主题」，40% 概率为「3 个普通主题」，特殊主题位置随机洗牌（不通过标题字符猜测拆分）。
+- **多样性约束**：颜色类主题（单色 + 双色）合计最多 1 个、「偶然的散步」最多 1 个、3 个主题 ID 互不重复，普通主题优先取自不同分类；候选不足时优先放宽普通分类多样性以保证生成稳定且不突破特殊主题上限。
+

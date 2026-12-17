@@ -8,6 +8,7 @@ struct PairingStatusPayload: Codable, Sendable, Equatable {
     let partnerUserId: String?
     let expiresAt: String?
     let pairedAt: String?
+    let partnerProfile: PartnerProfile?
 }
 
 final class PairingService: @unchecked Sendable {

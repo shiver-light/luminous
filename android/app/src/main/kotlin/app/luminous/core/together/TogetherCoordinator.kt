@@ -262,6 +262,8 @@ data class TogetherUiState(
     val cadenceState: TogetherCadencePayload? = null,
     val statusBanner: String? = null,
     val displayName: String = "L.",
+    val userProfile: app.luminous.core.auth.UserProfile = app.luminous.core.auth.UserProfile(),
+    val partnerProfile: app.luminous.core.auth.PartnerProfile? = null,
     val currentUserId: String? = null,
     val shutterSyncRecord: TogetherShutterSyncRecord? = null,
     val pendingOps: List<TogetherPendingOp> = emptyList(),
@@ -273,7 +275,7 @@ data class TogetherUiState(
         get() = relationshipState == BetweenUsRelationshipState.PAIRED && pairingStatus?.status == "active"
 
     val partnerDisplayInitial: String
-        get() = "R."
+        get() = app.luminous.core.auth.DisplayNameResolver.sanitizeNickname(partnerProfile?.nickname) ?: "R."
 
     val isCaptureFormatLocked: Boolean
         get() = togetherSession?.captureFormatLocked == true
@@ -522,11 +524,23 @@ class TogetherCoordinator(
         }
         prefs.edit().remove("pending_shoot_session_id").apply()
         val pendingOps = loadPendingOps()
+        val cachedUserProfile = prefs.getString("user_profile_json", null)?.let { raw ->
+            runCatching { json.decodeFromString<app.luminous.core.auth.UserProfile>(raw) }.getOrNull()
+        } ?: app.luminous.core.auth.UserProfile()
+        val cachedPartnerProfile = if (relState == BetweenUsRelationshipState.PAIRED) {
+            prefs.getString("partner_profile_json", null)?.let { raw ->
+                runCatching { json.decodeFromString<app.luminous.core.auth.PartnerProfile>(raw) }.getOrNull()
+            }
+        } else {
+            null
+        }
         return TogetherUiState(
             relationshipState = relState,
             pairingStatus = cachedPairing,
             privacySettings = privacy,
             displayName = identityManager.displayName(),
+            userProfile = cachedUserProfile,
+            partnerProfile = cachedPartnerProfile,
             currentUserId = session?.userId,
             togetherSession = cachedSession,
             selectedMode = lockedMode,
@@ -605,11 +619,25 @@ class TogetherCoordinator(
                     schedule = _uiState.value.captureSchedule.wireValue,
                 )
             val resetOpId = UUID.randomUUID().toString().lowercase()
-            val updated = sessionService.resetTogetherShutter(
-                sessionId = session.sessionId,
-                operationId = resetOpId,
-                expectedRevision = session.revision,
-            )
+            val updated = try {
+                sessionService.resetTogetherShutter(
+                    sessionId = session.sessionId,
+                    operationId = resetOpId,
+                    expectedRevision = session.revision,
+                )
+            } catch (ex: ApiException.HttpStatus) {
+                if (ex.statusCode != 409) throw ex
+                val latest = sessionService.fetchCurrentTogether(dayKey) ?: throw ex
+                if (latest.myStatus?.shutterConsumed == false) {
+                    latest
+                } else {
+                    sessionService.resetTogetherShutter(
+                        sessionId = latest.sessionId,
+                        operationId = UUID.randomUUID().toString().lowercase(),
+                        expectedRevision = latest.revision,
+                    )
+                }
+            }
             savePendingOps(loadPendingOps().filterNot { it.sessionId == session.sessionId })
             saveShutterSyncRecord(
                 TogetherShutterSyncRecord(
@@ -621,6 +649,7 @@ class TogetherCoordinator(
                 ),
             )
             syncQueue.removeTasks(session.sessionId)
+            saveStagedCaptures(loadStagedCaptures().filterNot { it.sessionId == session.sessionId })
             TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
             val remainingTasks = syncQueue.allTasks()
             _uiState.update {
@@ -653,6 +682,7 @@ class TogetherCoordinator(
                     ),
                 )
                 syncQueue.removeTasks(cached.sessionId)
+                saveStagedCaptures(loadStagedCaptures().filterNot { it.sessionId == cached.sessionId })
                 TogetherArtworkComposer.clearManifest(appContext, cached.sessionId, dayKey)
                 val remainingTasks = syncQueue.allTasks()
                 _uiState.update {
@@ -953,8 +983,111 @@ class TogetherCoordinator(
     }
 
     fun updateDisplayName(name: String) {
-        identityManager.updateDisplayName(name)
-        _uiState.update { it.copy(displayName = identityManager.displayName()) }
+        val clean = app.luminous.core.auth.DisplayNameResolver.sanitizeNickname(name)
+        coordinatorScope.launch {
+            val cur = _uiState.value.userProfile
+            updateProfile(
+                nickname = clean,
+                birthdayYear = cur.birthdayYear,
+                birthdayMonth = cur.birthdayMonth,
+                birthdayDay = cur.birthdayDay,
+                shareBirthday = cur.shareBirthday,
+            )
+        }
+    }
+
+    suspend fun updateProfile(
+        nickname: String?,
+        birthdayYear: Int? = null,
+        birthdayMonth: Int?,
+        birthdayDay: Int?,
+        shareBirthday: Boolean,
+    ) {
+        val cleanName = app.luminous.core.auth.DisplayNameResolver.sanitizeNickname(nickname)
+        val validBirthday = birthdayMonth != null && birthdayDay != null &&
+            app.luminous.core.auth.DisplayNameResolver.isValidBirthday(birthdayMonth, birthdayDay, birthdayYear)
+        val nextYear = if (validBirthday) birthdayYear else null
+        val nextMonth = if (validBirthday) birthdayMonth else null
+        val nextDay = if (validBirthday) birthdayDay else null
+        val nextShare = if (validBirthday) (shareBirthday && _uiState.value.isPaired) else false
+
+        val cur = _uiState.value.userProfile
+        val updated = app.luminous.core.auth.UserProfile(
+            nickname = cleanName,
+            birthdayYear = nextYear,
+            birthdayMonth = nextMonth,
+            birthdayDay = nextDay,
+            shareBirthday = nextShare,
+            revision = cur.revision,
+            updatedAt = cur.updatedAt,
+        )
+        prefs.edit()
+            .putString("user_profile_json", json.encodeToString(updated))
+            .putBoolean("pending_profile_sync", true)
+            .apply()
+        identityManager.updateDisplayName(cleanName ?: "")
+        _uiState.update {
+            it.copy(
+                userProfile = updated,
+                displayName = identityManager.displayName(),
+            )
+        }
+        syncPendingProfileIfNeeded()
+    }
+
+    suspend fun syncPendingProfileIfNeeded() {
+        if (!prefs.getBoolean("pending_profile_sync", false)) return
+        val token = runCatching { identityManager.validAccessToken() }.getOrNull() ?: return
+        val cur = _uiState.value.userProfile
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("nickname", cur.nickname?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            put("birthdayYear", cur.birthdayYear?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            put("birthdayMonth", cur.birthdayMonth?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            put("birthdayDay", cur.birthdayDay?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            put("shareBirthday", kotlinx.serialization.json.JsonPrimitive(cur.shareBirthday))
+            if (cur.revision > 0L) {
+                put("expectedRevision", kotlinx.serialization.json.JsonPrimitive(cur.revision))
+            }
+        }.toString()
+        val endpoint = app.luminous.core.network.ApiEndpoint(
+            path = "/api/v1/profile",
+            method = app.luminous.core.network.HttpMethod.PATCH,
+            bodyJson = payload,
+            bearerToken = token,
+        )
+        runCatching {
+            apiClient.send<app.luminous.core.network.ApiEnvelope<app.luminous.core.auth.UserProfile>>(endpoint).value.data
+        }.onSuccess { serverProfile ->
+            prefs.edit()
+                .putString("user_profile_json", json.encodeToString(serverProfile))
+                .putBoolean("pending_profile_sync", false)
+                .apply()
+            _uiState.update { it.copy(userProfile = serverProfile) }
+        }
+    }
+
+    suspend fun fetchProfile() {
+        syncPendingProfileIfNeeded()
+        val token = runCatching { identityManager.validAccessToken() }.getOrNull() ?: return
+        val endpoint = app.luminous.core.network.ApiEndpoint(
+            path = "/api/v1/profile",
+            method = app.luminous.core.network.HttpMethod.GET,
+            bearerToken = token,
+        )
+        runCatching {
+            apiClient.send<app.luminous.core.network.ApiEnvelope<app.luminous.core.auth.UserProfile>>(endpoint).value.data
+        }.onSuccess { serverProfile ->
+            if (!prefs.getBoolean("pending_profile_sync", false)) {
+                prefs.edit().putString("user_profile_json", json.encodeToString(serverProfile)).apply()
+                serverProfile.nickname?.let { identityManager.updateDisplayName(it) }
+                _uiState.update {
+                    it.copy(
+                        userProfile = serverProfile,
+                        displayName = identityManager.displayName(),
+                    )
+                }
+            }
+        }
     }
 
     fun savePrivacySettings(updated: TogetherPrivacySettings) {
@@ -1009,6 +1142,7 @@ class TogetherCoordinator(
     suspend fun refreshAll() {
         try {
             val auth = identityManager.ensureAuthenticated()
+            fetchProfile()
             val status = pairingService.fetchStatus()
             applyPairingStatus(status, auth.userId)
             if (status.status == "active") {
@@ -1045,9 +1179,7 @@ class TogetherCoordinator(
                         syncTasks = tasks,
                         sharedArtworks = artworks,
                         togetherPreferences = pref ?: it.togetherPreferences,
-                        togetherInspirationMode = pref?.let { p ->
-                            TogetherInspirationMode.entries.firstOrNull { m -> m.wireValue == p.inspirationMode }
-                        } ?: it.togetherInspirationMode,
+                        togetherInspirationMode = TogetherInspirationMode.CHOOSE_ONE_OF_THREE,
                         errorMessage = null,
                     )
                 }
@@ -1268,6 +1400,152 @@ class TogetherCoordinator(
         )
     }
 
+    @kotlinx.serialization.Serializable
+    private data class TogetherStagedCapture(
+        val sessionId: String,
+        val pairingId: String,
+        val uploaderUserId: String? = null,
+        val assignmentIndex: Int? = null,
+        val captureFormat: String,
+        val localCaptureId: String,
+        val originalImageName: String,
+        val halfFrameSlot: String? = null,
+        val revealDelaySeconds: Int? = null,
+        val renderMeta: String? = null,
+        val dayKey: String,
+        val expectedRevision: Long? = null,
+        val createdAtEpochMillis: Long,
+    )
+
+    private var backgroundSyncJob: kotlinx.coroutines.Job? = null
+
+    private fun loadStagedCaptures(): List<TogetherStagedCapture> {
+        val raw = prefs.getString("staged_captures_json", null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<TogetherStagedCapture>>(raw) }.getOrDefault(emptyList())
+    }
+
+    private fun saveStagedCaptures(items: List<TogetherStagedCapture>) {
+        if (items.isEmpty()) {
+            prefs.edit().remove("staged_captures_json").apply()
+        } else {
+            prefs.edit().putString("staged_captures_json", json.encodeToString(items)).apply()
+        }
+    }
+
+    fun stageLocalTogetherCapture(
+        sessionId: String,
+        pairingId: String,
+        assignmentIndex: Int?,
+        captureFormat: String,
+        localCaptureId: String,
+        originalImageName: String,
+        revealDelaySeconds: Int?,
+        renderMeta: String? = null,
+    ) {
+        val slot = if (captureFormat == "halfFrame") {
+            if (assignmentIndex == 0) "left" else "right"
+        } else {
+            null
+        }
+        val dayKey = _uiState.value.togetherSession?.sessionDate ?: LocalDate.now().toString()
+        val nowMillis = System.currentTimeMillis()
+        val staged = loadStagedCaptures()
+            .filterNot { it.sessionId == sessionId && it.localCaptureId == localCaptureId }
+            .toMutableList()
+        staged.add(
+            TogetherStagedCapture(
+                sessionId = sessionId,
+                pairingId = pairingId,
+                uploaderUserId = _uiState.value.currentUserId,
+                assignmentIndex = assignmentIndex,
+                captureFormat = captureFormat,
+                localCaptureId = localCaptureId,
+                originalImageName = originalImageName,
+                halfFrameSlot = slot,
+                revealDelaySeconds = revealDelaySeconds,
+                renderMeta = renderMeta,
+                dayKey = dayKey,
+                expectedRevision = _uiState.value.togetherSession?.revision,
+                createdAtEpochMillis = nowMillis,
+            ),
+        )
+        saveStagedCaptures(staged)
+
+        val uid = _uiState.value.currentUserId
+        if (!uid.isNullOrBlank()) {
+            enqueuePendingOp(
+                TogetherPendingOp(
+                    operationId = localCaptureId.ifBlank { UUID.randomUUID().toString().lowercase() },
+                    operationType = TogetherPendingOpType.SHOOT,
+                    pairingId = pairingId,
+                    sessionId = sessionId,
+                    userId = uid,
+                    dayKey = dayKey,
+                    expectedRevision = _uiState.value.togetherSession?.revision,
+                    captureFormat = captureFormat,
+                    captureFailed = false,
+                    createdAtEpochMillis = nowMillis,
+                ),
+            )
+        }
+        saveShutterSyncRecord(
+            TogetherShutterSyncRecord(
+                dayKey = dayKey,
+                sessionId = sessionId,
+                phase = TogetherShutterSyncPhase.CONSUMED,
+                needsSync = true,
+                updatedAtEpochMillis = nowMillis,
+            ),
+        )
+    }
+
+    fun kickoffBackgroundTogetherSync(photoStorage: app.luminous.core.storage.PhotoStorageService? = null) {
+        backgroundSyncJob?.cancel()
+        backgroundSyncJob = coordinatorScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            processStagedCapturesIfNeeded(photoStorage)
+            runCatching { identityManager.validAccessToken() }
+            retryPendingResetIfNeeded()
+            retryPendingShootIfNeeded()
+            val ts = _uiState.value.togetherSession
+            if (ts != null) {
+                syncTogetherSessionPhotos(ts)
+            }
+        }
+    }
+
+    private suspend fun processStagedCapturesIfNeeded(photoStorage: app.luminous.core.storage.PhotoStorageService? = null) {
+        val staged = loadStagedCaptures()
+        if (staged.isEmpty()) return
+        val storage = photoStorage ?: app.luminous.core.storage.PhotoStorageService(java.io.File(appContext.filesDir, "luminous_photos"))
+        for (item in staged) {
+            val stillValid = loadStagedCaptures().any {
+                it.sessionId == item.sessionId && it.localCaptureId == item.localCaptureId
+            }
+            if (!stillValid) continue
+            val rawBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { storage.readOriginal(item.originalImageName) }.getOrNull()
+            } ?: continue
+            val uprightBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                TogetherArtworkComposer.normalizeUprightJpeg(rawBytes)
+            }
+            syncQueue.enqueue(
+                sessionId = item.sessionId,
+                pairingId = item.pairingId,
+                uploaderUserId = item.uploaderUserId,
+                assignmentIndex = item.assignmentIndex,
+                localCaptureId = item.localCaptureId,
+                sanitizedJpeg = uprightBytes,
+                halfFrameSlot = item.halfFrameSlot,
+                revealDelaySeconds = item.revealDelaySeconds,
+                renderMeta = item.renderMeta,
+            )
+            val remaining = loadStagedCaptures().filterNot {
+                it.sessionId == item.sessionId && it.localCaptureId == item.localCaptureId
+            }
+            saveStagedCaptures(remaining)
+        }
+    }
+
     suspend fun recordLocalTogetherCapture(
         sessionId: String,
         pairingId: String,
@@ -1379,6 +1657,7 @@ class TogetherCoordinator(
     }
 
     private suspend fun retryPendingShootIfNeeded() {
+        processStagedCapturesIfNeeded()
         val st = _uiState.value
         val activePairing = st.pairingStatus?.pairingId ?: return
         val myId = st.currentUserId
@@ -1570,13 +1849,27 @@ class TogetherCoordinator(
         val isPairedNow = relState == BetweenUsRelationshipState.PAIRED
         if (!isPairedNow) {
             downloadedPartnerPhotoId = null
-            prefs.edit().remove("pending_shoot_session_id").apply()
+            prefs.edit()
+                .remove("pending_shoot_session_id")
+                .remove("partner_profile_json")
+                .apply()
+        } else if (payload.partnerProfile != null) {
+            prefs.edit().putString("partner_profile_json", json.encodeToString(payload.partnerProfile)).apply()
+        }
+        val nextUserProfile = if (!isPairedNow && _uiState.value.userProfile.shareBirthday) {
+            val updatedSelf = _uiState.value.userProfile.copy(shareBirthday = false)
+            prefs.edit().putString("user_profile_json", json.encodeToString(updatedSelf)).apply()
+            updatedSelf
+        } else {
+            _uiState.value.userProfile
         }
         _uiState.update {
             it.copy(
                 relationshipState = relState,
                 isTogetherScope = isPairedNow,
                 pairingStatus = payload,
+                userProfile = nextUserProfile,
+                partnerProfile = if (isPairedNow) payload.partnerProfile else null,
                 currentUserId = userId ?: it.currentUserId,
                 togetherSession = if (isPairedNow) it.togetherSession else null,
                 currentSession = if (isPairedNow) it.currentSession else null,

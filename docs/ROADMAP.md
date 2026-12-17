@@ -581,3 +581,9 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 在 iOS 与 Android 实现独立网络层（`APIClient` / `ServerHealthService`）及仅 Debug 可见的「服务器连接」调试页面（严格保持 Local First，仅手动触发探测；Release 构建隐藏入口）。
 - [x] 输出 `docs/SERVER.md`、`docs/SERVER_API.md`、`docs/DATABASE.md`、`docs/DEPLOYMENT_MACOS.md`、`docs/CLOUDFLARE_TUNNEL.md`、`docs/SERVER_ROADMAP.md` 并更新 `docs/PRIVACY.md`。
 - [ ] Docker 容器运行时启动、PostgreSQL 实库迁移以及通过 Cloudflare Tunnel（`https://dev-api.shiverlight.date`）的公网端到端实测待本地启动 Docker Desktop 并配置 Tunnel Token 后验证。
+
+## 34. App Store 宣传截图
+
+- [x] 核对当前 iOS 页面和 Apple 截图尺寸；建立 `marketing/app-store/` 双语 1320 × 2868 视觉预览与可重复渲染脚本。
+- [x] 检查预览 PNG 尺寸与无透明通道。
+- [ ] 待视觉方向确认后，在隔离模拟器中采集六个功能的完整真实页面，加入授权摄影素材和独立测试数据，完成正式上传文件与逐张审核。

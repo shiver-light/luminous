@@ -155,6 +155,7 @@ fun LuminousNavHost(
                     SettingsScreen(
                         viewModel = settingsViewModel,
                         togetherCoordinator = container.togetherCoordinator,
+                        prologueCoordinator = container.prologueCoordinator,
                         onBack = { navController.popBackStack() },
                         onOpenAppearance = { navController.navigate(LuminousRoute.Appearance.route) },
                         onOpenInspirationMode = { navController.navigate(LuminousRoute.InspirationMode.route) },

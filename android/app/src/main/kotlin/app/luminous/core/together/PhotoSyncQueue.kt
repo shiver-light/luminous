@@ -2,8 +2,10 @@ package app.luminous.core.together
 
 import android.graphics.Bitmap
 import app.luminous.core.photosync.PhotoSyncService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -36,6 +38,7 @@ class PhotoSyncQueue(
     private val uploadsDir = File(baseDir, "together_pending_uploads").apply { mkdirs() }
     private val mutex = Mutex()
     private val tasks = mutableListOf<PhotoSyncTask>()
+    private var isProcessing = false
     private val backoffSeconds = longArrayOf(5L, 15L, 30L, 60L, 300L, 900L)
 
     init {
@@ -67,13 +70,15 @@ class PhotoSyncQueue(
         uploaderUserId: String? = null,
         assignmentIndex: Int? = null,
         renderMeta: String? = null,
-    ): PhotoSyncTask = mutex.withLock {
+    ): PhotoSyncTask {
         val taskId = UUID.randomUUID().toString().lowercase()
         val file = File(uploadsDir, "$taskId.jpg")
-        file.writeBytes(sanitizedJpeg)
-        val shaHex = MessageDigest.getInstance("SHA-256")
-            .digest(sanitizedJpeg)
-            .joinToString("") { "%02x".format(it) }
+        val shaHex = withContext(Dispatchers.IO) {
+            file.writeBytes(sanitizedJpeg)
+            MessageDigest.getInstance("SHA-256")
+                .digest(sanitizedJpeg)
+                .joinToString("") { "%02x".format(it) }
+        }
         val now = System.currentTimeMillis()
         val task = PhotoSyncTask(
             taskId = taskId,
@@ -93,9 +98,11 @@ class PhotoSyncQueue(
             revealDelaySeconds = revealDelaySeconds,
             renderMeta = renderMeta,
         )
-        tasks.add(task)
-        persistLocked()
-        task
+        return mutex.withLock {
+            tasks.add(task)
+            persistLocked()
+            task
+        }
     }
 
     suspend fun processPending(
@@ -103,10 +110,16 @@ class PhotoSyncQueue(
         encryptionKey: ByteArray,
         activePairingId: String? = null,
         keyForTask: ((PhotoSyncTask) -> ByteArray)? = null,
-    ): List<PhotoSyncTask> =
-        mutex.withLock {
+    ): List<PhotoSyncTask> {
+        val candidates = mutex.withLock {
+            if (isProcessing) return tasks.toList()
+            isProcessing = true
             val now = System.currentTimeMillis()
+            val selected = mutableListOf<PhotoSyncTask>()
             for (i in tasks.indices) {
+                if (tasks[i].state == PhotoSyncTaskState.UPLOADING && now - tasks[i].updatedAtMillis > 45_000L) {
+                    tasks[i] = tasks[i].copy(state = PhotoSyncTaskState.PENDING)
+                }
                 val task = tasks[i]
                 if (task.state != PhotoSyncTaskState.PENDING && task.state != PhotoSyncTaskState.RETRY_SCHEDULED) {
                     continue
@@ -123,17 +136,30 @@ class PhotoSyncQueue(
                 val nextRetry = task.nextRetryAtMillis
                 if (nextRetry != null && nextRetry > now) continue
 
-                tasks[i] = task.copy(state = PhotoSyncTaskState.UPLOADING, updatedAtMillis = now)
+                val uploading = task.copy(state = PhotoSyncTaskState.UPLOADING, updatedAtMillis = now)
+                tasks[i] = uploading
+                selected.add(uploading)
+            }
+            if (selected.isNotEmpty()) {
                 persistLocked()
+            }
+            selected
+        }
+
+        try {
+            for (task in candidates) {
+                val stillPresent = mutex.withLock { tasks.any { it.taskId == task.taskId } }
+                if (!stillPresent) continue
 
                 val file = File(task.localFilePath)
                 if (!file.isFile) {
-                    tasks[i] = tasks[i].copy(
-                        state = PhotoSyncTaskState.FAILED,
-                        lastError = "local_file_missing",
-                        updatedAtMillis = System.currentTimeMillis(),
-                    )
-                    persistLocked()
+                    updateTaskLocked(task.taskId) {
+                        it.copy(
+                            state = PhotoSyncTaskState.FAILED,
+                            lastError = "local_file_missing",
+                            updatedAtMillis = System.currentTimeMillis(),
+                        )
+                    }
                     continue
                 }
 
@@ -141,72 +167,93 @@ class PhotoSyncQueue(
                     val existing = runCatching { photoSync.listSessionPhotos(task.sessionId) }.getOrNull()
                     val matched = existing?.firstOrNull { it.contentSha256 == task.contentSha256 }
                     if (matched != null) {
-                        tasks[i] = tasks[i].copy(
-                            remotePhotoId = matched.photoId,
-                            state = PhotoSyncTaskState.COMPLETED,
-                            lastError = null,
-                            updatedAtMillis = System.currentTimeMillis(),
-                        )
-                        persistLocked()
+                        updateTaskLocked(task.taskId) {
+                            it.copy(
+                                remotePhotoId = matched.photoId,
+                                state = PhotoSyncTaskState.COMPLETED,
+                                lastError = null,
+                                updatedAtMillis = System.currentTimeMillis(),
+                            )
+                        }
                         continue
                     }
 
                     val resolvedKey = keyForTask?.invoke(task) ?: encryptionKey
+                    val plaintext = withContext(Dispatchers.IO) { file.readBytes() }
                     val uploaded = photoSync.uploadEncryptedPhoto(
                         sessionId = task.sessionId,
-                        plaintext = file.readBytes(),
+                        plaintext = plaintext,
                         encryptionKey = SecretKeySpec(resolvedKey, "AES"),
                         idempotencyKey = task.idempotencyKey,
                         halfFrameSlot = task.halfFrameSlot,
                         revealDelaySeconds = task.revealDelaySeconds,
                         renderMeta = task.renderMeta,
                     )
-                    tasks[i] = tasks[i].copy(
-                        remotePhotoId = uploaded.photoId,
-                        state = PhotoSyncTaskState.COMPLETED,
-                        lastError = null,
-                        updatedAtMillis = System.currentTimeMillis(),
-                    )
-                    persistLocked()
+                    updateTaskLocked(task.taskId) {
+                        it.copy(
+                            remotePhotoId = uploaded.photoId,
+                            state = PhotoSyncTaskState.COMPLETED,
+                            lastError = null,
+                            updatedAtMillis = System.currentTimeMillis(),
+                        )
+                    }
                 } catch (ex: app.luminous.core.network.ApiException.HttpStatus) {
                     if (ex.statusCode == 404 || ex.statusCode == 409 || ex.statusCode == 410) {
-                        tasks[i] = tasks[i].copy(
-                            state = PhotoSyncTaskState.CANCELLED,
+                        updateTaskLocked(task.taskId) {
+                            it.copy(
+                                state = PhotoSyncTaskState.CANCELLED,
+                                lastError = ex.message,
+                                updatedAtMillis = System.currentTimeMillis(),
+                            )
+                        }
+                        continue
+                    }
+                    updateTaskLocked(task.taskId) { current ->
+                        val nextCount = current.retryCount + 1
+                        val baseDelay = backoffSeconds[minOf(nextCount - 1, backoffSeconds.lastIndex)]
+                        val jitter = baseDelay * Random.nextDouble(-0.15, 0.15)
+                        val delayMillis = max(1000L, ((baseDelay + jitter) * 1000).toLong())
+                        current.copy(
+                            retryCount = nextCount,
+                            state = PhotoSyncTaskState.RETRY_SCHEDULED,
+                            nextRetryAtMillis = System.currentTimeMillis() + delayMillis,
                             lastError = ex.message,
                             updatedAtMillis = System.currentTimeMillis(),
                         )
-                        persistLocked()
-                        continue
                     }
-                    val nextCount = tasks[i].retryCount + 1
-                    val baseDelay = backoffSeconds[minOf(nextCount - 1, backoffSeconds.lastIndex)]
-                    val jitter = baseDelay * Random.nextDouble(-0.15, 0.15)
-                    val delayMillis = max(1000L, ((baseDelay + jitter) * 1000).toLong())
-                    tasks[i] = tasks[i].copy(
-                        retryCount = nextCount,
-                        state = PhotoSyncTaskState.RETRY_SCHEDULED,
-                        nextRetryAtMillis = System.currentTimeMillis() + delayMillis,
-                        lastError = ex.message,
-                        updatedAtMillis = System.currentTimeMillis(),
-                    )
-                    persistLocked()
                 } catch (ex: Exception) {
-                    val nextCount = tasks[i].retryCount + 1
-                    val baseDelay = backoffSeconds[minOf(nextCount - 1, backoffSeconds.lastIndex)]
-                    val jitter = baseDelay * Random.nextDouble(-0.15, 0.15)
-                    val delayMillis = max(1000L, ((baseDelay + jitter) * 1000).toLong())
-                    tasks[i] = tasks[i].copy(
-                        retryCount = nextCount,
-                        state = PhotoSyncTaskState.RETRY_SCHEDULED,
-                        nextRetryAtMillis = System.currentTimeMillis() + delayMillis,
-                        lastError = ex.message,
-                        updatedAtMillis = System.currentTimeMillis(),
-                    )
-                    persistLocked()
+                    updateTaskLocked(task.taskId) { current ->
+                        val nextCount = current.retryCount + 1
+                        val baseDelay = backoffSeconds[minOf(nextCount - 1, backoffSeconds.lastIndex)]
+                        val jitter = baseDelay * Random.nextDouble(-0.15, 0.15)
+                        val delayMillis = max(1000L, ((baseDelay + jitter) * 1000).toLong())
+                        current.copy(
+                            retryCount = nextCount,
+                            state = PhotoSyncTaskState.RETRY_SCHEDULED,
+                            nextRetryAtMillis = System.currentTimeMillis() + delayMillis,
+                            lastError = ex.message,
+                            updatedAtMillis = System.currentTimeMillis(),
+                        )
+                    }
                 }
             }
-            tasks.toList()
+        } finally {
+            mutex.withLock {
+                isProcessing = false
+            }
         }
+        return mutex.withLock { tasks.toList() }
+    }
+
+    private suspend fun updateTaskLocked(taskId: String, transform: (PhotoSyncTask) -> PhotoSyncTask) {
+        mutex.withLock {
+            val idx = tasks.indexOfFirst { it.taskId == taskId }
+            if (idx >= 0) {
+                tasks[idx] = transform(tasks[idx])
+                persistLocked()
+            }
+        }
+    }
 
     suspend fun cancelActiveTasks() = mutex.withLock {
         val now = System.currentTimeMillis()

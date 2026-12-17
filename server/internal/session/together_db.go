@@ -308,19 +308,12 @@ func (s *TogetherService) getOrCreateDayContextDB(
 		var seed int64
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			seed, _ = resolveSeed(nil)
-			switch pref.InspirationMode {
-			case SelectionRandom:
-				bundle.Shared = DrawCandidatesForFormat(seed, "random", pref.CaptureFormat, 1)
-			case SelectionFree:
-				bundle.Shared = []PromptCandidate{{PromptID: "free", PromptTitle: "无题", EnglishTitle: "UNTITLED", PromptType: "free", CatalogVersion: "1"}}
-			default:
-				bundle.Shared = DrawCandidatesForFormat(seed, "threeChoice", pref.CaptureFormat, 3)
-			}
+			bundle.Shared = DrawCandidatesForFormat(seed, "threeChoice", pref.CaptureFormat, 3)
 			cBytes, _ := json.Marshal(bundle)
 			lockRow = togetherDailyPromptLockDB{
 				PairingID:      pairingID,
 				SessionDate:    dateKey,
-				SelectionMode:  pref.InspirationMode,
+				SelectionMode:  SelectionChooseOneOf3,
 				SharedSeed:     seed,
 				CandidatesJSON: cBytes,
 				CreatedAt:      s.now().UTC(),

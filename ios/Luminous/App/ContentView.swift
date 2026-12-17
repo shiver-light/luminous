@@ -13,11 +13,10 @@ struct ContentView: View {
     @State private var selection = 0
     @State private var calendarNavigation = CalendarMonthNavigation()
     @State private var showingDebugMenu = false
-    #if DEBUG
     @State private var timeExceptionSelection: TimeExceptionSelection?
+    @State private var activeTimeExceptionEntry: TimeExceptionResolvedEntry?
     @State private var showingDebugConfirmation = false
     @State private var debugAction: DebugEasterEggAction = .shutter
-    #endif
     private let refreshTimer = Timer.publish(every: 4, on: .main, in: .common).autoconnect()
     @State private var lastAdaptivePollAt: Date = .distantPast
 
@@ -39,11 +38,10 @@ struct ContentView: View {
                 .toolbar(.hidden, for: .tabBar)
             NavigationStack { CalendarScreen(viewModel: libraryViewModel, navigation: $calendarNavigation,
                                              showingDebugMenu: $showingDebugMenu,
-                                             onTimeExceptionUnlocked: {
-                                                 #if DEBUG
-                                                 timeExceptionSelection = TimeExceptionContentStore.nextForPresentation()
+                                             onTimeExceptionUnlocked: { entry in
+                                                 activeTimeExceptionEntry = entry
+                                                 timeExceptionSelection = TimeExceptionTextResolver.resolveSelection(entry: entry)
                                                  withAnimation(.easeOut(duration: 0.25)) { showingDebugMenu = true }
-                                                 #endif
                                              })
                 .toolbar(.hidden, for: .tabBar)
                 .background(NativeTabBarHider().frame(width: 0, height: 0))
@@ -53,7 +51,6 @@ struct ContentView: View {
         }
         .tint(LuminousTheme.forest)
         .toolbar(.hidden, for: .tabBar)
-        #if DEBUG
         .overlay {
             if showingDebugMenu, let timeExceptionSelection {
                 TimeExceptionLetter(reduceMotion: UIAccessibility.isReduceMotionEnabled,
@@ -63,6 +60,7 @@ struct ContentView: View {
                 } onReselect: {
                     chooseDebugAction(.inspiration)
                 } onDismiss: {
+                    activeTimeExceptionEntry = nil
                     dismissDebugMenu()
                 }
                 .zIndex(100)
@@ -70,25 +68,12 @@ struct ContentView: View {
         }
         .alert(debugAction.title, isPresented: $showingDebugConfirmation) {
             Button(debugAction == .shutter ? "确认重置今日快门" : "确认重抽今日灵感", role: .destructive) {
-                Task {
-                    let succeeded: Bool
-                    switch debugAction {
-                    case .shutter: succeeded = await libraryViewModel?.resetTodayForDebug() == true
-                    case .inspiration: succeeded = await libraryViewModel?.resetTodayThemeForDebug() == true
-                    }
-                    if succeeded {
-                        CameraDebugTrace.record("content debug reset callback")
-                        cameraViewModel?.invalidateAfterDebugReset()
-                        await refreshStatus()
-                        if selection == 1 { await cameraViewModel?.prepare() }
-                    }
-                }
+                confirmTimeExceptionAction()
             }
-            Button("取消", role: .cancel) { }
+            Button("取消", role: .cancel) { activeTimeExceptionEntry = nil }
         } message: {
             Text(debugAction.message)
         }
-        #endif
         .onChange(of: selection) { _, newSelection in
             #if DEBUG
             CameraDebugTrace.record("tab selected=\(newSelection)")
@@ -96,9 +81,7 @@ struct ContentView: View {
             Task { await refreshStatus() }
         }
         .onChange(of: scenePhase) { _, phase in
-            #if DEBUG
             if phase != .active { showingDebugMenu = false }
-            #endif
             if phase == .active {
                 Task {
                     await refreshStatus()
@@ -145,7 +128,6 @@ struct ContentView: View {
         await viewModel?.refresh()
     }
 
-    #if DEBUG
     @MainActor private func dismissDebugMenu() {
         withAnimation(.easeOut(duration: 0.22)) { showingDebugMenu = false }
     }
@@ -155,7 +137,49 @@ struct ContentView: View {
         debugAction = action
         showingDebugConfirmation = true
     }
-    #endif
+
+    @MainActor private func confirmTimeExceptionAction() {
+        let entry = activeTimeExceptionEntry
+        let eggId = entry?.primaryEggId ?? TimeExceptionSpecialDate.all[0].id
+        let todayKey = DayKeyProvider().key(for: Date())
+        let userId = TimeExceptionUsageStore.shared.resolvedUserId(
+            authenticatedUserId: TogetherCoordinator.shared.cachedUserId
+        )
+        let opId = UUID().uuidString.lowercased()
+        let actionKind: TimeExceptionAction = (debugAction == .shutter) ? .resetShutter : .reselectInspiration
+        guard TimeExceptionUsageStore.shared.beginUsage(
+            eggId: eggId,
+            eggIds: entry?.eggIds,
+            dateKey: entry?.dateKey,
+            dayKey: todayKey,
+            userId: userId,
+            operationId: opId,
+            action: actionKind
+        ) else {
+            activeTimeExceptionEntry = nil
+            return
+        }
+        let chosenAction = debugAction
+        Task {
+            let succeeded: Bool
+            switch chosenAction {
+            case .shutter: succeeded = await libraryViewModel?.resetTodayForDebug() == true
+            case .inspiration: succeeded = await libraryViewModel?.resetTodayThemeForDebug() == true
+            }
+            if succeeded {
+                TimeExceptionUsageStore.shared.commitUsage(operationId: opId)
+                #if DEBUG
+                CameraDebugTrace.record("content debug reset callback")
+                #endif
+                cameraViewModel?.invalidateAfterDebugReset()
+                await refreshStatus()
+                if selection == 1 { await cameraViewModel?.prepare() }
+            } else {
+                TimeExceptionUsageStore.shared.cancelUsage(operationId: opId)
+            }
+            activeTimeExceptionEntry = nil
+        }
+    }
 }
 
 @MainActor
@@ -437,6 +461,15 @@ private struct InspirationScreen: View {
             .foregroundStyle(LuminousTheme.muted)
             .padding(.bottom, LuminousSpacing.medium)
 
+        let todayTimeMarksCount: Int = {
+            guard TimeExceptionPolicy.shouldShowTimeMarks else { return 0 }
+            let todayKey = DayKeyProvider().key(for: Date())
+            let userId = TimeExceptionUsageStore.shared.resolvedUserId(
+                authenticatedUserId: togetherCoordinator.cachedUserId
+            )
+            return TimeExceptionUsageStore.shared.usedCount(dayKey: todayKey, userId: userId)
+        }()
+
         if let data = viewModel?.todayImage, let image = UIImage(data: data) {
             Button {
                 navigateToTodayDetail = true
@@ -446,6 +479,14 @@ private struct InspirationScreen: View {
                     availableWidth: contentWidth,
                     maxHeight: maxPhotoHeight
                 )
+                .overlay(alignment: .bottomTrailing) {
+                    TimeMarksView(
+                        count: todayTimeMarksCount,
+                        color: LuminousTheme.ink
+                    )
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 10)
+                }
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isButton)
@@ -458,6 +499,14 @@ private struct InspirationScreen: View {
                 revealAt: viewModel?.revealAt
             )
             .frame(height: 220)
+            .overlay(alignment: .bottomTrailing) {
+                TimeMarksView(
+                    count: todayTimeMarksCount,
+                    color: LuminousTheme.ink
+                )
+                .padding(.trailing, 14)
+                .padding(.bottom, 10)
+            }
         }
 
         Button {
@@ -518,6 +567,15 @@ private struct InspirationScreen: View {
             .foregroundStyle(LuminousTheme.muted)
             .padding(.bottom, LuminousSpacing.medium)
 
+        let todayTimeMarksCount: Int = {
+            guard TimeExceptionPolicy.shouldShowTimeMarks else { return 0 }
+            let todayKey = DayKeyProvider().key(for: Date())
+            let userId = TimeExceptionUsageStore.shared.resolvedUserId(
+                authenticatedUserId: togetherCoordinator.cachedUserId
+            )
+            return TimeExceptionUsageStore.shared.usedCount(dayKey: todayKey, userId: userId)
+        }()
+
         TodayPhotoStage(
             state: .pendingReveal,
             statusKnown: true,
@@ -525,6 +583,14 @@ private struct InspirationScreen: View {
             revealAt: viewModel?.revealAt
         )
         .frame(height: min(max(contentWidth * (compact ? 0.56 : 0.68), 200), 260))
+        .overlay(alignment: .bottomTrailing) {
+            TimeMarksView(
+                count: todayTimeMarksCount,
+                color: LuminousTheme.ink
+            )
+            .padding(.trailing, 14)
+            .padding(.bottom, 10)
+        }
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
@@ -1159,16 +1225,14 @@ private struct InspirationScreen: View {
     }
 }
 
-#if DEBUG
 struct DebugEasterEggTapTracker {
-    static let triggerKeys: Set<String> = [
-        "1991-11-01", "2002-04-29", "1966-06-09", "1965-05-21", "2023-11-05"
-    ]
+    static let triggerKeys: Set<String> = Set(TimeExceptionSpecialDate.all.map(\.dayKey))
     private(set) var count = 0
     private var lastKey: String?
 
-    mutating func register(dayKey: String) -> Bool {
-        guard Self.triggerKeys.contains(dayKey) else { reset(); return false }
+    mutating func register(dayKey: String, isTriggerable: Bool? = nil) -> Bool {
+        let allowed = isTriggerable ?? Self.triggerKeys.contains(dayKey)
+        guard allowed else { reset(); return false }
         if lastKey != dayKey { count = 0 }
         lastKey = dayKey
         count += 1
@@ -1199,7 +1263,6 @@ private enum DebugEasterEggAction: Equatable {
         }
     }
 }
-#endif
 
 struct CalendarGridMetrics: Equatable {
     let cellWidth: CGFloat
@@ -1259,7 +1322,9 @@ private extension InspirationScreen {
             return nil
         }
         let targetFormat: CaptureFormat = (format == .doubleExposure) ? .doubleExposure : .halfFrame
-        if let hit = PairedPromptRepository.shared.prompts(for: targetFormat).first(where: { $0.id == candidate.promptId }) {
+        let fallbackFormat: CaptureFormat = (targetFormat == .doubleExposure) ? .halfFrame : .doubleExposure
+        if let hit = PairedPromptRepository.shared.prompts(for: targetFormat).first(where: { $0.id == candidate.promptId })
+            ?? PairedPromptRepository.shared.prompts(for: fallbackFormat).first(where: { $0.id == candidate.promptId }) {
             return hit
         }
         let colors = [candidate.colorHexA, candidate.colorHexB].compactMap { $0 }.filter { !$0.isEmpty }
@@ -1282,18 +1347,16 @@ private struct CalendarScreen: View {
     var viewModel: LibraryViewModel?
     @Binding var navigation: CalendarMonthNavigation
     @Binding var showingDebugMenu: Bool
-    var onTimeExceptionUnlocked: () -> Void = {}
+    var onTimeExceptionUnlocked: (TimeExceptionResolvedEntry) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var isPickerOpen = false
     @State private var isYearGridOpen = false
-    #if DEBUG
     @State private var debugTaps = DebugEasterEggTapTracker()
     @State private var shakeKey: String?
     @State private var shakeFeedback: TimeExceptionFeedback?
     @State private var shakeTrigger = 0
     @State private var soundSequence = 0
-    #endif
     @AppStorage("timelineChromaView") private var isChromaMode = false
     @State private var isYearChromaMode = false
     @State private var selectedYearDetailDayKey: String?
@@ -1455,7 +1518,6 @@ private struct CalendarScreen: View {
             }
         }
         .task(id: navigation.selected) { await viewModel?.refresh(visibleMonth: navigation.selectedDate) }
-        #if DEBUG
         .task { await TimeExceptionSoundPlayer.shared.prepare() }
         .onChange(of: navigation.selected) { _, _ in debugTaps.reset(); clearTimeExceptionFeedback() }
         .onChange(of: scenePhase) { _, phase in
@@ -1465,7 +1527,6 @@ private struct CalendarScreen: View {
             if !isShowing { clearTimeExceptionFeedback() }
         }
         .onDisappear { clearTimeExceptionFeedback() }
-        #endif
     }
 
     @MainActor private func calendarGrid(metrics: CalendarGridMetrics) -> some View {
@@ -1559,10 +1620,26 @@ private struct CalendarScreen: View {
         .frame(width: metrics.cellWidth, height: metrics.cellHeight)
         .background(RoundedRectangle(cornerRadius: 8).fill(LuminousTheme.moss))
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        #if DEBUG
-        if DebugEasterEggTapTracker.triggerKeys.contains(key) {
+        let together = TogetherCoordinator.shared
+        let todayKey = DayKeyProvider().key(for: navigation.now)
+        let currentUserId = TimeExceptionUsageStore.shared.resolvedUserId(
+            authenticatedUserId: together.cachedUserId
+        )
+        if let entry = TimeExceptionDateResolver.shared.resolveEntry(
+            calendarDayKey: key,
+            todayKey: todayKey,
+            userId: currentUserId,
+            userProfile: together.userProfile,
+            partnerProfile: together.partnerProfile,
+            pairingId: together.pairingStatus?.pairingId,
+            isPaired: together.isPaired
+        ), TimeExceptionUsageStore.shared.canUse(
+            entry: entry,
+            dayKey: todayKey,
+            userId: currentUserId
+        ) {
             Button {
-                registerTimeExceptionTap(dayKey: key)
+                registerTimeExceptionTap(dayKey: key, entry: entry)
             } label: {
                 cell.modifier(TimeExceptionShake(
                     feedback: shakeKey == key ? shakeFeedback : nil,
@@ -1584,21 +1661,19 @@ private struct CalendarScreen: View {
                 .disabled(entry?.state != .revealed || date > navigation.now)
                 .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
         }
-        #else
-        NavigationLink {
-            PhotoDetailView(dayKey: key, viewModel: viewModel) {
-                PhotoEditorScreen(viewModel: viewModel)
-            }
-        } label: { cell }
-            .disabled(entry?.state != .revealed || date > navigation.now)
-            .accessibilityLabel("\(day) 日，\(statusText(entry?.state))")
-        #endif
     }
 
-    #if DEBUG
-    @MainActor private func registerTimeExceptionTap(dayKey: String) {
+    @MainActor private func registerTimeExceptionTap(dayKey: String, entry: TimeExceptionResolvedEntry) {
         guard !showingDebugMenu else { return }
-        let unlocked = debugTaps.register(dayKey: dayKey)
+        let todayKey = DayKeyProvider().key(for: navigation.now)
+        let userId = TimeExceptionUsageStore.shared.resolvedUserId(
+            authenticatedUserId: TogetherCoordinator.shared.cachedUserId
+        )
+        guard TimeExceptionUsageStore.shared.canUse(entry: entry, dayKey: todayKey, userId: userId) else {
+            debugTaps.reset()
+            return
+        }
+        let unlocked = debugTaps.register(dayKey: dayKey, isTriggerable: true)
         let count = unlocked ? 10 : debugTaps.count
         guard let feedback = TimeExceptionFeedback.forTap(count) else { return }
         soundSequence += 1
@@ -1609,7 +1684,7 @@ private struct CalendarScreen: View {
             shakeKey = nil
             shakeFeedback = nil
             shakeTrigger += 1
-            onTimeExceptionUnlocked()
+            onTimeExceptionUnlocked(entry)
         } else if count >= 7 {
             shakeKey = dayKey
             shakeFeedback = feedback
@@ -1623,8 +1698,6 @@ private struct CalendarScreen: View {
         shakeTrigger += 1
         Task { await TimeExceptionSoundPlayer.shared.stop() }
     }
-
-    #endif
 
     @ViewBuilder
     private var chromaToggleIcon: some View {

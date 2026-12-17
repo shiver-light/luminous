@@ -193,6 +193,10 @@
     "testdata/shutter-cases.json": {
       "sha256": "c1c2bffd2692c782dc157b1059d53a431b04876d7a62ed9b2cfb800954dba9ef",
       "bytes": 2891
+    },
+    "time_exception/quotes.json": {
+      "sha256": "2dbf035f9a05a342cc70fccfd5e266512dac40a4db5e117d24ce2a68c0cb334e",
+      "bytes": 3160
     }
   }
 }

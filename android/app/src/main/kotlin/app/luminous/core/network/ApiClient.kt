@@ -17,6 +17,7 @@ enum class HttpMethod(val rawValue: String) {
     GET("GET"),
     POST("POST"),
     PUT("PUT"),
+    PATCH("PATCH"),
     DELETE("DELETE"),
 }
 
@@ -207,12 +208,17 @@ class ApiClient(
         }
         val bodyBytes = endpoint.rawBody ?: endpoint.bodyJson?.toByteArray(Charsets.UTF_8)
         val started = System.nanoTime()
+        val effectiveTimeoutMillis = if (endpoint.path.startsWith("/api/v1/photos/")) {
+            maxOf(configuration.requestTimeoutMillis, 60_000)
+        } else {
+            configuration.requestTimeoutMillis
+        }
         val raw = transport.executeRaw(
             url = url,
             method = endpoint.method.rawValue,
             headers = headers,
             bodyBytes = bodyBytes,
-            timeoutMillis = configuration.requestTimeoutMillis,
+            timeoutMillis = effectiveTimeoutMillis,
         )
         val latencyMs = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
         val headerRequestId = raw.headers["x-request-id"]

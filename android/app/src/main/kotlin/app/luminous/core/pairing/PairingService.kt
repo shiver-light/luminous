@@ -1,6 +1,7 @@
 package app.luminous.core.pairing
 
 import app.luminous.core.auth.DeviceIdentityStore
+import app.luminous.core.auth.PartnerProfile
 import app.luminous.core.network.ApiClient
 import app.luminous.core.network.ApiEndpoint
 import app.luminous.core.network.ApiEnvelope
@@ -20,6 +21,7 @@ data class PairingStatusPayload(
     val partnerUserId: String? = null,
     val expiresAt: String? = null,
     val pairedAt: String? = null,
+    val partnerProfile: PartnerProfile? = null,
 )
 
 @Serializable

@@ -204,7 +204,16 @@ struct InspirationThemeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var type: ThemeType { theme.themeType }
-    private var category: String { theme.isSpecial == true ? "SPECIAL INSPIRATION / 特别灵光" : "\(type.rawValue.uppercased()) / \(type.chineseName)" }
+    private var category: String {
+        if theme.isSpecial == true { return "SPECIAL INSPIRATION / 特别灵光" }
+        if type == .walk { return "\(type.englishName) / \(type.chineseName)" }
+        return "\(type.rawValue.uppercased()) / \(type.chineseName)"
+    }
+    private var compactCategory: String {
+        if theme.isSpecial == true { return "SPECIAL INSPIRATION / 特别灵光" }
+        if type == .walk { return "WALK / 偶然的散步" }
+        return category
+    }
 
     var body: some View {
         Group {
@@ -232,7 +241,7 @@ struct InspirationThemeView: View {
                     .padding(.vertical, LuminousSpacing.small)
             }
             if type != .poetry && type != .narrative {
-                ThemeArtwork(theme: theme)
+                ThemeArtwork(theme: theme, size: .full, animated: true)
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .padding(.vertical, LuminousSpacing.small)
@@ -267,11 +276,11 @@ struct InspirationThemeView: View {
 
     private var compact: some View {
         HStack(spacing: LuminousSpacing.medium) {
-            ThemeArtwork(theme: theme)
-                .frame(width: 80, height: 80)
+            ThemeArtwork(theme: theme, size: .compact, animated: false)
+                .frame(width: type == .walk ? 84 : 80, height: type == .walk ? 63 : 80)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
-                Text(category)
+                Text(compactCategory)
                     .font(LuminousTypography.eyebrow)
                     .tracking(0.8)
                     .foregroundStyle(theme.isSpecial == true ? LuminousTheme.filmBrown : LuminousTheme.muted)
@@ -295,8 +304,8 @@ struct InspirationThemeView: View {
 
     private var detail: some View {
         HStack(spacing: LuminousSpacing.medium) {
-            ThemeArtwork(theme: theme)
-                .frame(width: 64, height: 64)
+            ThemeArtwork(theme: theme, size: .detail, animated: false)
+                .frame(width: 64, height: type == .walk ? 48 : 64)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: LuminousSpacing.unit) {
                 Text(category)
@@ -318,6 +327,8 @@ struct InspirationThemeView: View {
 
 private struct ThemeArtwork: View {
     let theme: PhotoPrompt
+    var size: ThemeDisplaySize = .full
+    var animated: Bool = false
     private var type: ThemeType { theme.themeType }
     private var colors: [Color] { (theme.visual?.colors ?? []).compactMap(Color.themeHex) }
 
@@ -384,6 +395,8 @@ private struct ThemeArtwork: View {
                     Text(type == .narrative ? "？" : String(theme.title.prefix(1)))
                         .font(.system(size: min(geometry.size.width * 0.55, 90), weight: .ultraLight, design: .serif))
                         .foregroundStyle(LuminousTheme.ink)
+                case .walk:
+                    WalkingRouteArtwork(visual: theme.visual, size: size, animated: animated)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)

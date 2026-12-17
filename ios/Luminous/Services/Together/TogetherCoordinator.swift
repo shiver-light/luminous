@@ -281,6 +281,11 @@ final class TogetherCoordinator: ObservableObject {
     @Published var selectionMode: TogetherSelectionMode = .threeChoice
     @Published var statusBanner: String?
     @Published var displayName: String = "L."
+    @Published private(set) var userProfile: UserProfile = UserProfile()
+    @Published private(set) var partnerProfile: PartnerProfile? = nil
+    private let userProfileCacheKey = "luminous_user_profile_v1"
+    private let pendingProfileSyncKey = "luminous_pending_profile_sync_v1"
+    private let partnerProfileCacheKey = "luminous_partner_profile_v1"
     @Published var isBusy: Bool = false
     @Published var errorMessage: String?
 
@@ -300,6 +305,8 @@ final class TogetherCoordinator: ObservableObject {
     private let sessionKeySeedPrefix = "between_us_session_key_"
     private let pendingShootSessionKey = "between_us_pending_shoot_session_id"
     private let pendingResetSessionKey = "between_us_pending_reset_session_id"
+    private let stagedCapturesKey = "between_us_staged_captures_json"
+    private var backgroundSyncTask: Task<Void, Never>?
     private var pathMonitor: NWPathMonitor?
     private var lastNetworkSatisfied: Bool?
     private var inFlightProgressTask: Task<Void, Never>?
@@ -481,10 +488,8 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var cachedUserId: String?
 
     var partnerDisplayInitial: String {
-        guard let partnerId = pairingStatus?.partnerUserId, !partnerId.isEmpty else {
-            return "R."
-        }
-        return "R."
+        DisplayNameResolver.sanitizeNickname(partnerProfile?.nickname)
+            ?? ((pairingStatus?.partnerUserId?.isEmpty == false) ? "R." : "R.")
     }
 
     func loadCachedState() {
@@ -527,6 +532,17 @@ final class TogetherCoordinator: ObservableObject {
             }
         }
         UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+        if let data = UserDefaults.standard.data(forKey: userProfileCacheKey),
+           let decoded = try? JSONDecoder().decode(UserProfile.self, from: data) {
+            self.userProfile = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: partnerProfileCacheKey),
+           let decoded = try? JSONDecoder().decode(PartnerProfile.self, from: data),
+           self.relationshipState == .paired {
+            self.partnerProfile = decoded
+        } else {
+            self.partnerProfile = nil
+        }
         if let data = UserDefaults.standard.data(forKey: privacyKey),
            let decoded = try? JSONDecoder().decode(TogetherPrivacySettings.self, from: data) {
             self.privacySettings = decoded
@@ -549,9 +565,90 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     func updateDisplayName(_ newName: String) {
+        let clean = DisplayNameResolver.sanitizeNickname(newName)
         Task {
-            await identityManager.updateDisplayName(newName)
-            self.displayName = await identityManager.displayName()
+            await updateProfile(
+                nickname: clean,
+                birthdayYear: userProfile.birthdayYear,
+                birthdayMonth: userProfile.birthdayMonth,
+                birthdayDay: userProfile.birthdayDay,
+                shareBirthday: userProfile.shareBirthday
+            )
+        }
+    }
+
+    func updateProfile(
+        nickname: String?,
+        birthdayYear: Int? = nil,
+        birthdayMonth: Int?,
+        birthdayDay: Int?,
+        shareBirthday: Bool
+    ) async {
+        let cleanName = DisplayNameResolver.sanitizeNickname(nickname)
+        let validBirthday = (birthdayMonth != nil && birthdayDay != nil && DisplayNameResolver.isValidBirthday(year: birthdayYear, month: birthdayMonth!, day: birthdayDay!))
+        let nextYear = validBirthday ? birthdayYear : nil
+        let nextMonth = validBirthday ? birthdayMonth : nil
+        let nextDay = validBirthday ? birthdayDay : nil
+        let nextShare = validBirthday ? (shareBirthday && isPaired) : false
+
+        let updated = UserProfile(
+            nickname: cleanName,
+            birthdayYear: nextYear,
+            birthdayMonth: nextMonth,
+            birthdayDay: nextDay,
+            shareBirthday: nextShare,
+            revision: userProfile.revision,
+            updatedAt: userProfile.updatedAt
+        )
+        self.userProfile = updated
+        if let data = try? JSONEncoder().encode(updated) {
+            UserDefaults.standard.set(data, forKey: userProfileCacheKey)
+        }
+        await identityManager.updateDisplayName(cleanName ?? "")
+        self.displayName = await identityManager.displayName()
+        UserDefaults.standard.set(true, forKey: pendingProfileSyncKey)
+        await syncPendingProfileIfNeeded()
+    }
+
+    func syncPendingProfileIfNeeded() async {
+        guard UserDefaults.standard.bool(forKey: pendingProfileSyncKey) else { return }
+        guard let token = try? await identityManager.validAccessToken() else { return }
+        var dict: [String: Any] = [
+            "nickname": userProfile.nickname as Any? ?? NSNull(),
+            "birthdayYear": userProfile.birthdayYear as Any? ?? NSNull(),
+            "birthdayMonth": userProfile.birthdayMonth as Any? ?? NSNull(),
+            "birthdayDay": userProfile.birthdayDay as Any? ?? NSNull(),
+            "shareBirthday": userProfile.shareBirthday
+        ]
+        if userProfile.revision > 0 {
+            dict["expectedRevision"] = userProfile.revision
+        }
+        guard let body = try? JSONSerialization.data(withJSONObject: dict) else { return }
+        let endpoint = APIEndpoint(path: "/api/v1/profile", method: .patch, body: body, bearerToken: token)
+        if let resp: APIResponse<APIEnvelope<UserProfile>> = try? await apiClient.send(endpoint, as: APIEnvelope<UserProfile>.self) {
+            self.userProfile = resp.value.data
+            if let data = try? JSONEncoder().encode(resp.value.data) {
+                UserDefaults.standard.set(data, forKey: userProfileCacheKey)
+            }
+            UserDefaults.standard.set(false, forKey: pendingProfileSyncKey)
+        }
+    }
+
+    func fetchProfile() async {
+        await syncPendingProfileIfNeeded()
+        guard let token = try? await identityManager.validAccessToken() else { return }
+        let endpoint = APIEndpoint(path: "/api/v1/profile", method: .get, bearerToken: token)
+        if let resp: APIResponse<APIEnvelope<UserProfile>> = try? await apiClient.send(endpoint, as: APIEnvelope<UserProfile>.self) {
+            if !UserDefaults.standard.bool(forKey: pendingProfileSyncKey) {
+                self.userProfile = resp.value.data
+                if let data = try? JSONEncoder().encode(resp.value.data) {
+                    UserDefaults.standard.set(data, forKey: userProfileCacheKey)
+                }
+                if let nick = resp.value.data.nickname {
+                    await identityManager.updateDisplayName(nick)
+                    self.displayName = await identityManager.displayName()
+                }
+            }
         }
     }
 
@@ -613,6 +710,7 @@ final class TogetherCoordinator: ObservableObject {
         do {
             let auth = try await identityManager.ensureAuthenticated()
             self.cachedUserId = auth.userId
+            await fetchProfile()
             let status = try await pairingService.fetchStatus()
             applyPairingStatus(status)
 
@@ -634,7 +732,7 @@ final class TogetherCoordinator: ObservableObject {
                 }
                 if let pref = try? await sessionService.getPreferences() {
                     self.togetherPreferences = pref
-                    self.togetherInspirationMode = TogetherInspirationMode(rawValue: pref.inspirationMode) ?? .chooseOneOfThree
+                    self.togetherInspirationMode = .chooseOneOfThree
                 }
                 if let ctx = try? await sessionService.getOrCreateDayContext(
                     date: today,
@@ -941,6 +1039,164 @@ final class TogetherCoordinator: ObservableObject {
         )
     }
 
+    private struct TogetherStagedCapture: Codable, Sendable, Equatable {
+        let sessionId: String
+        let pairingId: String
+        let uploaderUserId: String?
+        let assignmentIndex: Int?
+        let captureFormat: String
+        let localCaptureId: String
+        let originalImageName: String
+        let halfFrameSlot: String?
+        let revealDelaySeconds: Int?
+        let renderMeta: String?
+        let dayKey: String
+        let expectedRevision: Int64?
+        let createdAtEpochMillis: Int64
+    }
+
+    private func loadStagedCaptures() -> [TogetherStagedCapture] {
+        guard let data = UserDefaults.standard.data(forKey: stagedCapturesKey) else { return [] }
+        return (try? JSONDecoder().decode([TogetherStagedCapture].self, from: data)) ?? []
+    }
+
+    private func saveStagedCaptures(_ items: [TogetherStagedCapture]) {
+        if items.isEmpty {
+            UserDefaults.standard.removeObject(forKey: stagedCapturesKey)
+        } else if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: stagedCapturesKey)
+        }
+    }
+
+    /// Fast, non-blocking local staging called from CameraViewModel before returning to Home.
+    /// Does zero JPEG re-encoding, zero SHA256/encryption, and zero network calls.
+    func stageLocalTogetherCapture(
+        sessionId: String,
+        pairingId: String,
+        assignmentIndex: Int?,
+        captureFormat: String,
+        localCaptureId: String,
+        originalImageName: String,
+        revealDelaySeconds: Int?,
+        renderMeta: String? = nil
+    ) {
+        let slot: String? = if captureFormat == "halfFrame" {
+            (assignmentIndex == 0) ? "left" : "right"
+        } else {
+            nil
+        }
+        let dayKey = togetherSession?.sessionDate ?? Self.todayDayKey()
+        let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
+
+        var staged = loadStagedCaptures().filter {
+            !($0.sessionId == sessionId && $0.localCaptureId == localCaptureId)
+        }
+        staged.append(
+            TogetherStagedCapture(
+                sessionId: sessionId,
+                pairingId: pairingId,
+                uploaderUserId: cachedUserId,
+                assignmentIndex: assignmentIndex,
+                captureFormat: captureFormat,
+                localCaptureId: localCaptureId,
+                originalImageName: originalImageName,
+                halfFrameSlot: slot,
+                revealDelaySeconds: revealDelaySeconds,
+                renderMeta: renderMeta,
+                dayKey: dayKey,
+                expectedRevision: togetherSession?.revision,
+                createdAtEpochMillis: nowMillis
+            )
+        )
+        saveStagedCaptures(staged)
+
+        UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+        if let uid = cachedUserId ?? pairingStatus?.partnerUserId,
+           let pid = pairingStatus?.pairingId {
+            let shootOp = TogetherPendingOp(
+                operationId: localCaptureId.isEmpty ? UUID().uuidString.lowercased() : localCaptureId,
+                operationType: .shoot,
+                pairingId: pid,
+                sessionId: sessionId,
+                userId: cachedUserId ?? uid,
+                dayKey: dayKey,
+                expectedRevision: togetherSession?.revision,
+                captureFormat: captureFormat,
+                captureFailed: false,
+                createdAtEpochMillis: nowMillis,
+                retryCount: 0,
+                nextRetryAtEpochMillis: 0
+            )
+            enqueuePendingOp(shootOp)
+        }
+        saveShutterSyncRecord(
+            TogetherShutterSyncRecord(
+                dayKey: dayKey,
+                sessionId: sessionId,
+                phase: .consumed,
+                needsSync: true,
+                updatedAtEpochMillis: nowMillis
+            )
+        )
+    }
+
+    /// Runs JPEG upright normalization, encryption/SHA256 enqueue, shutter reporting, and photo sync
+    /// completely off the MainActor and independent of CameraView lifecycle.
+    func kickoffBackgroundTogetherSync(storage: PhotoStorageService? = nil) {
+        let resolvedStorage = storage ?? attachedStorage
+        backgroundSyncTask?.cancel()
+        backgroundSyncTask = Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            await self.processStagedCapturesIfNeeded(storage: resolvedStorage)
+            _ = try? await self.identityManager.validAccessToken()
+            await self.retryPendingResetIfNeeded()
+            await self.retryPendingShootIfNeeded()
+            await MainActor.run {
+                if let ts = self.togetherSession {
+                    Task.detached(priority: .utility) {
+                        await self.syncTogetherSessionPhotos(ts)
+                    }
+                }
+            }
+        }
+    }
+
+    private func processStagedCapturesIfNeeded(storage: PhotoStorageService?) async {
+        let staged = await MainActor.run { loadStagedCaptures() }
+        guard !staged.isEmpty else { return }
+        guard let fileStorage = storage ?? (try? PhotoStorageService()) else { return }
+        for item in staged {
+            let stillValid = await MainActor.run {
+                let current = loadStagedCaptures()
+                return current.contains { $0.sessionId == item.sessionId && $0.localCaptureId == item.localCaptureId }
+            }
+            guard stillValid else { continue }
+            guard let rawData = try? await fileStorage.image(named: item.originalImageName, thumbnail: false) else {
+                continue
+            }
+            let uprightData = TogetherArtworkComposer.normalizeUprightJPEG(rawData)
+            if (try? await syncQueue.enqueue(
+                sessionId: item.sessionId,
+                pairingId: item.pairingId,
+                uploaderUserId: item.uploaderUserId,
+                assignmentIndex: item.assignmentIndex,
+                localCaptureId: item.localCaptureId,
+                sanitizedJPEG: uprightData,
+                halfFrameSlot: item.halfFrameSlot,
+                revealDelaySeconds: item.revealDelaySeconds,
+                renderMeta: item.renderMeta
+            )) != nil {
+                let tasks = await syncQueue.allTasks()
+                await MainActor.run {
+                    var remaining = loadStagedCaptures()
+                    remaining.removeAll { $0.sessionId == item.sessionId && $0.localCaptureId == item.localCaptureId }
+                    saveStagedCaptures(remaining)
+                    self.syncTasks = tasks
+                }
+            }
+        }
+    }
+
     func recordLocalTogetherCapture(
         sessionId: String,
         pairingId: String,
@@ -1054,6 +1310,7 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     private func retryPendingShootIfNeeded() async {
+        await processStagedCapturesIfNeeded(storage: attachedStorage)
         guard isPaired, let activePairing = pairingStatus?.pairingId else { return }
         let myId = cachedUserId
         let ops = loadPendingOps().filter {
@@ -1368,6 +1625,7 @@ final class TogetherCoordinator: ObservableObject {
             }
             guard let ts = session else { return }
             await syncQueue.removeTasks(forSessionId: ts.sessionId)
+            saveStagedCaptures(loadStagedCaptures().filter { $0.sessionId != ts.sessionId })
             self.syncTasks = await syncQueue.allTasks()
             if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
                 UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
@@ -1377,11 +1635,31 @@ final class TogetherCoordinator: ObservableObject {
             self.statusBanner = nil
             self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
             let resetOpId = UUID().uuidString.lowercased()
-            let updated = try await sessionService.resetTogetherShutter(
-                sessionId: ts.sessionId,
-                operationId: resetOpId,
-                expectedRevision: ts.revision
-            )
+            let updated: TogetherSessionPayload
+            do {
+                updated = try await sessionService.resetTogetherShutter(
+                    sessionId: ts.sessionId,
+                    operationId: resetOpId,
+                    expectedRevision: ts.revision
+                )
+            } catch let apiError as APIError where {
+                if case .httpStatus(let code, _, _, _) = apiError { return code == 409 }
+                return false
+            }() {
+                if let latest = try await sessionService.fetchCurrentTogether(date: dayKey) {
+                    if latest.myStatus?.shutterConsumed == false {
+                        updated = latest
+                    } else {
+                        updated = try await sessionService.resetTogetherShutter(
+                            sessionId: latest.sessionId,
+                            operationId: UUID().uuidString.lowercased(),
+                            expectedRevision: latest.revision
+                        )
+                    }
+                } else {
+                    throw apiError
+                }
+            }
             savePendingOps(loadPendingOps().filter { !($0.sessionId == ts.sessionId) })
             saveShutterSyncRecord(
                 TogetherShutterSyncRecord(
@@ -1418,6 +1696,7 @@ final class TogetherCoordinator: ObservableObject {
                     )
                 )
                 await syncQueue.removeTasks(forSessionId: ts.sessionId)
+            saveStagedCaptures(loadStagedCaptures().filter { $0.sessionId != ts.sessionId })
                 self.syncTasks = await syncQueue.allTasks()
                 TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
                 self.composedManifest = nil
@@ -1715,13 +1994,30 @@ final class TogetherCoordinator: ObservableObject {
         case "active":
             self.relationshipState = .paired
             self.isTogetherScope = true
+            self.partnerProfile = payload.partnerProfile
+            if let partnerProfile = payload.partnerProfile,
+               let data = try? JSONEncoder().encode(partnerProfile) {
+                UserDefaults.standard.set(data, forKey: partnerProfileCacheKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: partnerProfileCacheKey)
+            }
         case "pending":
             self.relationshipState = .invitationPending
             self.isTogetherScope = false
+            self.partnerProfile = nil
+            UserDefaults.standard.removeObject(forKey: partnerProfileCacheKey)
         case "none", "dissolved":
             self.relationshipState = .unpaired
             self.isTogetherScope = false
             self.togetherSession = nil
+            self.partnerProfile = nil
+            UserDefaults.standard.removeObject(forKey: partnerProfileCacheKey)
+            if self.userProfile.shareBirthday {
+                self.userProfile.shareBirthday = false
+                if let data = try? JSONEncoder().encode(self.userProfile) {
+                    UserDefaults.standard.set(data, forKey: userProfileCacheKey)
+                }
+            }
             self.partnerPhotoData = nil
             self.downloadedPartnerPhotoId = nil
             self.sessionPhotos = []

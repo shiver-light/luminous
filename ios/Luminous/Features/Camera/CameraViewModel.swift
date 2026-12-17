@@ -32,6 +32,7 @@ final class CameraViewModel {
     var status = "正在配置相机…"
     var imageData: Data?
     var todayState: ShutterState?
+    var captureCompleted = false
     var permissionDenied = false
     var flashEnabled = false
     var zoomFactor: CGFloat = 1
@@ -343,7 +344,6 @@ final class CameraViewModel {
         camera.stop()
     }
 
-    #if DEBUG
     func invalidateAfterDebugReset() {
         cancelCountdown()
         cameraLifecycleVersion += 1
@@ -353,9 +353,10 @@ final class CameraViewModel {
         instantDevelopStartAt = nil
         status = "正在重新配置相机…"
         camera.stop()
+        #if DEBUG
         CameraDebugTrace.record("camera state invalidated after debug reset")
+        #endif
     }
-    #endif
 
     func capture() async {
         #if DEBUG
@@ -616,6 +617,7 @@ final class CameraViewModel {
             artwork.captureContextData = try? JSONEncoder().encode(finalSnapshot)
 
             try artworks.insert(artwork)
+            var backgroundTogetherStorage: PhotoStorageService? = nil
             if let tsSnap = frozenTogetherSnapshot,
                let sid = tsSnap.sessionId,
                let pid = tsSnap.pairingId {
@@ -625,16 +627,17 @@ final class CameraViewModel {
                     renderSeed: selectedAdjustments.filmSeed ?? 1,
                     seasonalParams: selectedAdjustments.developmentSnapshot?.resolvedRenderParameters
                 ).encodeCompactJSON()
-                await TogetherCoordinator.shared.recordLocalTogetherCapture(
+                TogetherCoordinator.shared.stageLocalTogetherCapture(
                     sessionId: sid,
                     pairingId: pid,
                     assignmentIndex: tsSnap.assignmentIndex,
                     captureFormat: tsSnap.captureFormat,
                     localCaptureId: claim.dayKey,
-                    jpegData: data,
+                    originalImageName: saved.originalName,
                     revealDelaySeconds: delay,
                     renderMeta: renderMeta
                 )
+                backgroundTogetherStorage = storage
             }
             if let loc = snapshot.temporaryLocation {
                 momentService.enrichAsynchronously(
@@ -666,6 +669,9 @@ final class CameraViewModel {
                 if let finalDisplayData {
                     imageData = finalDisplayData
                     instantDevelopStartAt = clock.now
+                } else if isTogetherCapture {
+                    // Skip heavy full-film rendering before returning to Home on Together capture.
+                    imageData = nil
                 } else if selectedAdjustments.filmProfileID != nil {
                     imageData = (try? await processing.render(original: data, adjustments: selectedAdjustments)) ?? data
                     instantDevelopStartAt = clock.now
@@ -677,17 +683,25 @@ final class CameraViewModel {
                 }
                 status = "今日灵光已收藏。"
             }
-            Task { [ctx = acrossTime.context, storage, processing] in
+            let chromaDayKey = claim.dayKey
+            let chromaContext = acrossTime.context
+            let chromaStorage = storage
+            let chromaProcessing = processing
+            Task.detached(priority: .utility) {
                 _ = await ChromaCoordinator.shared.analyzeArtworkIfNeeded(
-                    dayKey: claim.dayKey,
-                    context: ctx,
-                    storage: storage,
-                    processing: processing
+                    dayKey: chromaDayKey,
+                    context: chromaContext,
+                    storage: chromaStorage,
+                    processing: chromaProcessing
                 )
             }
             isReady = false
             motionLevel.stop()
             camera.stop()
+            captureCompleted = true
+            if let backgroundTogetherStorage {
+                TogetherCoordinator.shared.kickoffBackgroundTogetherSync(storage: backgroundTogetherStorage)
+            }
         } catch {
             #if DEBUG
             CameraDebugTrace.record("capture failed type=\(String(describing: type(of: error)))")

@@ -4,6 +4,7 @@ import UserNotifications
 
 struct SettingsScreen: View {
     @State private var appearanceStore = AppearanceStore.shared
+    @State private var prologueCoordinator = PrologueCoordinator.shared
     @StateObject private var togetherCoordinator = TogetherCoordinator.shared
     var viewModel: SettingsViewModel?
 
@@ -19,6 +20,8 @@ struct SettingsScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingTimePicker = false
     @State private var showingClearCacheConfirm = false
+    @State private var showingNicknameSheet = false
+    @State private var showingBirthdaySheet = false
 
     var body: some View {
         ScrollView {
@@ -28,6 +31,70 @@ struct SettingsScreen: View {
                     title: "设置",
                     subtitle: "让灵光以你喜欢的方式出现。"
                 )
+
+                EditorialSettingsSection(number: "00", englishTitle: "PROFILE", accessibilityTitle: "个人资料") {
+                    Button {
+                        showingNicknameSheet = true
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "昵称",
+                            trailingValue: DisplayNameResolver.profileDisplayName(togetherCoordinator.userProfile.nickname),
+                            symbol: "chevron.right",
+                            trailingValueIsSecondary: DisplayNameResolver.sanitizeNickname(togetherCoordinator.userProfile.nickname) == nil
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    Button {
+                        showingBirthdaySheet = true
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "生日",
+                            trailingValue: DisplayNameResolver.formatNumericBirthday(
+                                year: togetherCoordinator.userProfile.birthdayYear,
+                                month: togetherCoordinator.userProfile.birthdayMonth,
+                                day: togetherCoordinator.userProfile.birthdayDay
+                            ),
+                            symbol: "chevron.right",
+                            trailingValueIsSecondary: !togetherCoordinator.userProfile.hasBirthday
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .sheet(isPresented: $showingNicknameSheet) {
+                    NicknameEditorSheet(initialNickname: togetherCoordinator.userProfile.nickname) { newNick in
+                        Task {
+                            await togetherCoordinator.updateProfile(
+                                nickname: newNick,
+                                birthdayYear: togetherCoordinator.userProfile.birthdayYear,
+                                birthdayMonth: togetherCoordinator.userProfile.birthdayMonth,
+                                birthdayDay: togetherCoordinator.userProfile.birthdayDay,
+                                shareBirthday: togetherCoordinator.userProfile.shareBirthday
+                            )
+                        }
+                    }
+                }
+                .sheet(isPresented: $showingBirthdaySheet) {
+                    BirthdayPickerSheet(
+                        initialYear: togetherCoordinator.userProfile.birthdayYear,
+                        initialMonth: togetherCoordinator.userProfile.birthdayMonth,
+                        initialDay: togetherCoordinator.userProfile.birthdayDay,
+                        initialShare: togetherCoordinator.userProfile.shareBirthday,
+                        isPaired: togetherCoordinator.isPaired
+                    ) { year, month, day, share in
+                        Task {
+                            await togetherCoordinator.updateProfile(
+                                nickname: togetherCoordinator.userProfile.nickname,
+                                birthdayYear: year,
+                                birthdayMonth: month,
+                                birthdayDay: day,
+                                shareBirthday: share
+                            )
+                        }
+                    }
+                }
 
                 EditorialSettingsSection(number: "00", englishTitle: "APPEARANCE", accessibilityTitle: "外观与布局") {
                     NavigationLink {
@@ -153,6 +220,31 @@ struct SettingsScreen: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("季节显影，当前为\(SeasonalDevelopmentMode.from(raw: seasonalDevelopmentModeRaw).titleZh)")
+
+                    SettingsDivider()
+
+                    HStack(alignment: .center, spacing: LuminousSpacing.medium) {
+                        Button {
+                            prologueCoordinator.presentPreview()
+                        } label: {
+                            Text("序言")
+                                .font(.body)
+                                .foregroundStyle(LuminousTheme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("预览序言")
+
+                        Toggle("", isOn: Binding(
+                            get: { prologueCoordinator.isEnabled },
+                            set: { prologueCoordinator.isEnabled = $0 }
+                        ))
+                        .labelsHidden()
+                        .tint(LuminousTheme.forest)
+                        .accessibilityLabel("每日启动展示序言")
+                    }
+                    .frame(minHeight: 50)
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: delayReveal)
 
@@ -780,6 +872,7 @@ struct MomentArchiveSettingsScreen: View {
 
 private struct AppearanceSettingsScreen: View {
     @State private var appearanceStore = AppearanceStore.shared
+    @State private var prologueCoordinator = PrologueCoordinator.shared
     @State private var previewTab = 0
 
     var body: some View {

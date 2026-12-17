@@ -699,7 +699,6 @@ final class LibraryViewModel {
         return nil
     }
 
-    #if DEBUG
     @discardableResult func resetTodayThemeForDebug() async -> Bool {
         do {
             let key = DayKeyProvider().key(for: clock.now)
@@ -726,7 +725,9 @@ final class LibraryViewModel {
     }
 
     @discardableResult func resetTodayForDebug() async -> Bool {
+        #if DEBUG
         CameraDebugTrace.record("debug reset begin")
+        #endif
         let key = DayKeyProvider().key(for: clock.now)
         do {
             let artwork = try artworks.record(for: key)
@@ -749,23 +750,30 @@ final class LibraryViewModel {
             try coordinator.handleDayReset(dayKey: key, now: clock.now)
             do { try context.save() }
             catch { context.rollback(); throw error }
+            #if DEBUG
             CameraDebugTrace.record("debug reset database saved")
+            #endif
             if let artwork {
                 try await storage.deleteIfPresentForDebug(
                     SavedPhoto(originalName: artwork.originalName, thumbnailName: artwork.thumbnailName))
             }
+            #if DEBUG
             CameraDebugTrace.record("debug reset files removed")
+            #endif
             selectedArtwork = nil
             selectedImage = nil
         selectedComposedFrames = []
             await refresh(visibleMonth: clock.now)
+            #if DEBUG
             CameraDebugTrace.record("debug reset completed")
+            #endif
             return true
         } catch {
+            #if DEBUG
             CameraDebugTrace.record("debug reset failed type=\(String(describing: type(of: error)))")
+            #endif
             errorMessage = "今日调试重置未完成，请检查作品与快门状态。"
             return false
         }
     }
-    #endif
 }

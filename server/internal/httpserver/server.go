@@ -123,6 +123,8 @@ func NewRouter(
 				if authHandler != nil {
 					protected.POST("/auth/logout", authHandler.Logout)
 					protected.GET("/auth/me", authHandler.Me)
+					protected.GET("/profile", authHandler.GetProfile)
+					protected.PATCH("/profile", authHandler.PatchProfile)
 				}
 				if pairingHandler != nil {
 					pairingGroup := protected.Group("/pairing")

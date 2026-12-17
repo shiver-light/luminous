@@ -1,5 +1,6 @@
 package app.luminous.models
 
+import app.luminous.core.seasonal.DevelopmentSnapshot
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.acos
@@ -232,4 +233,5 @@ data class MomentMetadata(
     val ambientLight: AmbientLightMetadata? = null,
     val location: LocationMetadata? = null,
     val exif: ExifMetadata? = null,
+    val developmentSnapshot: DevelopmentSnapshot? = null,
 )

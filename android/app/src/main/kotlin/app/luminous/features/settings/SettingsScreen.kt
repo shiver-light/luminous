@@ -1,11 +1,15 @@
 package app.luminous.features.settings
 
 import android.app.TimePickerDialog
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,9 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import app.luminous.core.together.TogetherCoordinator
+import app.luminous.features.prologue.PrologueCoordinator
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.BuildConfig
 import app.luminous.core.storage.DevelopmentMode
@@ -37,6 +43,7 @@ import app.luminous.designsystem.LuminousTypography
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     togetherCoordinator: TogetherCoordinator? = null,
+    prologueCoordinator: PrologueCoordinator? = null,
     onBack: () -> Unit,
     onOpenAppearance: () -> Unit = {},
     onOpenInspirationMode: () -> Unit = {},
@@ -53,6 +60,12 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
     var confirmClearCache by remember { mutableStateOf(false) }
+    var showNicknameSheet by remember { mutableStateOf(false) }
+    var showBirthdaySheet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val togetherState = togetherCoordinator?.uiState?.collectAsStateWithLifecycle()?.value
+    val userProfile = togetherState?.userProfile ?: app.luminous.core.auth.UserProfile()
+    val prologueEnabled = prologueCoordinator?.isEnabled?.collectAsStateWithLifecycle()?.value ?: true
 
     Column(
         modifier = Modifier
@@ -84,6 +97,66 @@ fun SettingsScreen(
         )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        if (togetherCoordinator != null) {
+            LuminousSectionHeader(number = "00", englishTitle = "PROFILE")
+            LuminousSettingsRow(
+                title = "昵称",
+                trailingValue = app.luminous.core.auth.DisplayNameResolver.profileDisplayName(userProfile.nickname),
+                onClick = { showNicknameSheet = true },
+            )
+            LuminousDivider()
+            LuminousSettingsRow(
+                title = "生日",
+                trailingValue = app.luminous.core.auth.DisplayNameResolver.formatNumericBirthday(
+                    userProfile.birthdayMonth,
+                    userProfile.birthdayDay,
+                    userProfile.birthdayYear,
+                ),
+                onClick = { showBirthdaySheet = true },
+            )
+            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        }
+
+        if (showNicknameSheet && togetherCoordinator != null) {
+            NicknameEditorSheet(
+                initialNickname = userProfile.nickname,
+                onDismiss = { showNicknameSheet = false },
+                onSave = { newNick ->
+                    scope.launch {
+                        togetherCoordinator.updateProfile(
+                            nickname = newNick,
+                            birthdayYear = userProfile.birthdayYear,
+                            birthdayMonth = userProfile.birthdayMonth,
+                            birthdayDay = userProfile.birthdayDay,
+                            shareBirthday = userProfile.shareBirthday,
+                        )
+                    }
+                },
+            )
+        }
+
+        if (showBirthdaySheet && togetherCoordinator != null) {
+            BirthdayPickerSheet(
+                initialYear = userProfile.birthdayYear,
+                initialMonth = userProfile.birthdayMonth,
+                initialDay = userProfile.birthdayDay,
+                initialShare = userProfile.shareBirthday,
+                isPaired = togetherState?.isPaired == true,
+                onDismiss = { showBirthdaySheet = false },
+                onSave = { year, month, day, share ->
+                    scope.launch {
+                        togetherCoordinator.updateProfile(
+                            nickname = userProfile.nickname,
+                            birthdayYear = year,
+                            birthdayMonth = month,
+                            birthdayDay = day,
+                            shareBirthday = share,
+                        )
+                    }
+                },
+            )
+        }
 
         // 00 / APPEARANCE
         LuminousSectionHeader(number = "00", englishTitle = "APPEARANCE")
@@ -189,6 +262,30 @@ fun SettingsScreen(
             trailingValue = state.settings.seasonalDevelopmentMode.titleZh,
             onClick = onOpenSeasonalDevelopment,
         )
+        if (prologueCoordinator != null) {
+            LuminousDivider(subtle = true)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(vertical = LuminousSpacing.unit),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "序言",
+                    style = LuminousTypography.supporting,
+                    color = colors.ink,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { prologueCoordinator.presentPreview() }
+                        .padding(vertical = 4.dp),
+                )
+                LuminousSwitch(
+                    checked = prologueEnabled,
+                    onCheckedChange = { prologueCoordinator.setEnabled(it) },
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 

@@ -267,10 +267,6 @@ fun CaptureFormatSheet(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(text = "CAPTURE FORMAT", style = LuminousTypography.eyebrow, color = colors.muted)
-                Spacer(modifier = Modifier.weight(1f))
-                if (isPaired) {
-                    Text(text = "明日生效", style = LuminousTypography.supporting, color = colors.forest)
-                }
             }
 
             if (isPaired) {

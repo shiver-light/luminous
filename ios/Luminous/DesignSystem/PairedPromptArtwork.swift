@@ -277,11 +277,6 @@ struct CaptureFormatSheet: View {
                     .tracking(1.6)
                     .foregroundStyle(LuminousTheme.muted)
                 Spacer()
-                if isPaired {
-                    Text("明日生效")
-                        .font(.caption)
-                        .foregroundStyle(LuminousTheme.forest)
-                }
             }
 
             if isPaired {

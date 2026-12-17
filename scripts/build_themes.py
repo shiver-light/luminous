@@ -13,6 +13,128 @@ COUNTS = {
     "symbol": 20, "perspective": 30, "constraint": 50, "narrative": 100,
     "contrast": 60, "object": 100,
 }
+
+WALK_SPEC = [
+    # 4.1 turn (10)
+    ("walk_turn_001", "turn", "出门，向左转两次。", "doubleLeft", "left", 2, None, None, None),
+    ("walk_turn_002", "turn", "下一个路口，向右走。", "singleRight", "right", 1, None, None, None),
+    ("walk_turn_003", "turn", "先向左，再向右。", "leftRight", "leftRight", 2, None, None, None),
+    ("walk_turn_004", "turn", "在第二个路口改变方向。", "secondTurn", "right", 2, None, None, None),
+    ("walk_turn_005", "turn", "今天，从另一边出发。", "singleLeft", "left", 1, None, None, None),
+    ("walk_turn_006", "turn", "走到街角，向左。", "cornerLeft", "left", 1, None, None, None),
+    ("walk_turn_007", "turn", "选择与你平时相反的方向。", "rightLeft", "rightLeft", 2, None, None, None),
+    ("walk_turn_008", "turn", "在第一个岔路口向右。", "forkRight", "right", 1, None, None, None),
+    ("walk_turn_009", "turn", "向前走，直到需要转弯。", "forwardUntilTurn", "right", 1, None, None, None),
+    ("walk_turn_010", "turn", "今天，试试另一条路。", "zigzag", "leftRight", 3, None, None, None),
+    # 4.2 distance (10)
+    ("walk_distance_001", "distance", "向前走一百步。", "mediumDistance", "forward", None, 2, None, None),
+    ("walk_distance_002", "distance", "走五十步，然后看看四周。", "segmentedDistance", "forward", None, 1, None, None),
+    ("walk_distance_003", "distance", "离开这里两百步。", "longDistance", "forward", None, 3, None, None),
+    ("walk_distance_004", "distance", "再往前走十步。", "shortDistance", "forward", None, 1, None, None),
+    ("walk_distance_005", "distance", "走过三盏路灯。", "threeMarkers", "forward", None, 2, None, "light"),
+    ("walk_distance_006", "distance", "走到下一棵树旁。", "shortDistance", "forward", None, 1, None, "tree"),
+    ("walk_distance_007", "distance", "经过五扇不同的窗。", "segmentedDistance", "forward", None, 3, None, "window"),
+    ("walk_distance_008", "distance", "走到这条街的尽头。", "streetEnd", "forward", None, 3, None, None),
+    ("walk_distance_009", "distance", "比平时多走一个街区。", "longDistance", "forward", None, 3, None, None),
+    ("walk_distance_010", "distance", "走到下一张长椅旁。", "mediumDistance", "forward", None, 2, None, "bench"),
+    # 4.3 duration (10)
+    ("walk_duration_001", "duration", "走七分钟，然后停下来。", "arcTick", "forward", None, None, 7, None),
+    ("walk_duration_002", "duration", "给自己三分钟的散步。", "arcTick", "forward", None, None, 3, None),
+    ("walk_duration_003", "duration", "慢慢走五分钟。", "arcPath", "forward", None, None, 5, None),
+    ("walk_duration_004", "duration", "走完一首歌的时间。", "arcWave", "forward", None, None, 4, None),
+    ("walk_duration_005", "duration", "用十分钟，离开熟悉的地方。", "arcPath", "forward", None, None, 10, None),
+    ("walk_duration_006", "duration", "散步一分钟，然后抬头。", "arcShort", "up", None, None, 1, None),
+    ("walk_duration_007", "duration", "走两分钟，看看身边的颜色。", "arcShort", "forward", None, None, 2, None),
+    ("walk_duration_008", "duration", "留出十五分钟，漫无目的地走。", "arcLong", "forward", None, None, 15, None),
+    ("walk_duration_009", "duration", "在黄昏散一会儿步。", "arcWave", "forward", None, None, 8, None),
+    ("walk_duration_010", "duration", "给今天最后五分钟的散步。", "arcTick", "forward", None, None, 5, None),
+    # 4.4 reverse (10)
+    ("walk_reverse_001", "reverse", "走到第三个路口，回头。", "uTurn", "backward", 3, None, None, None),
+    ("walk_reverse_002", "reverse", "走十步，回头看看。", "reverseArrow", "backward", 1, None, None, None),
+    ("walk_reverse_003", "reverse", "看看刚刚经过的地方。", "curvedReturn", "backward", 1, None, None, None),
+    ("walk_reverse_004", "reverse", "在下一个街角，停下来回头。", "uTurn", "backward", 1, None, None, None),
+    ("walk_reverse_005", "reverse", "沿着来时的路走一小段。", "halfCircle", "backward", 1, None, None, None),
+    ("walk_reverse_006", "reverse", "走到树下，看看身后。", "curvedReturn", "backward", 1, None, None, "tree"),
+    ("walk_reverse_007", "reverse", "重新走一遍刚才的路。", "retracePath", "backward", 2, None, None, None),
+    ("walk_reverse_008", "reverse", "转过身，看看被忽略的风景。", "reverseArrow", "backward", 1, None, None, None),
+    ("walk_reverse_009", "reverse", "走到下一个转角，再回望。", "halfCircle", "backward", 2, None, None, None),
+    ("walk_reverse_010", "reverse", "从相反的方向看这条街。", "uTurn", "backward", 1, None, None, None),
+    # 4.5 explore (10)
+    ("walk_explore_001", "explore", "去一条从未走过的街。", "fork", "right", 1, None, None, None),
+    ("walk_explore_002", "explore", "去一个平时不会停留的地方。", "openStreet", "forward", None, None, None, None),
+    ("walk_explore_003", "explore", "寻找一条陌生的小路。", "unknownPath", "left", 1, None, None, None),
+    ("walk_explore_004", "explore", "去看看街道的另一端。", "openStreet", "forward", None, None, None, None),
+    ("walk_explore_005", "explore", "走进一片陌生的街区。", "threeWays", "right", 2, None, None, None),
+    ("walk_explore_006", "explore", "寻找附近一处安静的角落。", "wandering", "left", 1, None, None, None),
+    ("walk_explore_007", "explore", "去一个你一直好奇的地方。", "fork", "left", 1, None, None, None),
+    ("walk_explore_008", "explore", "重新认识家附近的一条路。", "unknownPath", "right", 1, None, None, None),
+    ("walk_explore_009", "explore", "寻找一个没有去过的街角。", "threeWays", "left", 2, None, None, None),
+    ("walk_explore_010", "explore", "走向一个没有计划的地方。", "wandering", "forward", None, None, None, None),
+    # 4.6 seek (10)
+    ("walk_seek_001", "seek", "找到离你最近的一片水。", "seekTarget", "forward", None, None, None, "water"),
+    ("walk_seek_002", "seek", "去寻找一棵特别的树。", "seekTarget", "forward", None, None, None, "tree"),
+    ("walk_seek_003", "seek", "寻找一扇蓝色的门。", "seekTarget", "forward", None, None, None, "door"),
+    ("walk_seek_004", "seek", "去寻找一片落在地上的光。", "seekTarget", "forward", None, None, None, "light"),
+    ("walk_seek_005", "seek", "寻找附近最旧的东西。", "seekTarget", "forward", None, None, None, "old"),
+    ("walk_seek_006", "seek", "找到一张空着的长椅。", "seekTarget", "forward", None, None, None, "bench"),
+    ("walk_seek_007", "seek", "寻找一面有故事的墙。", "seekTarget", "forward", None, None, None, "wall"),
+    ("walk_seek_008", "seek", "去寻找一处倒影。", "seekTarget", "forward", None, None, None, "reflection"),
+    ("walk_seek_009", "seek", "找到一朵正在开放的花。", "seekTarget", "forward", None, None, None, "flower"),
+    ("walk_seek_010", "seek", "去寻找一扇亮着灯的窗。", "seekTarget", "forward", None, None, None, "window"),
+    # 4.7 follow (10)
+    ("walk_follow_001", "follow", "朝着有阳光的地方走。", "sunlight", "forward", None, None, None, "light"),
+    ("walk_follow_002", "follow", "沿着树影走一段路。", "shadow", "forward", None, None, None, "tree"),
+    ("walk_follow_003", "follow", "跟着风的方向走一会儿。", "wind", "right", None, None, None, None),
+    ("walk_follow_004", "follow", "沿着一面墙慢慢走。", "wall", "forward", None, None, None, "wall"),
+    ("walk_follow_005", "follow", "顺着一排树向前。", "trees", "forward", None, None, None, "tree"),
+    ("walk_follow_006", "follow", "沿着光与影的边界走。", "lightBoundary", "forward", None, None, None, None),
+    ("walk_follow_007", "follow", "朝天空最开阔的地方走。", "openSky", "up", None, None, None, None),
+    ("walk_follow_008", "follow", "沿着落叶最多的小路走。", "wind", "left", None, None, None, None),
+    ("walk_follow_009", "follow", "跟着一条延伸的线。", "line", "forward", None, None, None, None),
+    ("walk_follow_010", "follow", "向着有花的方向走。", "sunlight", "right", None, None, None, "flower"),
+    # 4.8 pause (10)
+    ("walk_pause_001", "pause", "在平时路过的地方停一分钟。", "quietPause", "forward", None, None, 1, None),
+    ("walk_pause_002", "pause", "找一张长椅，坐一会儿。", "benchPause", "forward", None, None, None, "bench"),
+    ("walk_pause_003", "pause", "在树下停留三分钟。", "quietPause", "forward", None, None, 3, "tree"),
+    ("walk_pause_004", "pause", "找一个安静的角落。", "cornerPause", "left", None, None, None, None),
+    ("walk_pause_005", "pause", "在熟悉的地方多待一分钟。", "quietPause", "forward", None, None, 1, None),
+    ("walk_pause_006", "pause", "停下来，看看头顶。", "skyPause", "up", None, None, None, None),
+    ("walk_pause_007", "pause", "在一片影子里站一会儿。", "cornerPause", "forward", None, None, None, None),
+    ("walk_pause_008", "pause", "找一个能看见天空的地方。", "skyPause", "up", None, None, None, None),
+    ("walk_pause_009", "pause", "在街角等一阵风。", "cornerPause", "right", None, None, None, None),
+    ("walk_pause_010", "pause", "坐下来，看看来往的世界。", "benchPause", "forward", None, None, None, "bench"),
+    # 4.9 detour (10)
+    ("walk_detour_001", "detour", "今天，绕一点远路。", "semicircleDetour", "right", 1, None, None, None),
+    ("walk_detour_002", "detour", "换一条回家的路。", "eccentricLoop", "left", 2, None, None, None),
+    ("walk_detour_003", "detour", "绕着一个街区走一圈。", "blockLoop", "right", 4, None, None, None),
+    ("walk_detour_004", "detour", "绕过平时经过的那条街。", "semicircleDetour", "left", 2, None, None, None),
+    ("walk_detour_005", "detour", "从另一条路回到这里。", "eccentricLoop", "right", 2, None, None, None),
+    ("walk_detour_006", "detour", "给回家的路增加五分钟。", "semicircleDetour", "right", 1, None, 5, None),
+    ("walk_detour_007", "detour", "绕着附近的公园走一小段。", "organicLoop", "left", 2, None, None, "tree"),
+    ("walk_detour_008", "detour", "选择一条稍远的路。", "eccentricLoop", "left", 1, None, None, None),
+    ("walk_detour_009", "detour", "绕到一座建筑的另一面。", "blockLoop", "left", 3, None, None, None),
+    ("walk_detour_010", "detour", "走一条不赶时间的路。", "organicLoop", "right", 2, None, None, None),
+    # 4.10 chance (10)
+    ("walk_chance_001", "chance", "在下一个路口，凭直觉选择。", "organicDrift", "right", 1, None, None, None),
+    ("walk_chance_002", "chance", "今天，让脚步决定方向。", "dottedDrift", "left", 2, None, None, None),
+    ("walk_chance_003", "chance", "向第一眼喜欢的方向走。", "openArcDrift", "right", 1, None, None, None),
+    ("walk_chance_004", "chance", "走到你突然想停下来的地方。", "softStopDrift", "forward", None, None, None, None),
+    ("walk_chance_005", "chance", "选择一条看起来有趣的路。", "branchedDrift", "left", 1, None, None, None),
+    ("walk_chance_006", "chance", "走向一处吸引你的颜色。", "openArcDrift", "left", 1, None, None, None),
+    ("walk_chance_007", "chance", "让一阵风改变你的路线。", "dottedDrift", "right", 2, None, None, None),
+    ("walk_chance_008", "chance", "暂时忘记目的地。", "organicDrift", "forward", None, None, None, None),
+    ("walk_chance_009", "chance", "去一个此刻想到的地方。", "branchedDrift", "right", 1, None, None, None),
+    ("walk_chance_010", "chance", "再往前一点，也许会有不同。", "softStopDrift", "forward", None, None, None, None),
+]
+
+def fnv1a_64_signed(text: str) -> int:
+    h = 0xCBF29CE484222325
+    for b in text.encode("utf-8"):
+        h ^= b
+        h = (h * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    if h >= (1 << 63):
+        h -= (1 << 64)
+    return h
 GROUPS = {
     "colorPair": "color", "character": "other", "perspective": "other",
     "contrast": "other", "object": "other",
@@ -274,16 +396,52 @@ def build():
             })
         (SOURCE / f"{kind}.json").write_text(json.dumps(themes, ensure_ascii=False, indent=2) + "\n")
         all_themes.extend(themes)
-    if len(all_themes) != 880 or len({theme["id"] for theme in all_themes}) != 880:
-        raise ValueError("catalog must contain 880 unique stable IDs")
-    if len({theme["title"] for theme in all_themes}) != 880:
-        raise ValueError("catalog must contain 880 distinct titles")
+
+    walk_themes = []
+    for idx, (wid, subtype, desc, variant, direction, turns, dist_lvl, mins, target_sym) in enumerate(WALK_SPEC):
+        visual = {
+            "kind": "walkingRoute",
+            "subtype": subtype,
+            "variant": variant,
+            "direction": direction,
+            "visualSeed": abs(fnv1a_64_signed(wid)) % 1000000 + 1,
+        }
+        if turns is not None:
+            visual["turnCount"] = turns
+        if dist_lvl is not None:
+            visual["distanceLevel"] = dist_lvl
+        if mins is not None:
+            visual["durationMinutes"] = mins
+        if target_sym is not None:
+            visual["targetSymbol"] = target_sym
+        walk_themes.append({
+            "id": wid,
+            "type": "walk",
+            "subtype": subtype,
+            "group": "walk",
+            "title": "偶然的散步",
+            "englishTitle": "A LITTLE FURTHER",
+            "hint": desc,
+            "visual": visual,
+            "isSpecial": False,
+            "contentVersion": 1,
+        })
+    if len(walk_themes) != 100 or len({t["hint"] for t in walk_themes}) != 100:
+        raise ValueError("walk must contain 100 unique descriptions")
+    (SOURCE / "walk.json").write_text(json.dumps(walk_themes, ensure_ascii=False, indent=2) + "\n")
+    all_themes.extend(walk_themes)
+
+    if len(all_themes) != 980 or len({theme["id"] for theme in all_themes}) != 980:
+        raise ValueError("catalog must contain 980 unique stable IDs")
+    non_walk = [t for t in all_themes if t["type"] != "walk"]
+    if len({theme["title"] for theme in non_walk}) != 880:
+        raise ValueError("non-walk catalog must contain 880 distinct titles")
     specials = [theme for theme in all_themes if theme["isSpecial"]]
     if len(specials) != 6:
         raise ValueError("special collection must contain six themes")
     (SOURCE / "special.json").write_text(json.dumps(specials, ensure_ascii=False, indent=2) + "\n")
     BUNDLE.write_text(json.dumps(all_themes, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print("Built 880 themes across 14 categories")
+    print("Built 980 themes across 15 categories (including 100 walk instructions)")
 
 
 if __name__ == "__main__":

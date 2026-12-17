@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -62,13 +63,16 @@ type rawWeightsConfig struct {
 }
 
 type sharedCatalogData struct {
-	allPrompts     []PromptCandidate
-	normalByGroup  map[string][]PromptCandidate
-	specialPrompts []PromptCandidate
-	halfFrame      []PromptCandidate
-	doubleExposure []PromptCandidate
-	groupWeights   []rawGroupWeight
-	specialPercent int
+	allPrompts          []PromptCandidate
+	normalByGroup       map[string][]PromptCandidate
+	normalSingleByGroup map[string][]PromptCandidate
+	colorPairPrompts    []PromptCandidate
+	groupByID           map[string]string
+	specialPrompts      []PromptCandidate
+	halfFrame           []PromptCandidate
+	doubleExposure      []PromptCandidate
+	groupWeights        []rawGroupWeight
+	specialPercent      int
 }
 
 var (
@@ -79,8 +83,10 @@ var (
 func loadSharedCatalogData() *sharedCatalogData {
 	catalogOnce.Do(func() {
 		data := &sharedCatalogData{
-			normalByGroup:  make(map[string][]PromptCandidate),
-			specialPercent: 3,
+			normalByGroup:       make(map[string][]PromptCandidate),
+			normalSingleByGroup: make(map[string][]PromptCandidate),
+			groupByID:           make(map[string]string),
+			specialPercent:      3,
 		}
 
 		var w rawWeightsConfig
@@ -134,14 +140,21 @@ func loadSharedCatalogData() *sharedCatalogData {
 					ColorNameB:     nameB,
 				}
 				data.allPrompts = append(data.allPrompts, cand)
+				grp := rp.Group
+				if grp == "" {
+					grp = "other"
+				}
+				data.groupByID[rp.ID] = grp
+				if rp.Type == "colorPair" {
+					data.colorPairPrompts = append(data.colorPairPrompts, cand)
+				}
 				if rp.IsSpecial {
 					data.specialPrompts = append(data.specialPrompts, cand)
 				} else {
-					grp := rp.Group
-					if grp == "" {
-						grp = "other"
-					}
 					data.normalByGroup[grp] = append(data.normalByGroup[grp], cand)
+					if !isSplitSpecialCandidate(cand) {
+						data.normalSingleByGroup[grp] = append(data.normalSingleByGroup[grp], cand)
+					}
 				}
 			}
 		}
@@ -246,6 +259,176 @@ func selectWeightedCatalogCandidates(seed int64, count int, format string) []Pro
 			used[cand.PromptID] = true
 			selected = append(selected, cand)
 		}
+	}
+	return selected
+}
+
+func isSplitSpecialCandidate(c PromptCandidate) bool {
+	if c.PromptType == "colorPair" || c.PromptType == "halfFrame" || c.PromptType == "doubleExposure" {
+		return true
+	}
+	return strings.TrimSpace(c.FirstPrompt) != "" && strings.TrimSpace(c.SecondPrompt) != ""
+}
+
+func isColorCandidate(c PromptCandidate) bool {
+	return c.PromptType == "color" || c.PromptType == "colorPair"
+}
+
+func isWalkCandidate(c PromptCandidate) bool {
+	return c.PromptType == "walk"
+}
+
+func candidateGroup(c PromptCandidate, data *sharedCatalogData) string {
+	if g, ok := data.groupByID[c.PromptID]; ok && g != "" {
+		return g
+	}
+	if c.PromptType != "" {
+		return c.PromptType
+	}
+	return "other"
+}
+
+func drawNormalCandidate(data *sharedCatalogData, nextRand func() int64) PromptCandidate {
+	if len(data.specialPrompts) > 0 && int(nextRand()%100) < data.specialPercent {
+		cand := data.specialPrompts[int(nextRand()%int64(len(data.specialPrompts)))]
+		if !isSplitSpecialCandidate(cand) {
+			return cand
+		}
+	}
+	if len(data.groupWeights) > 0 {
+		totalWeight := 0
+		for _, gw := range data.groupWeights {
+			if len(data.normalSingleByGroup[gw.Group]) > 0 {
+				totalWeight += gw.Weight
+			}
+		}
+		if totalWeight > 0 {
+			roll := int(nextRand() % int64(totalWeight))
+			acc := 0
+			chosenGroup := ""
+			for _, gw := range data.groupWeights {
+				if len(data.normalSingleByGroup[gw.Group]) == 0 {
+					continue
+				}
+				acc += gw.Weight
+				if roll < acc {
+					chosenGroup = gw.Group
+					break
+				}
+			}
+			if chosenGroup != "" {
+				grpPool := data.normalSingleByGroup[chosenGroup]
+				return grpPool[int(nextRand()%int64(len(grpPool)))]
+			}
+		}
+	}
+	for _, c := range data.allPrompts {
+		if !isSplitSpecialCandidate(c) {
+			return c
+		}
+	}
+	return PromptCandidate{}
+}
+
+func drawSpecialCandidate(data *sharedCatalogData, format string, nextRand func() int64) (PromptCandidate, bool) {
+	var pool []PromptCandidate
+	switch format {
+	case "halfFrame":
+		pool = append(pool, data.halfFrame...)
+		pool = append(pool, data.colorPairPrompts...)
+	case "doubleExposure":
+		pool = append(pool, data.doubleExposure...)
+		pool = append(pool, data.colorPairPrompts...)
+	default:
+		pool = append(pool, data.colorPairPrompts...)
+	}
+	if len(pool) == 0 {
+		return PromptCandidate{}, false
+	}
+	return pool[int(nextRand()%int64(len(pool)))], true
+}
+
+func selectThreeChoiceCandidates(seed int64, count int, format string) []PromptCandidate {
+	data := loadSharedCatalogData()
+	if count <= 0 {
+		return nil
+	}
+
+	rng := seed
+	if rng < 0 {
+		rng = -rng
+	}
+	nextRand := func() int64 {
+		rng = (rng*6364136223846793005 + 1442695040888963407) & 0x7fffffffffffffff
+		return rng
+	}
+
+	selected := make([]PromptCandidate, 0, count)
+	used := make(map[string]bool, count)
+	usedGroups := make(map[string]bool, count)
+	hasColor := false
+	hasWalk := false
+
+	includeSpecial := (nextRand() % 100) < 60
+	if includeSpecial {
+		if sp, ok := drawSpecialCandidate(data, format, nextRand); ok && sp.PromptID != "" {
+			used[sp.PromptID] = true
+			if isColorCandidate(sp) {
+				hasColor = true
+			}
+			if isWalkCandidate(sp) {
+				hasWalk = true
+			}
+			selected = append(selected, sp)
+		}
+	}
+
+	tryAddNormal := func(cand PromptCandidate, enforceGroupDiversity, enforceCategoryCaps bool) bool {
+		if cand.PromptID == "" || used[cand.PromptID] || isSplitSpecialCandidate(cand) {
+			return false
+		}
+		if enforceCategoryCaps {
+			if hasColor && isColorCandidate(cand) {
+				return false
+			}
+			if hasWalk && isWalkCandidate(cand) {
+				return false
+			}
+		}
+		grp := candidateGroup(cand, data)
+		if enforceGroupDiversity && usedGroups[grp] {
+			return false
+		}
+		used[cand.PromptID] = true
+		usedGroups[grp] = true
+		if isColorCandidate(cand) {
+			hasColor = true
+		}
+		if isWalkCandidate(cand) {
+			hasWalk = true
+		}
+		selected = append(selected, cand)
+		return true
+	}
+
+	for attempt := 0; len(selected) < count && attempt < 64; attempt++ {
+		tryAddNormal(drawNormalCandidate(data, nextRand), true, true)
+	}
+	for attempt := 0; len(selected) < count && attempt < 48; attempt++ {
+		tryAddNormal(drawNormalCandidate(data, nextRand), false, true)
+	}
+	if len(selected) < count {
+		for _, cand := range data.allPrompts {
+			if len(selected) >= count {
+				break
+			}
+			tryAddNormal(cand, false, false)
+		}
+	}
+
+	for i := len(selected) - 1; i > 0; i-- {
+		j := int(nextRand() % int64(i+1))
+		selected[i], selected[j] = selected[j], selected[i]
 	}
 	return selected
 }

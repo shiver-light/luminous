@@ -47,9 +47,19 @@ func (h *Handler) Status(c *gin.Context) {
 		})
 		return
 	}
+	payload := serializePairing(*rec, userID)
+	if rec.Status == "active" {
+		if partnerID, ok := payload["partnerUserId"].(string); ok && partnerID != "" {
+			if gs, ok := h.store.(*GormStore); ok {
+				if profile, err := gs.GetPartnerProfile(c.Request.Context(), partnerID); err == nil && profile != nil {
+					payload["partnerProfile"] = profile
+				}
+			}
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":      0,
-		"data":      serializePairing(*rec, userID),
+		"data":      payload,
 		"requestId": middleware.GetRequestID(c),
 	})
 }

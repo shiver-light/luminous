@@ -147,6 +147,7 @@ struct SettingsNavigationRow: View {
     var subtitle: String? = nil
     var trailingValue: String? = nil
     var symbol: String = "chevron.right"
+    var trailingValueIsSecondary: Bool = true
     var isMonospacedValue: Bool = false
 
     @ScaledMetric(relativeTo: .title3) private var monospacedValueSize: CGFloat = 21
@@ -174,7 +175,7 @@ struct SettingsNavigationRow: View {
                         .font(isMonospacedValue
                               ? .system(size: monospacedValueSize, weight: .regular).monospacedDigit()
                               : .subheadline)
-                        .foregroundStyle(isMonospacedValue ? LuminousTheme.ink : LuminousTheme.muted)
+                        .foregroundStyle(isMonospacedValue || !trailingValueIsSecondary ? LuminousTheme.ink : LuminousTheme.muted)
                 }
                 Image(systemName: symbol)
                     .font(.system(size: 13, weight: .medium))

@@ -108,6 +108,11 @@ struct CameraView: View {
         .task {
             await viewModel?.prepare()
         }
+        .onChange(of: viewModel?.captureCompleted ?? false) { _, completed in
+            if completed {
+                onReturn()
+            }
+        }
         .onDisappear {
             viewModel?.handleDisappearOrBackground()
         }

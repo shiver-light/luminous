@@ -124,5 +124,8 @@ func DrawCandidates(seed int64, salt string, count int) []PromptCandidate {
 func DrawCandidatesForFormat(seed int64, salt, format string, count int) []PromptCandidate {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%s:%s", seed, salt, format)))
 	derivedSeed := int64(binary.BigEndian.Uint64(sum[:8]) & 0x7fffffffffffffff)
+	if salt == "threeChoice" && count == 3 {
+		return selectThreeChoiceCandidates(derivedSeed, count, format)
+	}
 	return selectWeightedCatalogCandidates(derivedSeed, count, format)
 }

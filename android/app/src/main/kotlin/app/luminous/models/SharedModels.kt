@@ -10,6 +10,15 @@ data class ThemeVisual(
     val glyph: String? = null,
     val style: String? = null,
     val `object`: String? = null,
+    val kind: String? = null,
+    val subtype: String? = null,
+    val variant: String? = null,
+    val direction: String? = null,
+    val turnCount: Int? = null,
+    val distanceLevel: Int? = null,
+    val durationMinutes: Int? = null,
+    val targetSymbol: String? = null,
+    val visualSeed: Int? = null,
 )
 
 @Serializable
@@ -18,6 +27,8 @@ data class PhotoPrompt(
     val title: String,
     val hint: String,
     val type: String? = null,
+    val subtype: String? = null,
+    val englishTitle: String? = null,
     val group: String? = null,
     val visual: ThemeVisual? = null,
     val isSpecial: Boolean? = null,

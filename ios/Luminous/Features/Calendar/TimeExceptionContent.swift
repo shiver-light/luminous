@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 
 enum TimeExceptionLanguage: String, Codable {
@@ -16,6 +15,8 @@ struct TimeExceptionMonologue: Identifiable, Equatable {
     let language: TimeExceptionLanguage
     let style: TimeExceptionTypeStyle
     let preferredLineBreaks: String
+    var authorAttribution: String? = nil
+    var workAttribution: String? = nil
 
     var isOriginal: Bool { attribution == "L" }
 
@@ -171,4 +172,3 @@ struct TimeExceptionContentStore {
                      dismissal: TimeExceptionDismissal.all.first { $0.id == dismissalID } ?? TimeExceptionDismissal.all[0])
     }
 }
-#endif

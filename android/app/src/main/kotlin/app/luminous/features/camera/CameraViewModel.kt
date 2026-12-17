@@ -469,10 +469,10 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     captureContextJson = json.encodeToString(finalSnapshot),
                 )
                 container.database.artworkDao().insert(artwork)
-                if (frozenTogetherSnapshot != null &&
+                val backgroundTogetherSync = frozenTogetherSnapshot != null &&
                     frozenTogetherSnapshot.sessionId != null &&
                     frozenTogetherSnapshot.pairingId != null
-                ) {
+                if (backgroundTogetherSync) {
                     val delaySeconds = ((effectiveRevealMillis - snapshot.consumedAt.toEpochMilli()) / 1000L)
                         .coerceAtLeast(0L)
                         .toInt()
@@ -481,13 +481,13 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                         renderSeed = renderSeed,
                         seasonalParams = devSnapshot?.resolvedRenderParameters,
                     ).encodeCompactJson()
-                    container.togetherCoordinator.recordLocalTogetherCapture(
-                        sessionId = frozenTogetherSnapshot.sessionId,
-                        pairingId = frozenTogetherSnapshot.pairingId,
+                    container.togetherCoordinator.stageLocalTogetherCapture(
+                        sessionId = frozenTogetherSnapshot!!.sessionId!!,
+                        pairingId = frozenTogetherSnapshot.pairingId!!,
                         assignmentIndex = frozenTogetherSnapshot.assignmentIndex,
                         captureFormat = frozenTogetherSnapshot.captureFormat,
                         localCaptureId = snapshot.dayKey,
-                        jpegBytes = bytes,
+                        originalImageName = finalOriginalName,
                         revealDelaySeconds = delaySeconds,
                         renderMeta = renderMeta,
                     )
@@ -508,7 +508,10 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     todayShutterState = if (isPendingReveal) ShutterState.PENDING_REVEAL else ShutterState.REVEALED,
                     captureCompleted = true,
                 )
-                viewModelScope.launch {
+                if (backgroundTogetherSync) {
+                    container.togetherCoordinator.kickoffBackgroundTogetherSync(container.photoStorage)
+                }
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.Default).launch {
                     container.chromaCoordinator.analyzeArtworkIfNeeded(snapshot.dayKey)
                 }
             } catch (e: ShutterException.CameraUnavailable) {

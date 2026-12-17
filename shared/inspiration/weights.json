@@ -1,14 +1,15 @@
 {
-  "version": 1,
+  "version": 2,
   "recentDayCount": 90,
   "specialPercent": 3,
   "groupWeights": [
-    { "group": "poetry", "weight": 25 },
-    { "group": "color", "weight": 15 },
-    { "group": "emotion", "weight": 10 },
+    { "group": "poetry", "weight": 22 },
+    { "group": "color", "weight": 14 },
+    { "group": "emotion", "weight": 9 },
     { "group": "geometry", "weight": 10 },
     { "group": "light", "weight": 10 },
-    { "group": "constraint", "weight": 10 },
+    { "group": "constraint", "weight": 9 },
+    { "group": "walk", "weight": 6 },
     { "group": "texture", "weight": 5 },
     { "group": "symbol", "weight": 5 },
     { "group": "narrative", "weight": 5 },
@@ -28,6 +29,7 @@
     { "type": "constraint", "group": "constraint", "chineseName": "限制", "englishName": "CONSTRAINT", "count": 50 },
     { "type": "narrative", "group": "narrative", "chineseName": "故事", "englishName": "NARRATIVE", "count": 100 },
     { "type": "contrast", "group": "other", "chineseName": "关系", "englishName": "CONTRAST", "count": 60 },
-    { "type": "object", "group": "other", "chineseName": "物件", "englishName": "OBJECT", "count": 100 }
+    { "type": "object", "group": "other", "chineseName": "物件", "englishName": "OBJECT", "count": 100 },
+    { "type": "walk", "group": "walk", "chineseName": "偶然的散步", "englishName": "A LITTLE FURTHER", "count": 100 }
   ]
 }

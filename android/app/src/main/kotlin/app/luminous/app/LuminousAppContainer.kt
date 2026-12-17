@@ -19,6 +19,7 @@ import app.luminous.core.time.DayKeyProvider
 import app.luminous.core.time.SystemClock
 import app.luminous.core.together.TogetherCoordinator
 import app.luminous.features.journal.TimeExceptionContentStore
+import app.luminous.features.prologue.PrologueCoordinator
 import app.luminous.models.PhotoPrompt
 import java.io.File
 
@@ -31,6 +32,7 @@ class LuminousAppContainer(context: Context) {
     val photoStorage: PhotoStorageService = PhotoStorageService(File(appContext.filesDir, "luminous_photos"))
     val revealScheduler: RevealNotificationScheduler = RevealNotificationScheduler(appContext)
     val timeExceptionContentStore: TimeExceptionContentStore by lazy { TimeExceptionContentStore.create(appContext) }
+    val prologueCoordinator: PrologueCoordinator by lazy { PrologueCoordinator.create(appContext) }
     val clock = SystemClock
     val dayKeys = DayKeyProvider()
 
@@ -90,6 +92,20 @@ class LuminousAppContainer(context: Context) {
 
     val pairedPromptRepository: PairedPromptRepository by lazy {
         PairedPromptRepository(appContext)
+    }
+
+    val timeExceptionUsageStore: app.luminous.features.journal.TimeExceptionUsageStore by lazy {
+        app.luminous.features.journal.TimeExceptionUsageStore.create(appContext)
+    }
+
+    val timeExceptionDateResolver: app.luminous.features.journal.TimeExceptionDateResolver by lazy {
+        val prefs = appContext.getSharedPreferences("luminous_time_exception", android.content.Context.MODE_PRIVATE)
+        app.luminous.features.journal.TimeExceptionDateResolver(prefs)
+    }
+
+    val timeExceptionTextResolver: app.luminous.features.journal.TimeExceptionTextResolver by lazy {
+        val prefs = appContext.getSharedPreferences("luminous_time_exception", android.content.Context.MODE_PRIVATE)
+        app.luminous.features.journal.TimeExceptionTextResolver(appContext, prefs)
     }
 
     val acrossTimeCoordinator: AcrossTimeCoordinator by lazy {

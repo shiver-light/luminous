@@ -67,6 +67,8 @@ data class JournalUiState(
     val shakeTriggerToken: Int = 0,
     val easterEggErrorMessage: String? = null,
     val todayDayKey: String = "",
+    val activeEggId: String? = null,
+    val activeResolvedEntry: TimeExceptionResolvedEntry? = null,
 )
 
 class JournalViewModel(private val container: LuminousAppContainer) : ViewModel() {
@@ -172,17 +174,46 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         )
     }
 
+    private fun currentTimeExceptionUserId(): String =
+        container.timeExceptionUsageStore.resolvedUserId(
+            container.togetherCoordinator.uiState.value.currentUserId,
+        )
+
     fun registerDayTap(dayKey: String): TimeExceptionTapResult {
-        val result = tapTracker.registerTap(dayKey)
+        val todayKey = container.dayKeys.key(container.clock.now())
+        val userId = currentTimeExceptionUserId()
+        val tsState = container.togetherCoordinator.uiState.value
+        val entry = container.timeExceptionDateResolver.resolveEntry(
+            calendarDayKey = dayKey,
+            todayKey = todayKey,
+            userId = userId,
+            userProfile = tsState.userProfile,
+            partnerProfile = tsState.partnerProfile,
+            pairingId = tsState.pairingStatus?.pairingId,
+            isPaired = tsState.isPaired,
+        )
+        if (entry == null || !container.timeExceptionUsageStore.canUse(entry, todayKey, userId)) {
+            tapTracker.reset()
+            _uiState.value = _uiState.value.copy(
+                shakeTapDayKey = null,
+                shakeTapFeedback = null,
+            )
+            return TimeExceptionTapResult(tapCount = 0, triggered = false)
+        }
+        val result = tapTracker.registerTap(dayKey, isTriggerable = true)
         if (result.triggered) {
-            val todayKey = container.dayKeys.key(container.clock.now())
-            val presentation = container.timeExceptionContentStore.drawNext()
+            val presentation = container.timeExceptionTextResolver.resolvePresentation(
+                entry = entry,
+                fallbackStore = container.timeExceptionContentStore,
+            )
             _uiState.value = _uiState.value.copy(
                 showEasterEgg = true,
                 exceptionPresentation = presentation,
                 shakeTapDayKey = null,
                 shakeTapFeedback = null,
                 todayDayKey = todayKey,
+                activeEggId = entry.primaryEggId,
+                activeResolvedEntry = entry,
             )
         } else {
             val feedback = TimeExceptionFeedback.forTap(result.tapCount)
@@ -199,21 +230,42 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         _uiState.value = _uiState.value.copy(
             showEasterEgg = false,
             exceptionPresentation = null,
+            activeEggId = null,
+            activeResolvedEntry = null,
         )
     }
 
     fun reexposeToday() {
         viewModelScope.launch {
             val todayKey = container.dayKeys.key(container.clock.now())
+            val entry = _uiState.value.activeResolvedEntry
+            val eggId = entry?.primaryEggId ?: _uiState.value.activeEggId ?: TimeExceptionSpecialDate.ALL.first().id
+            val userId = currentTimeExceptionUserId()
+            val opId = java.util.UUID.randomUUID().toString().lowercase()
+            if (!container.timeExceptionUsageStore.beginUsage(
+                    eggId = eggId,
+                    dayKey = todayKey,
+                    userId = userId,
+                    operationId = opId,
+                    action = TimeExceptionAction.RESET_SHUTTER,
+                    eggIds = entry?.eggIds.orEmpty(),
+                    dateKey = entry?.dateKey,
+                )
+            ) {
+                dismissEasterEgg()
+                return@launch
+            }
             val togetherResetResult = runCatching {
                 container.togetherCoordinator.resetMyTogetherShutter(todayKey)
             }
             if (togetherResetResult.isFailure && container.togetherCoordinator.uiState.value.isPaired) {
+                container.timeExceptionUsageStore.cancelUsage(opId)
                 val err = togetherResetResult.exceptionOrNull()
                 android.util.Log.e("JournalViewModel", "resetMyTogetherShutter failed", err)
                 _uiState.value = _uiState.value.copy(
                     showEasterEgg = false,
                     exceptionPresentation = null,
+                    activeEggId = null,
                     easterEggErrorMessage = "双人快门撤回失败，请检查网络后重试。",
                 )
                 return@launch
@@ -230,7 +282,12 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
             container.database.shutterDao().deleteByDayKey(todayKey)
             container.chromaCoordinator.invalidate(todayKey)
             container.acrossTimeCoordinator.handleDayReset(todayKey, container.clock.now().toEpochMilli())
-            _uiState.value = _uiState.value.copy(showEasterEgg = false, exceptionPresentation = null)
+            container.timeExceptionUsageStore.commitUsage(opId)
+            _uiState.value = _uiState.value.copy(
+                showEasterEgg = false,
+                exceptionPresentation = null,
+                activeEggId = null,
+            )
             loadMonth()
         }
     }
@@ -239,6 +296,23 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
         viewModelScope.launch {
             val nowMillis = container.clock.now().toEpochMilli()
             val todayKey = container.dayKeys.key(container.clock.now())
+            val entry = _uiState.value.activeResolvedEntry
+            val eggId = entry?.primaryEggId ?: _uiState.value.activeEggId ?: TimeExceptionSpecialDate.ALL.first().id
+            val userId = currentTimeExceptionUserId()
+            val opId = java.util.UUID.randomUUID().toString().lowercase()
+            if (!container.timeExceptionUsageStore.beginUsage(
+                    eggId = eggId,
+                    dayKey = todayKey,
+                    userId = userId,
+                    operationId = opId,
+                    action = TimeExceptionAction.RESELECT_INSPIRATION,
+                    eggIds = entry?.eggIds.orEmpty(),
+                    dateKey = entry?.dateKey,
+                )
+            ) {
+                dismissEasterEgg()
+                return@launch
+            }
             val shutterUsed = runCatching { container.shutterGate.record(todayKey) != null }.getOrDefault(false)
             runCatching {
                 val pendingWork = container.acrossTimeCoordinator.activePendingWork(todayKey, nowMillis)
@@ -255,16 +329,20 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                     container.pairedPromptRepository.rerollForDebug(todayKey, format, regenerated.mode)
                 }
             }.onSuccess {
+                container.timeExceptionUsageStore.commitUsage(opId)
                 _uiState.value = _uiState.value.copy(
                     showEasterEgg = false,
                     exceptionPresentation = null,
+                    activeEggId = null,
                     easterEggErrorMessage = null,
                 )
                 onResetComplete()
             }.onFailure { err ->
+                container.timeExceptionUsageStore.cancelUsage(opId)
                 _uiState.value = _uiState.value.copy(
                     showEasterEgg = false,
                     exceptionPresentation = null,
+                    activeEggId = null,
                     easterEggErrorMessage = err.message ?: "无法重置今日主题。",
                 )
             }

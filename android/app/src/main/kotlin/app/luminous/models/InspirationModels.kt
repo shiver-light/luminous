@@ -35,7 +35,8 @@ enum class ThemeType(
     CONSTRAINT("constraint", "限制", "CONSTRAINT", "constraint"),
     NARRATIVE("narrative", "故事", "NARRATIVE", "narrative"),
     CONTRAST("contrast", "关系", "CONTRAST", "other"),
-    OBJECT("object", "物件", "OBJECT", "other");
+    OBJECT("object", "物件", "OBJECT", "other"),
+    WALK("walk", "偶然的散步", "A LITTLE FURTHER", "walk");
 
     companion object {
         fun fromRaw(value: String?): ThemeType =

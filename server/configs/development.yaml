@@ -3,8 +3,8 @@ environment: development
 version: 0.1.0
 httpAddress: "0.0.0.0:8080"
 httpReadHeaderTimeout: 5s
-httpReadTimeout: 15s
-httpWriteTimeout: 15s
+httpReadTimeout: 60s
+httpWriteTimeout: 60s
 httpIdleTimeout: 60s
 shutdownTimeout: 10s
 publicBaseURL: "http://127.0.0.1:8080"

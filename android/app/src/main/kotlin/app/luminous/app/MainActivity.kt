@@ -6,10 +6,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +22,8 @@ import kotlinx.coroutines.launch
 import app.luminous.core.storage.UserSettings
 import app.luminous.designsystem.LuminousAppearance
 import app.luminous.designsystem.LuminousTheme
+import app.luminous.features.prologue.PrologueDisplayState
+import app.luminous.features.prologue.PrologueScreen
 import app.luminous.navigation.LuminousNavHost
 
 class MainActivity : ComponentActivity() {
@@ -62,14 +68,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val prologueState by container.prologueCoordinator.displayState.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                val isSpecialIntent = intent?.data != null ||
+                    intent?.action == "app.luminous.ACTION_CAMERA"
+                container.prologueCoordinator.evaluateOnLaunch(
+                    todayKey = container.dayKeys.key(container.clock.now()),
+                    isBlockedBySpecialFlow = isSpecialIntent,
+                )
+            }
+
             LuminousTheme(
                 appearance = settings.appearance,
                 darkTheme = systemDark,
             ) {
-                LuminousNavHost(
-                    container = container,
-                    onCameraRouteChanged = { isCamera -> isCameraRoute = isCamera },
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LuminousNavHost(
+                        container = container,
+                        onCameraRouteChanged = { isCamera -> isCameraRoute = isCamera },
+                    )
+                    if (prologueState != PrologueDisplayState.HIDDEN) {
+                        PrologueScreen(
+                            onDismissFinished = {
+                                container.prologueCoordinator.markDismissed()
+                            },
+                        )
+                    }
+                }
             }
         }
     }

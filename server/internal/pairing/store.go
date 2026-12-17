@@ -22,6 +22,14 @@ var (
 
 const inviteAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
+type PartnerProfile struct {
+	Nickname      *string `json:"nickname"`
+	BirthdayYear  *int    `json:"birthdayYear"`
+	BirthdayMonth *int    `json:"birthdayMonth"`
+	BirthdayDay   *int    `json:"birthdayDay"`
+	ShareBirthday bool    `json:"shareBirthday"`
+}
+
 type PairingRecord struct {
 	ID          string     `gorm:"column:id;type:uuid;primaryKey"`
 	UserAID     string     `gorm:"column:user_a_id;type:uuid"`
@@ -207,11 +215,56 @@ func (s *GormStore) DissolveForUser(ctx context.Context, userID string, now time
 			}).Error; err != nil {
 			return err
 		}
+		// Revoke birthday sharing authorization for both participants on dissolve.
+		userIDs := []string{rec.UserAID}
+		if rec.UserBID != nil && *rec.UserBID != "" {
+			userIDs = append(userIDs, *rec.UserBID)
+		}
+		if err := tx.Exec(
+			"UPDATE users SET share_birthday = FALSE, profile_revision = profile_revision + 1, updated_at = ? WHERE id IN ?",
+			now,
+			userIDs,
+		).Error; err != nil {
+			return err
+		}
 		rec.Status = "dissolved"
 		rec.DissolvedAt = &now
 		return nil
 	})
 	return rec, err
+}
+
+func (s *GormStore) GetPartnerProfile(ctx context.Context, partnerUserID string) (*PartnerProfile, error) {
+	var row struct {
+		Nickname      *string `gorm:"column:nickname"`
+		BirthdayYear  *int    `gorm:"column:birthday_year"`
+		BirthdayMonth *int    `gorm:"column:birthday_month"`
+		BirthdayDay   *int    `gorm:"column:birthday_day"`
+		ShareBirthday bool    `gorm:"column:share_birthday"`
+	}
+	if err := s.db.WithContext(ctx).
+		Table("users").
+		Select("nickname, birthday_year, birthday_month, birthday_day, share_birthday").
+		Where("id = ?", partnerUserID).
+		First(&row).Error; err != nil {
+		return nil, err
+	}
+	shared := row.ShareBirthday && row.BirthdayMonth != nil && row.BirthdayDay != nil
+	var bYear *int
+	var bMonth *int
+	var bDay *int
+	if shared {
+		bYear = row.BirthdayYear
+		bMonth = row.BirthdayMonth
+		bDay = row.BirthdayDay
+	}
+	return &PartnerProfile{
+		Nickname:      row.Nickname,
+		BirthdayYear:  bYear,
+		BirthdayMonth: bMonth,
+		BirthdayDay:   bDay,
+		ShareBirthday: shared,
+	}, nil
 }
 
 func NormalizeInviteCode(raw string) string {

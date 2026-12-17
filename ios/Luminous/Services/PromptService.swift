@@ -314,7 +314,6 @@ enum PromptError: LocalizedError {
     }
 }
 
-#if DEBUG
 enum DebugThemeResetError: LocalizedError {
     case shutterConsumed, freestyle
 
@@ -325,7 +324,6 @@ enum DebugThemeResetError: LocalizedError {
         }
     }
 }
-#endif
 
 @MainActor
 final class PromptService {
@@ -413,7 +411,6 @@ final class PromptService {
         return record
     }
 
-    #if DEBUG
     func regenerateTodayForDebug() throws -> DailyPrompt {
         let record = try today()
         let key = dayKeys.key(for: clock.now)
@@ -451,7 +448,6 @@ final class PromptService {
         catch { context.rollback(); throw error }
         return record
     }
-    #endif
 }
 
 @MainActor @Observable

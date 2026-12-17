@@ -1,0 +1,1894 @@
+[
+  {
+    "id": "walk_turn_001",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "出门，向左转两次。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "doubleLeft",
+      "direction": "left",
+      "visualSeed": 21003,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_002",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "下一个路口，向右走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "singleRight",
+      "direction": "right",
+      "visualSeed": 392792,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_003",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "先向左，再向右。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "leftRight",
+      "direction": "leftRight",
+      "visualSeed": 764581,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_004",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在第二个路口改变方向。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "secondTurn",
+      "direction": "right",
+      "visualSeed": 136370,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_005",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "今天，从另一边出发。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "singleLeft",
+      "direction": "left",
+      "visualSeed": 508159,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_006",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到街角，向左。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "cornerLeft",
+      "direction": "left",
+      "visualSeed": 879948,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_007",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "选择与你平时相反的方向。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "rightLeft",
+      "direction": "rightLeft",
+      "visualSeed": 251737,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_008",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在第一个岔路口向右。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "forkRight",
+      "direction": "right",
+      "visualSeed": 623526,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_009",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "向前走，直到需要转弯。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "forwardUntilTurn",
+      "direction": "right",
+      "visualSeed": 995315,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_turn_010",
+    "type": "walk",
+    "subtype": "turn",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "今天，试试另一条路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "turn",
+      "variant": "zigzag",
+      "direction": "leftRight",
+      "visualSeed": 603125,
+      "turnCount": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_001",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "向前走一百步。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "mediumDistance",
+      "direction": "forward",
+      "visualSeed": 437967,
+      "distanceLevel": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_002",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走五十步，然后看看四周。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "segmentedDistance",
+      "direction": "forward",
+      "visualSeed": 66178,
+      "distanceLevel": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_003",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "离开这里两百步。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "longDistance",
+      "direction": "forward",
+      "visualSeed": 694389,
+      "distanceLevel": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_004",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "再往前走十步。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "shortDistance",
+      "direction": "forward",
+      "visualSeed": 322600,
+      "distanceLevel": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_005",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走过三盏路灯。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "threeMarkers",
+      "direction": "forward",
+      "visualSeed": 950811,
+      "distanceLevel": 2,
+      "targetSymbol": "light"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_006",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到下一棵树旁。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "shortDistance",
+      "direction": "forward",
+      "visualSeed": 579022,
+      "distanceLevel": 1,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_007",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "经过五扇不同的窗。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "segmentedDistance",
+      "direction": "forward",
+      "visualSeed": 207233,
+      "distanceLevel": 3,
+      "targetSymbol": "window"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_008",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到这条街的尽头。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "streetEnd",
+      "direction": "forward",
+      "visualSeed": 784068,
+      "distanceLevel": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_009",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "比平时多走一个街区。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "longDistance",
+      "direction": "forward",
+      "visualSeed": 412279,
+      "distanceLevel": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_distance_010",
+    "type": "walk",
+    "subtype": "distance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到下一张长椅旁。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "distance",
+      "variant": "mediumDistance",
+      "direction": "forward",
+      "visualSeed": 855845,
+      "distanceLevel": 2,
+      "targetSymbol": "bench"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_001",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走七分钟，然后停下来。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcTick",
+      "direction": "forward",
+      "visualSeed": 823118,
+      "durationMinutes": 7
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_002",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "给自己三分钟的散步。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcTick",
+      "direction": "forward",
+      "visualSeed": 938485,
+      "durationMinutes": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_003",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "慢慢走五分钟。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcPath",
+      "direction": "forward",
+      "visualSeed": 566696,
+      "durationMinutes": 5
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_004",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走完一首歌的时间。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcWave",
+      "direction": "forward",
+      "visualSeed": 682063,
+      "durationMinutes": 4
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_005",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "用十分钟，离开熟悉的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcPath",
+      "direction": "forward",
+      "visualSeed": 310274,
+      "durationMinutes": 10
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_006",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "散步一分钟，然后抬头。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcShort",
+      "direction": "up",
+      "visualSeed": 425641,
+      "durationMinutes": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_007",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走两分钟，看看身边的颜色。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcShort",
+      "direction": "forward",
+      "visualSeed": 53852,
+      "durationMinutes": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_008",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "留出十五分钟，漫无目的地走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcLong",
+      "direction": "forward",
+      "visualSeed": 169219,
+      "durationMinutes": 15
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_009",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在黄昏散一会儿步。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcWave",
+      "direction": "forward",
+      "visualSeed": 797430,
+      "durationMinutes": 8
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_duration_010",
+    "type": "walk",
+    "subtype": "duration",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "给今天最后五分钟的散步。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "duration",
+      "variant": "arcTick",
+      "direction": "forward",
+      "visualSeed": 549252,
+      "durationMinutes": 5
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_001",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到第三个路口，回头。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "uTurn",
+      "direction": "backward",
+      "visualSeed": 676694,
+      "turnCount": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_002",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走十步，回头看看。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "reverseArrow",
+      "direction": "backward",
+      "visualSeed": 792061,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_003",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "看看刚刚经过的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "curvedReturn",
+      "direction": "backward",
+      "visualSeed": 420272,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_004",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在下一个街角，停下来回头。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "uTurn",
+      "direction": "backward",
+      "visualSeed": 535639,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_005",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "沿着来时的路走一小段。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "halfCircle",
+      "direction": "backward",
+      "visualSeed": 163850,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_006",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到树下，看看身后。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "curvedReturn",
+      "direction": "backward",
+      "visualSeed": 279217,
+      "turnCount": 1,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_007",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "重新走一遍刚才的路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "retracePath",
+      "direction": "backward",
+      "visualSeed": 907428,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_008",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "转过身，看看被忽略的风景。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "reverseArrow",
+      "direction": "backward",
+      "visualSeed": 74171,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_009",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到下一个转角，再回望。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "halfCircle",
+      "direction": "backward",
+      "visualSeed": 702382,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_reverse_010",
+    "type": "walk",
+    "subtype": "reverse",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "从相反的方向看这条街。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "reverse",
+      "variant": "uTurn",
+      "direction": "backward",
+      "visualSeed": 505580,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_001",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去一条从未走过的街。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "fork",
+      "direction": "right",
+      "visualSeed": 391305,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_002",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去一个平时不会停留的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "openStreet",
+      "direction": "forward",
+      "visualSeed": 506672
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_003",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "寻找一条陌生的小路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "unknownPath",
+      "direction": "left",
+      "visualSeed": 134883,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_004",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去看看街道的另一端。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "openStreet",
+      "direction": "forward",
+      "visualSeed": 250250
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_005",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走进一片陌生的街区。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "threeWays",
+      "direction": "right",
+      "visualSeed": 878461,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_006",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "寻找附近一处安静的角落。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "wandering",
+      "direction": "left",
+      "visualSeed": 993828,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_007",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去一个你一直好奇的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "fork",
+      "direction": "left",
+      "visualSeed": 622039,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_008",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "重新认识家附近的一条路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "unknownPath",
+      "direction": "right",
+      "visualSeed": 788782,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_009",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "寻找一个没有去过的街角。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "threeWays",
+      "direction": "left",
+      "visualSeed": 416993,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_explore_010",
+    "type": "walk",
+    "subtype": "explore",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走向一个没有计划的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "explore",
+      "variant": "wandering",
+      "direction": "forward",
+      "visualSeed": 220191
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_001",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "找到离你最近的一片水。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 983338,
+      "targetSymbol": "water"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_002",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去寻找一棵特别的树。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 98705,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_003",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "寻找一扇蓝色的门。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 726916,
+      "targetSymbol": "door"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_004",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去寻找一片落在地上的光。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 867971,
+      "targetSymbol": "light"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_005",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "寻找附近最旧的东西。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 496182,
+      "targetSymbol": "old"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_006",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "找到一张空着的长椅。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 611549,
+      "targetSymbol": "bench"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_007",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "寻找一面有故事的墙。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 239760,
+      "targetSymbol": "wall"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_008",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去寻找一处倒影。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 380815,
+      "targetSymbol": "reflection"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_009",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "找到一朵正在开放的花。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 9026,
+      "targetSymbol": "flower"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_seek_010",
+    "type": "walk",
+    "subtype": "seek",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去寻找一扇亮着灯的窗。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "seek",
+      "variant": "seekTarget",
+      "direction": "forward",
+      "visualSeed": 401216,
+      "targetSymbol": "window"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_001",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "朝着有阳光的地方走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "sunlight",
+      "direction": "forward",
+      "visualSeed": 177221,
+      "targetSymbol": "light"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_002",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "沿着树影走一段路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "shadow",
+      "direction": "forward",
+      "visualSeed": 61854,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_003",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "跟着风的方向走一会儿。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "wind",
+      "direction": "right",
+      "visualSeed": 433643
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_004",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "沿着一面墙慢慢走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "wall",
+      "direction": "forward",
+      "visualSeed": 292588,
+      "targetSymbol": "wall"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_005",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "顺着一排树向前。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "trees",
+      "direction": "forward",
+      "visualSeed": 664377,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_006",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "沿着光与影的边界走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "lightBoundary",
+      "direction": "forward",
+      "visualSeed": 549010
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_007",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "朝天空最开阔的地方走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "openSky",
+      "direction": "up",
+      "visualSeed": 920799
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_008",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "沿着落叶最多的小路走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "wind",
+      "direction": "left",
+      "visualSeed": 779744
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_009",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "跟着一条延伸的线。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "line",
+      "direction": "forward",
+      "visualSeed": 151533
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_follow_010",
+    "type": "walk",
+    "subtype": "follow",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "向着有花的方向走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "follow",
+      "variant": "sunlight",
+      "direction": "right",
+      "visualSeed": 348335,
+      "targetSymbol": "flower"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_001",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在平时路过的地方停一分钟。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "quietPause",
+      "direction": "forward",
+      "visualSeed": 328084,
+      "durationMinutes": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_002",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "找一张长椅，坐一会儿。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "benchPause",
+      "direction": "forward",
+      "visualSeed": 212717,
+      "targetSymbol": "bench"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_003",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在树下停留三分钟。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "quietPause",
+      "direction": "forward",
+      "visualSeed": 584506,
+      "durationMinutes": 3,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_004",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "找一个安静的角落。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "cornerPause",
+      "direction": "left",
+      "visualSeed": 469139
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_005",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在熟悉的地方多待一分钟。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "quietPause",
+      "direction": "forward",
+      "visualSeed": 840928,
+      "durationMinutes": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_006",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "停下来，看看头顶。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "skyPause",
+      "direction": "up",
+      "visualSeed": 725561
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_007",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在一片影子里站一会儿。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "cornerPause",
+      "direction": "forward",
+      "visualSeed": 97350
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_008",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "找一个能看见天空的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "skyPause",
+      "direction": "up",
+      "visualSeed": 981983
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_009",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在街角等一阵风。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "cornerPause",
+      "direction": "right",
+      "visualSeed": 353772
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_pause_010",
+    "type": "walk",
+    "subtype": "pause",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "坐下来，看看来往的世界。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "pause",
+      "variant": "benchPause",
+      "direction": "forward",
+      "visualSeed": 601950,
+      "targetSymbol": "bench"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_001",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "今天，绕一点远路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "semicircleDetour",
+      "direction": "right",
+      "visualSeed": 481737,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_002",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "换一条回家的路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "eccentricLoop",
+      "direction": "left",
+      "visualSeed": 366370,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_003",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "绕着一个街区走一圈。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "blockLoop",
+      "direction": "right",
+      "visualSeed": 738159,
+      "turnCount": 4
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_004",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "绕过平时经过的那条街。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "semicircleDetour",
+      "direction": "left",
+      "visualSeed": 622792,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_005",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "从另一条路回到这里。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "eccentricLoop",
+      "direction": "right",
+      "visualSeed": 994581,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_006",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "给回家的路增加五分钟。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "semicircleDetour",
+      "direction": "right",
+      "visualSeed": 879214,
+      "turnCount": 1,
+      "durationMinutes": 5
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_007",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "绕着附近的公园走一小段。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "organicLoop",
+      "direction": "left",
+      "visualSeed": 251003,
+      "turnCount": 2,
+      "targetSymbol": "tree"
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_008",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "选择一条稍远的路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "eccentricLoop",
+      "direction": "left",
+      "visualSeed": 84260,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_009",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "绕到一座建筑的另一面。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "blockLoop",
+      "direction": "left",
+      "visualSeed": 456049,
+      "turnCount": 3
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_detour_010",
+    "type": "walk",
+    "subtype": "detour",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走一条不赶时间的路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "detour",
+      "variant": "organicLoop",
+      "direction": "right",
+      "visualSeed": 652851,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_001",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "在下一个路口，凭直觉选择。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "organicDrift",
+      "direction": "right",
+      "visualSeed": 482776,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_002",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "今天，让脚步决定方向。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "dottedDrift",
+      "direction": "left",
+      "visualSeed": 367409,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_003",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "向第一眼喜欢的方向走。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "openArcDrift",
+      "direction": "right",
+      "visualSeed": 739198,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_004",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走到你突然想停下来的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "softStopDrift",
+      "direction": "forward",
+      "visualSeed": 598143
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_005",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "选择一条看起来有趣的路。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "branchedDrift",
+      "direction": "left",
+      "visualSeed": 969932,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_006",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "走向一处吸引你的颜色。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "openArcDrift",
+      "direction": "left",
+      "visualSeed": 854565,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_007",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "让一阵风改变你的路线。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "dottedDrift",
+      "direction": "right",
+      "visualSeed": 226354,
+      "turnCount": 2
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_008",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "暂时忘记目的地。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "organicDrift",
+      "direction": "forward",
+      "visualSeed": 85299
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_009",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "去一个此刻想到的地方。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "branchedDrift",
+      "direction": "right",
+      "visualSeed": 457088,
+      "turnCount": 1
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  },
+  {
+    "id": "walk_chance_010",
+    "type": "walk",
+    "subtype": "chance",
+    "group": "walk",
+    "title": "偶然的散步",
+    "englishTitle": "A LITTLE FURTHER",
+    "hint": "再往前一点，也许会有不同。",
+    "visual": {
+      "kind": "walkingRoute",
+      "subtype": "chance",
+      "variant": "softStopDrift",
+      "direction": "forward",
+      "visualSeed": 64898
+    },
+    "isSpecial": false,
+    "contentVersion": 1
+  }
+]

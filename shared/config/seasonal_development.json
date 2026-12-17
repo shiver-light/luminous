@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "algorithmVersion": 1,
+  "defaultMode": "natural",
+  "modes": ["natural", "seasonal", "standard"],
+  "temperaturePrecisionCelsius": 0.1,
+  "normalRangeCelsius": {
+    "min": 18.0,
+    "max": 25.0
+  },
+  "responseCurves": {
+    "coldEdgeMinCelsius": -10.0,
+    "coldEdgeMaxCelsius": 18.0,
+    "heatEdgeMinCelsius": 25.0,
+    "heatEdgeMaxCelsius": 42.0,
+    "maxIntensity": 1.25
+  },
+  "temperatureThresholds": [
+    { "id": "extremeCold", "maxInclusive": -5.0, "zh": "极寒", "en": "Extreme Cold" },
+    { "id": "cold", "minExclusive": -5.0, "maxInclusive": 5.0, "zh": "寒冷", "en": "Cold" },
+    { "id": "cool", "minExclusive": 5.0, "maxInclusive": 13.0, "zh": "微冷", "en": "Cool" },
+    { "id": "mild", "minExclusive": 13.0, "maxExclusive": 18.0, "zh": "清凉", "en": "Mild" },
+    { "id": "normal", "minInclusive": 18.0, "maxInclusive": 25.0, "zh": "正常", "en": "Normal" },
+    { "id": "warm", "minExclusive": 25.0, "maxInclusive": 30.0, "zh": "温暖", "en": "Warm" },
+    { "id": "hot", "minExclusive": 30.0, "maxInclusive": 35.0, "zh": "炎热", "en": "Hot" },
+    { "id": "veryHot", "minExclusive": 35.0, "maxExclusive": 40.0, "zh": "高温", "en": "Very Hot" },
+    { "id": "extremeHot", "minInclusive": 40.0, "zh": "极热", "en": "Extreme Heat" }
+  ],
+  "seasonalTemperatures": {
+    "monthlyAnchorDay": 15,
+    "northernMonthlyCelsius": [-2.0, 2.0, 10.0, 17.0, 23.0, 28.0, 33.0, 31.0, 25.0, 18.0, 9.0, 1.0],
+    "southernMonthOffset": 6,
+    "dailyVariationMinCelsius": -3.0,
+    "dailyVariationMaxCelsius": 3.0,
+    "hourlyOffsets": [
+      { "hour": 0.0, "offsetCelsius": -2.0 },
+      { "hour": 5.0, "offsetCelsius": -4.0 },
+      { "hour": 8.0, "offsetCelsius": -2.0 },
+      { "hour": 12.0, "offsetCelsius": 2.0 },
+      { "hour": 15.0, "offsetCelsius": 4.0 },
+      { "hour": 18.0, "offsetCelsius": 1.0 },
+      { "hour": 21.0, "offsetCelsius": -1.0 },
+      { "hour": 24.0, "offsetCelsius": -2.0 }
+    ]
+  },
+  "luminanceZones": {
+    "shadowEdgeLow": 0.15,
+    "shadowEdgeHigh": 0.55,
+    "highlightEdgeLow": 0.55,
+    "highlightEdgeHigh": 0.95
+  },
+  "coldProfile": {
+    "redGain": -0.10,
+    "greenGain": 0.08,
+    "blueGain": 0.03,
+    "saturation": -0.18,
+    "contrast": -0.14,
+    "blackPointLift": 0.045,
+    "highlightCompression": 0.08,
+    "grainStrength": 0.16,
+    "softness": 0.08,
+    "developmentUnevenness": 0.12,
+    "shadowTintHex": "#315B50",
+    "midtoneTintHex": "#7D9B83",
+    "highlightTintHex": "#D6E1D5",
+    "zoneWeights": {
+      "shadow": 1.00,
+      "midtone": 0.75,
+      "highlight": 0.35
+    }
+  },
+  "heatProfile": {
+    "redGain": 0.10,
+    "greenGain": -0.09,
+    "blueGain": 0.08,
+    "saturation": 0.04,
+    "contrast": -0.10,
+    "blackPointLift": 0.025,
+    "highlightBloom": 0.10,
+    "grainStrength": 0.08,
+    "softness": 0.06,
+    "developmentUnevenness": 0.10,
+    "shadowTintHex": "#60405F",
+    "midtoneTintHex": "#A96887",
+    "highlightTintHex": "#F1D5DD",
+    "zoneWeights": {
+      "shadow": 0.85,
+      "midtone": 1.00,
+      "highlight": 0.55
+    }
+  },
+  "filmResponses": {
+    "polaroid_600": {
+      "enabled": true,
+      "coldSensitivity": 1.00,
+      "heatSensitivity": 1.00,
+      "grainSensitivity": 1.00,
+      "contrastSensitivity": 1.00,
+      "unevennessSensitivity": 1.00,
+      "defectSensitivity": 1.00,
+      "supportsColorShift": true
+    },
+    "polaroid_sx70": {
+      "enabled": true,
+      "coldSensitivity": 1.20,
+      "heatSensitivity": 0.90,
+      "grainSensitivity": 1.10,
+      "contrastSensitivity": 1.05,
+      "unevennessSensitivity": 1.15,
+      "defectSensitivity": 1.10,
+      "supportsColorShift": true
+    },
+    "polaroid_spectra": {
+      "enabled": true,
+      "coldSensitivity": 1.10,
+      "heatSensitivity": 1.15,
+      "grainSensitivity": 1.05,
+      "contrastSensitivity": 1.05,
+      "unevennessSensitivity": 1.10,
+      "defectSensitivity": 1.05,
+      "supportsColorShift": true
+    },
+    "polaroid_type669": {
+      "enabled": true,
+      "coldSensitivity": 1.15,
+      "heatSensitivity": 1.05,
+      "grainSensitivity": 1.05,
+      "contrastSensitivity": 1.05,
+      "unevennessSensitivity": 1.20,
+      "defectSensitivity": 1.15,
+      "supportsColorShift": true
+    }
+  },
+  "randomRanges": {
+    "prng": "splitmix64",
+    "temperatureResponse": [0.88, 1.12],
+    "grainResponse": [0.90, 1.10],
+    "chemicalSpread": [0.85, 1.15],
+    "edgeDevelopment": [0.85, 1.15],
+    "exposureVariation": [-0.08, 0.08],
+    "tintVariation": [0.95, 1.05]
+  },
+  "defectProfiles": {
+    "maxAreaRatio": 0.08,
+    "maxOverlayStrength": 0.18,
+    "coldProbabilityAnchors": [
+      { "temperatureCelsius": 13.0, "probability": 0.00 },
+      { "temperatureCelsius": 5.0, "probability": 0.02 },
+      { "temperatureCelsius": -5.0, "probability": 0.06 },
+      { "temperatureCelsius": -15.0, "probability": 0.12 }
+    ],
+    "heatProbabilityAnchors": [
+      { "temperatureCelsius": 30.0, "probability": 0.00 },
+      { "temperatureCelsius": 35.0, "probability": 0.03 },
+      { "temperatureCelsius": 40.0, "probability": 0.08 },
+      { "temperatureCelsius": 45.0, "probability": 0.15 }
+    ],
+    "coldTypes": [
+      "edgeUnderdevelopment",
+      "milkyPatch",
+      "greenChemicalStain",
+      "unevenDevelopment"
+    ],
+    "heatTypes": [
+      "magentaChemicalBleed",
+      "warmEdgeFog",
+      "colorFading",
+      "purpleChemicalStain"
+    ]
+  }
+}

@@ -4,6 +4,7 @@ enum HTTPMethod: String, Sendable {
     case get = "GET"
     case post = "POST"
     case put = "PUT"
+    case patch = "PATCH"
     case delete = "DELETE"
 }
 
@@ -138,7 +139,7 @@ final class APIClient: @unchecked Sendable {
         } else {
             let sessionConfig = URLSessionConfiguration.ephemeral
             sessionConfig.timeoutIntervalForRequest = configuration.requestTimeout
-            sessionConfig.timeoutIntervalForResource = configuration.requestTimeout
+            sessionConfig.timeoutIntervalForResource = max(configuration.requestTimeout, 60.0)
             sessionConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
             if configuration.environment == .local {
                 sessionConfig.connectionProxyDictionary = [:]
@@ -185,7 +186,10 @@ final class APIClient: @unchecked Sendable {
 
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
-        request.timeoutInterval = configuration.requestTimeout
+        let effectiveTimeout = endpoint.path.hasPrefix("/api/v1/photos/")
+            ? max(configuration.requestTimeout, 60.0)
+            : configuration.requestTimeout
+        request.timeoutInterval = effectiveTimeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("iOS", forHTTPHeaderField: "X-Client-Platform")

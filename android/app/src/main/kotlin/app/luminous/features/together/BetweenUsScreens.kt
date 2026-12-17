@@ -46,7 +46,6 @@ import app.luminous.core.pairing.PairingService
 import app.luminous.core.pairing.PairingStatusPayload
 import app.luminous.core.together.BetweenUsRelationshipState
 import app.luminous.core.together.TogetherCoordinator
-import app.luminous.core.together.TogetherInspirationMode
 import app.luminous.core.together.TogetherPrivacySettings
 import kotlinx.coroutines.launch
 
@@ -117,10 +116,8 @@ fun BetweenUsRouteScreen(
                         partnerInitial = state.partnerDisplayInitial,
                         pairedAt = state.pairingStatus?.pairedAt,
                         artworkCount = state.sharedArtworks.size,
-                        inspirationMode = state.togetherInspirationMode,
                         reminderEnabled = state.privacySettings.sharedReminderEnabled,
                         errorMessage = state.errorMessage,
-                        onSelectInspirationMode = { mode -> scope.launch { coordinator.updateTogetherInspirationMode(mode) } },
                         onToggleReminder = { enabled -> scope.launch { coordinator.toggleSharedReminder(enabled) } },
                         onOpenSharedPrivacy = onOpenSharedPrivacy,
                         onRequestUnpair = { showUnpairConfirm = true },
@@ -328,10 +325,8 @@ private fun PartnerDetailContent(
     partnerInitial: String,
     pairedAt: String?,
     artworkCount: Int,
-    inspirationMode: TogetherInspirationMode,
     reminderEnabled: Boolean,
     errorMessage: String?,
-    onSelectInspirationMode: (TogetherInspirationMode) -> Unit,
     onToggleReminder: (Boolean) -> Unit,
     onOpenSharedPrivacy: () -> Unit,
     onRequestUnpair: () -> Unit,
@@ -348,16 +343,6 @@ private fun PartnerDetailContent(
         Text("$artworkCount 幅", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider()
-    Text("灵感方式", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TogetherInspirationMode.entries.forEach { mode ->
-            if (mode == inspirationMode) {
-                Button(onClick = { onSelectInspirationMode(mode) }, modifier = Modifier.weight(1f)) { Text(mode.title) }
-            } else {
-                OutlinedButton(onClick = { onSelectInspirationMode(mode) }, modifier = Modifier.weight(1f)) { Text(mode.title) }
-            }
-        }
-    }
     Row(
         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

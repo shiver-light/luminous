@@ -40,32 +40,6 @@ struct BetweenUsEntryView: View {
         .sheet(isPresented: $showingAcceptSheet) {
             acceptInvitationSheet
         }
-        .sheet(isPresented: $showingScanner) {
-            QRScannerSheet { code in
-                inviteCodeInput = code
-                pendingConfirmCode = code
-            }
-        }
-        .alert("确认绑定拍摄伙伴？", isPresented: Binding(
-            get: { pendingConfirmCode != nil },
-            set: { if !$0 { pendingConfirmCode = nil } }
-        )) {
-            Button("取消", role: .cancel) { pendingConfirmCode = nil }
-            Button("接受") {
-                if let code = pendingConfirmCode {
-                    pendingConfirmCode = nil
-                    Task {
-                        let ok = await coordinator.acceptInvitation(codeOrQR: code)
-                        if ok {
-                            showingAcceptSheet = false
-                            showingSuccess = true
-                        }
-                    }
-                }
-            }
-        } message: {
-            Text("确认与对方建立彼此拍摄关系。每天依然共享唯一一次快门机会。")
-        }
         .confirmationDialog("解除绑定", isPresented: $showingUnpairConfirm, titleVisibility: .visible) {
             Button("确认解除绑定", role: .destructive) {
                 Task { _ = await coordinator.dissolvePairing() }
@@ -257,22 +231,6 @@ struct BetweenUsEntryView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("灵感方式")
-                    Spacer()
-                    Picker("灵感方式", selection: Binding(
-                        get: { coordinator.togetherInspirationMode },
-                        set: { newMode in
-                            Task { await coordinator.updateTogetherInspirationMode(newMode) }
-                        }
-                    )) {
-                        ForEach(TogetherInspirationMode.allCases, id: \.self) { m in
-                            Text(m.title).tag(m)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                }
-
                 Toggle("摄影提醒", isOn: Binding(
                     get: { coordinator.privacySettings.sharedReminderEnabled },
                     set: { enabled in
@@ -358,6 +316,32 @@ struct BetweenUsEntryView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { showingAcceptSheet = false }
                 }
+            }
+            .sheet(isPresented: $showingScanner) {
+                QRScannerSheet { code in
+                    inviteCodeInput = code
+                    pendingConfirmCode = code
+                }
+            }
+            .alert("确认绑定拍摄伙伴？", isPresented: Binding(
+                get: { pendingConfirmCode != nil },
+                set: { if !$0 { pendingConfirmCode = nil } }
+            )) {
+                Button("取消", role: .cancel) { pendingConfirmCode = nil }
+                Button("接受") {
+                    if let code = pendingConfirmCode {
+                        pendingConfirmCode = nil
+                        Task {
+                            let ok = await coordinator.acceptInvitation(codeOrQR: code)
+                            if ok {
+                                showingAcceptSheet = false
+                                showingSuccess = true
+                            }
+                        }
+                    }
+                }
+            } message: {
+                Text("确认与对方建立彼此拍摄关系。每天依然共享唯一一次快门机会。")
             }
         }
     }

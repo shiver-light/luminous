@@ -76,6 +76,8 @@
 		E0000000000000000000000B /* Resources/Sounds/easter_egg_release.wav in Resources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000000C /* Resources/Sounds/easter_egg_release.wav */; };
 		E0000000000000000000000D /* Features/Calendar/TimeExceptionContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000000E /* Features/Calendar/TimeExceptionContent.swift */; };
 		E0000000000000000000000F /* Features/Calendar/TimeExceptionGalleryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000010 /* Features/Calendar/TimeExceptionGalleryScreen.swift */; };
+		E00000000000000000000011 /* Features/Calendar/TimeExceptionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000012 /* Features/Calendar/TimeExceptionPolicy.swift */; };
+		E00000000000000000000013 /* DesignSystem/TimeMarksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000014 /* DesignSystem/TimeMarksView.swift */; };
 		F10000000000000000000001 /* Services/AcrossTime/AcrossTimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */; };
 		F10000000000000000000003 /* Services/AcrossTime/PairedPromptRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */; };
 		F10000000000000000000005 /* Services/AcrossTime/AcrossTimeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */; };
@@ -83,6 +85,12 @@
 		F10000000000000000000009 /* Services/AcrossTime/DoubleExposureRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */; };
 		F1000000000000000000000B /* DesignSystem/PairedPromptArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */; };
 		F1000000000000000000000D /* Resources/across_time.json in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* Resources/across_time.json */; };
+		E00000000000000000000015 /* Resources/time_exception_quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000016 /* Resources/time_exception_quotes.json */; };
+		E00000000000000000000017 /* Services/Auth/UserProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */; };
+		E00000000000000000000019 /* Features/Settings/ProfileEditorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */; };
+		E0000000000000000000001B /* Features/Calendar/TimeExceptionDateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */; };
+		E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */; };
+		E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000020 /* Features/Prologue/PrologueView.swift */; };
 		F1000000000000000000000F /* Resources/half_frame.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* Resources/half_frame.json */; };
 		F10000000000000000000011 /* Resources/double_exposure.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000012 /* Resources/double_exposure.json */; };
 		F10000000000000000000013 /* AcrossTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000014 /* AcrossTimeTests.swift */; };
@@ -218,6 +226,8 @@
 		E0000000000000000000000C /* Resources/Sounds/easter_egg_release.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Resources/Sounds/easter_egg_release.wav; sourceTree = "<group>"; };
 		E0000000000000000000000E /* Features/Calendar/TimeExceptionContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionContent.swift; sourceTree = "<group>"; };
 		E00000000000000000000010 /* Features/Calendar/TimeExceptionGalleryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionGalleryScreen.swift; sourceTree = "<group>"; };
+		E00000000000000000000012 /* Features/Calendar/TimeExceptionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionPolicy.swift; sourceTree = "<group>"; };
+		E00000000000000000000014 /* DesignSystem/TimeMarksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/TimeMarksView.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeModels.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/PairedPromptRepository.swift; sourceTree = "<group>"; };
 		F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeCoordinator.swift; sourceTree = "<group>"; };
@@ -225,6 +235,12 @@
 		F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/DoubleExposureRenderer.swift; sourceTree = "<group>"; };
 		F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/PairedPromptArtwork.swift; sourceTree = "<group>"; };
 		F1000000000000000000000E /* Resources/across_time.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/across_time.json; sourceTree = "<group>"; };
+		E00000000000000000000016 /* Resources/time_exception_quotes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/time_exception_quotes.json; sourceTree = "<group>"; };
+		E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/UserProfileModels.swift; sourceTree = "<group>"; };
+		E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/ProfileEditorSheets.swift; sourceTree = "<group>"; };
+		E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionDateResolver.swift; sourceTree = "<group>"; };
+		E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueCoordinator.swift; sourceTree = "<group>"; };
+		E00000000000000000000020 /* Features/Prologue/PrologueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueView.swift; sourceTree = "<group>"; };
 		F10000000000000000000010 /* Resources/half_frame.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/half_frame.json; sourceTree = "<group>"; };
 		F10000000000000000000012 /* Resources/double_exposure.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/double_exposure.json; sourceTree = "<group>"; };
 		F10000000000000000000014 /* AcrossTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcrossTimeTests.swift; sourceTree = "<group>"; };
@@ -323,6 +339,8 @@
 				E00000000000000000000002 /* Features/Calendar/TimeExceptionPresentation.swift */,
 				E0000000000000000000000E /* Features/Calendar/TimeExceptionContent.swift */,
 				E00000000000000000000010 /* Features/Calendar/TimeExceptionGalleryScreen.swift */,
+				E00000000000000000000012 /* Features/Calendar/TimeExceptionPolicy.swift */,
+				E00000000000000000000014 /* DesignSystem/TimeMarksView.swift */,
 				E00000000000000000000004 /* Resources/Sounds/easter_egg_tick.wav */,
 				E00000000000000000000006 /* Resources/Sounds/easter_egg_deep_tick.wav */,
 				E00000000000000000000008 /* Resources/Sounds/easter_egg_clockwork.wav */,
@@ -380,6 +398,12 @@
 				F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */,
 				F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */,
 				F1000000000000000000000E /* Resources/across_time.json */,
+				E00000000000000000000016 /* Resources/time_exception_quotes.json */,
+				E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */,
+				E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */,
+				E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */,
+				E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */,
+				E00000000000000000000020 /* Features/Prologue/PrologueView.swift */,
 				F10000000000000000000010 /* Resources/half_frame.json */,
 				F10000000000000000000012 /* Resources/double_exposure.json */,
 				F20000000000000000000002 /* Resources/chroma_analysis.json */,
@@ -579,6 +603,7 @@
 				B2000000000000000000003F /* Resources/Profiles/polaroid600.json in Resources */,
 				C3000000000000000000000B /* Resources/seasonal_development.json in Resources */,
 				F1000000000000000000000D /* Resources/across_time.json in Resources */,
+				E00000000000000000000015 /* Resources/time_exception_quotes.json in Resources */,
 				F1000000000000000000000F /* Resources/half_frame.json in Resources */,
 				F10000000000000000000011 /* Resources/double_exposure.json in Resources */,
 				F20000000000000000000001 /* Resources/chroma_analysis.json in Resources */,
@@ -613,6 +638,13 @@
 				E00000000000000000000001 /* Features/Calendar/TimeExceptionPresentation.swift in Sources */,
 				E0000000000000000000000D /* Features/Calendar/TimeExceptionContent.swift in Sources */,
 				E0000000000000000000000F /* Features/Calendar/TimeExceptionGalleryScreen.swift in Sources */,
+				E00000000000000000000011 /* Features/Calendar/TimeExceptionPolicy.swift in Sources */,
+				E00000000000000000000013 /* DesignSystem/TimeMarksView.swift in Sources */,
+				E00000000000000000000017 /* Services/Auth/UserProfileModels.swift in Sources */,
+				E00000000000000000000019 /* Features/Settings/ProfileEditorSheets.swift in Sources */,
+				E0000000000000000000001B /* Features/Calendar/TimeExceptionDateResolver.swift in Sources */,
+				E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */,
+				E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */,
 				4D5B235D30C7F5AD00AC1325 /* Models/Item.swift in Sources */,
 				4D5B235930C7F5AD00AC1325 /* App/LuminousApp.swift in Sources */,
 				A10000000000000000000001 /* Services/PromptService.swift in Sources */,

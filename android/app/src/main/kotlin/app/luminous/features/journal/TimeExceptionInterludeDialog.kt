@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -309,24 +311,31 @@ fun TimeExceptionInterludeContent(
 
             Spacer(modifier = Modifier.height(36.dp))
 
-            Text(
-                text = quote.preferredLineBreaks,
-                style = TextStyle(
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = quoteFontSize,
-                    lineHeight = (quoteFontSize.value + 8f).sp,
-                    color = palette.monologue,
-                ),
-                textAlign = TextAlign.Center,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 58.dp)
-                    .graphicsLayer { alpha = quoteAlpha.value }
-                    .semantics { contentDescription = quote.text },
-            )
+                    .heightIn(min = 58.dp, max = 220.dp)
+                    .verticalScroll(rememberScrollState())
+                    .graphicsLayer { alpha = quoteAlpha.value },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = quote.preferredLineBreaks,
+                    style = TextStyle(
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = quoteFontSize,
+                        lineHeight = (quoteFontSize.value + 12f).sp,
+                        color = palette.monologue,
+                    ),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = quote.text },
+                )
+            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             Box(
                 modifier = Modifier
@@ -336,6 +345,36 @@ fun TimeExceptionInterludeContent(
             ) {
                 if (quote.isOriginal) {
                     TimeExceptionSignatureL(tint = palette.accent)
+                } else if (!quote.authorAttribution.isNullOrBlank() && !quote.workAttribution.isNullOrBlank()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = quote.authorAttribution,
+                            style = TextStyle(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = palette.secondary,
+                            ),
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = quote.workAttribution,
+                            style = TextStyle(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Normal,
+                                fontStyle = FontStyle.Italic,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = palette.secondary.copy(alpha = 0.82f),
+                            ),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 } else {
                     Text(
                         text = quote.attribution,
@@ -347,7 +386,7 @@ fun TimeExceptionInterludeContent(
                             } else {
                                 FontStyle.Normal
                             },
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             lineHeight = 16.sp,
                             color = palette.secondary,
                         ),
@@ -442,6 +481,44 @@ fun TimeExceptionInterludeContent(
                     textAlign = TextAlign.Center,
                 )
             }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun TimeExceptionBirthdayQuotesPreview() {
+    val sampleQuotes = listOf(
+        ExceptionQuote(
+            id = "BIRTHDAY_01",
+            text = "这世界之所以会有无主的东西，\n就因为有人失去了记忆。",
+            attribution = "王小波《万寿寺》",
+            language = ExceptionLanguage.SIMPLIFIED_CHINESE,
+            typographyStyle = ExceptionTypeStyle.SHORT,
+            preferredLineBreaks = "这世界之所以会有无主的东西，\n就因为有人失去了记忆。",
+        ),
+        ExceptionQuote(
+            id = "BIRTHDAY_06",
+            text = "there's a bluebird in my heart\nthat wants to get out",
+            attribution = "Charles Bukowski\nBluebird",
+            language = ExceptionLanguage.ENGLISH,
+            typographyStyle = ExceptionTypeStyle.SHORT,
+            preferredLineBreaks = "there's a bluebird in my heart\nthat wants to get out",
+            authorAttribution = "Charles Bukowski",
+            workAttribution = "Bluebird",
+        ),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        sampleQuotes.forEach { q ->
+            TimeExceptionInterludeDialog(
+                presentation = ExceptionPresentation(
+                    quote = q,
+                    dismissal = DismissPhrase("01", "Nevermind."),
+                ),
+                onReexpose = {},
+                onReselectTheme = {},
+                onDismiss = {},
+            )
         }
     }
 }

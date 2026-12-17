@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "algorithmVersion": 1,
+  "prngCases": [
+    {
+      "seed": 12345678901234567,
+      "firstUniform": 0.7298339782042161,
+      "secondUniform": 0.39798211001947403
+    }
+  ],
+  "temperatureCurveCases": [
+    { "temperatureCelsius": -20.0, "state": "extremeCold", "coldFactor": 1.0, "heatFactor": 0.0 },
+    { "temperatureCelsius": -10.0, "state": "extremeCold", "coldFactor": 1.0, "heatFactor": 0.0 },
+    { "temperatureCelsius": -5.0, "state": "extremeCold", "coldFactor": 0.9157252186588921, "heatFactor": 0.0 },
+    { "temperatureCelsius": 0.0, "state": "cold", "coldFactor": 0.7084548104956268, "heatFactor": 0.0 },
+    { "temperatureCelsius": 5.0, "state": "cold", "coldFactor": 0.44651967930029157, "heatFactor": 0.0 },
+    { "temperatureCelsius": 13.0, "state": "cool", "coldFactor": 0.084274781341108, "heatFactor": 0.0 },
+    { "temperatureCelsius": 18.0, "state": "normal", "coldFactor": 0.0, "heatFactor": 0.0 },
+    { "temperatureCelsius": 22.0, "state": "normal", "coldFactor": 0.0, "heatFactor": 0.0 },
+    { "temperatureCelsius": 25.0, "state": "normal", "coldFactor": 0.0, "heatFactor": 0.0 },
+    { "temperatureCelsius": 30.0, "state": "warm", "coldFactor": 0.0, "heatFactor": 0.20863016486871566 },
+    { "temperatureCelsius": 35.0, "state": "hot", "coldFactor": 0.0, "heatFactor": 0.630979035212701 },
+    { "temperatureCelsius": 40.0, "state": "extremeHot", "coldFactor": 0.0, "heatFactor": 0.9617341746387136 },
+    { "temperatureCelsius": 45.0, "state": "extremeHot", "coldFactor": 0.0, "heatFactor": 1.0 }
+  ]
+}

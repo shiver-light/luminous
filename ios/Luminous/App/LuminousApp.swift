@@ -12,6 +12,7 @@ import SwiftData
 struct LuminousApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var appearanceStore = AppearanceStore.shared
+    @State private var prologueCoordinator = PrologueCoordinator.shared
     let sharedModelContainer: ModelContainer?
     let inspirationViewModel: InspirationViewModel?
     let cameraViewModel: CameraViewModel?
@@ -76,11 +77,23 @@ struct LuminousApp: App {
             } else if ThemeScreenshotOptions.showsChoice {
                 ThemeScreenshotScreen(themeType: nil)
             } else if let sharedModelContainer, let inspirationViewModel {
-                ContentView(viewModel: inspirationViewModel, cameraViewModel: cameraViewModel,
-                            libraryViewModel: libraryViewModel, settingsViewModel: settingsViewModel)
-                    .modelContainer(sharedModelContainer)
-                    .environment(appearanceStore)
-                    .preferredColorScheme(appearanceStore.current.preferredColorScheme)
+                ZStack {
+                    ContentView(viewModel: inspirationViewModel, cameraViewModel: cameraViewModel,
+                                libraryViewModel: libraryViewModel, settingsViewModel: settingsViewModel)
+                        .modelContainer(sharedModelContainer)
+                        .environment(appearanceStore)
+
+                    if prologueCoordinator.state != .hidden {
+                        PrologueView(appearance: appearanceStore.current) {
+                            prologueCoordinator.markDismissed()
+                        }
+                        .zIndex(999)
+                    }
+                }
+                .preferredColorScheme(appearanceStore.current.preferredColorScheme)
+                .onAppear {
+                    prologueCoordinator.evaluateOnLaunch(todayKey: DayKeyProvider().key(for: Date()))
+                }
             } else {
                 ContentUnavailableView("本地数据暂时无法读取", systemImage: "externaldrive.badge.exclamationmark",
                                        description: Text("请保留 App 数据，稍后重试或联系支持。卸载 App 可能删除本机照片。"))

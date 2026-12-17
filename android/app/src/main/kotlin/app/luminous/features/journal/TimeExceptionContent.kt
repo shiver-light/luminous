@@ -29,6 +29,8 @@ data class ExceptionQuote(
     val language: ExceptionLanguage,
     val typographyStyle: ExceptionTypeStyle,
     val preferredLineBreaks: String,
+    val authorAttribution: String? = null,
+    val workAttribution: String? = null,
 ) {
     val isOriginal: Boolean get() = attribution == "L"
 

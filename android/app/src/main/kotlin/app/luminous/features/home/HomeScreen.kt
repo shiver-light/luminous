@@ -233,10 +233,29 @@ fun HomeScreen(
                 }
             }
             state.shutter?.state == ShutterState.PENDING_REVEAL -> {
-                PendingRevealStage(revealTimeLabel = state.revealTimeLabel)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val timeMarksCount = remember(state.dayKey, togetherState?.currentUserId, state.shutter?.state) {
+                    if (!app.luminous.features.journal.TimeExceptionPolicy.shouldShowTimeMarks) 0
+                    else {
+                        val store = app.luminous.features.journal.TimeExceptionUsageStore.create(context)
+                        store.usedCount(state.dayKey, store.resolvedUserId(togetherState?.currentUserId))
+                    }
+                }
+                PendingRevealStage(
+                    revealTimeLabel = state.revealTimeLabel,
+                    timeMarksCount = timeMarksCount,
+                )
                 TogetherPostCaptureSection(togetherState = togetherState)
             }
             state.shutter?.state == ShutterState.REVEALED -> {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val timeMarksCount = remember(state.dayKey, togetherState?.currentUserId, state.shutter?.state) {
+                    if (!app.luminous.features.journal.TimeExceptionPolicy.shouldShowTimeMarks) 0
+                    else {
+                        val store = app.luminous.features.journal.TimeExceptionUsageStore.create(context)
+                        store.usedCount(state.dayKey, store.resolvedUserId(togetherState?.currentUserId))
+                    }
+                }
                 val snapshotTitle = remember(state.artwork?.captureContextJson) {
                     state.artwork?.captureContextJson?.let { raw ->
                         runCatching {
@@ -252,6 +271,7 @@ fun HomeScreen(
                     filmName = state.catalogSnapshot?.filmPresets?.firstOrNull { it.id == state.artwork?.filmPresetId }?.name,
                     chromaSignature = state.chromaSignature,
                     titleOverride = snapshotTitle,
+                    timeMarksCount = timeMarksCount,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
                 TogetherPostCaptureSection(togetherState = togetherState)
@@ -1279,7 +1299,10 @@ private fun TogetherPostCaptureSection(
 }
 
 @Composable
-private fun PendingRevealStage(revealTimeLabel: String?) {
+private fun PendingRevealStage(
+    revealTimeLabel: String?,
+    timeMarksCount: Int = 0,
+) {
     val colors = LuminousTheme.colors
     val metrics = LuminousTheme.metrics
     val variant = LuminousTheme.appearance.layoutVariant
@@ -1297,23 +1320,32 @@ private fun PendingRevealStage(revealTimeLabel: String?) {
                 .fillMaxWidth()
                 .aspectRatio(1536f / 1579f),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(LuminousSpacing.large),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = if (variant == LuminousLayoutVariant.DARKROOM) "暗房显影中" else "今天的光线正在显影",
-                    style = LuminousTypography.section,
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(LuminousSpacing.large),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = if (variant == LuminousLayoutVariant.DARKROOM) "暗房显影中" else "今天的光线正在显影",
+                        style = LuminousTypography.section,
+                        color = colors.ink,
+                    )
+                    Spacer(modifier = Modifier.height(LuminousSpacing.small))
+                    Text(
+                        text = revealTimeLabel?.let { "预计今日 $it 揭晓" } ?: "请耐心等待显影完成",
+                        style = LuminousTypography.supporting,
+                        color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
+                    )
+                }
+                app.luminous.designsystem.TimeMarks(
+                    count = timeMarksCount,
                     color = colors.ink,
-                )
-                Spacer(modifier = Modifier.height(LuminousSpacing.small))
-                Text(
-                    text = revealTimeLabel?.let { "预计今日 $it 揭晓" } ?: "请耐心等待显影完成",
-                    style = LuminousTypography.supporting,
-                    color = if (variant == LuminousLayoutVariant.DARKROOM) colors.forest else colors.muted,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 10.dp),
                 )
             }
         }
@@ -1332,6 +1364,7 @@ private fun RevealedStage(
     filmName: String?,
     chromaSignature: ChromaSignature?,
     titleOverride: String? = null,
+    timeMarksCount: Int = 0,
     onOpenDetail: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
@@ -1347,14 +1380,25 @@ private fun RevealedStage(
             color = colors.muted,
         )
         if (revealedBitmap != null) {
-            Image(
-                bitmap = revealedBitmap.asImageBitmap(),
-                contentDescription = title,
-                contentScale = ContentScale.Fit,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenDetail),
-            )
+            ) {
+                Image(
+                    bitmap = revealedBitmap.asImageBitmap(),
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                app.luminous.designsystem.TimeMarks(
+                    count = timeMarksCount,
+                    color = colors.ink,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 10.dp),
+                )
+            }
         }
         Row(
             modifier = Modifier
@@ -1419,7 +1463,13 @@ private fun resolveTogetherPairedPrompt(
     } else {
         CaptureFormat.HALF_FRAME
     }
+    val fallbackFormat = if (targetFormat == CaptureFormat.DOUBLE_EXPOSURE) {
+        CaptureFormat.HALF_FRAME
+    } else {
+        CaptureFormat.DOUBLE_EXPOSURE
+    }
     pairedPromptsProvider(targetFormat).firstOrNull { it.id == candidate.promptId }?.let { return it }
+    pairedPromptsProvider(fallbackFormat).firstOrNull { it.id == candidate.promptId }?.let { return it }
     val colors = listOfNotNull(candidate.colorHexA, candidate.colorHexB).filter { it.isNotBlank() }
     return PairedPrompt(
         id = candidate.promptId,
