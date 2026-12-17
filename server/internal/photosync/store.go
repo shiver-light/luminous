@@ -45,6 +45,7 @@ type SharedPhotoRecord struct {
 	EncryptionAlg   string    `gorm:"column:encryption_alg"`
 	EncryptionNonce string    `gorm:"column:encryption_nonce"`
 	HalfFrameSlot   *string   `gorm:"column:half_frame_slot"`
+	RenderMeta      *string   `gorm:"column:render_meta"`
 	Status          string    `gorm:"column:status"`
 	RevealAt        time.Time `gorm:"column:reveal_at"`
 	ExpiresAt       time.Time `gorm:"column:expires_at"`
@@ -62,6 +63,7 @@ type CompleteUploadInput struct {
 	EncryptionAlg   string
 	EncryptionNonce string
 	HalfFrameSlot   *string
+	RenderMeta      *string
 	RevealAt        time.Time
 	ExpiresAt       time.Time
 	Now             time.Time
@@ -225,6 +227,7 @@ func (s *GormStore) CompleteUpload(ctx context.Context, input CompleteUploadInpu
 			EncryptionAlg:   input.EncryptionAlg,
 			EncryptionNonce: input.EncryptionNonce,
 			HalfFrameSlot:   input.HalfFrameSlot,
+			RenderMeta:      input.RenderMeta,
 			Status:          status,
 			RevealAt:        input.RevealAt,
 			ExpiresAt:       input.ExpiresAt,

@@ -97,6 +97,10 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 		}
 		slot = &rawSlot
 	}
+	var renderMeta *string
+	if rawMeta := strings.TrimSpace(c.GetHeader("X-Render-Meta")); rawMeta != "" && len(rawMeta) <= 4096 {
+		renderMeta = &rawMeta
+	}
 
 	now := h.now().UTC()
 	if existing, err := h.store.FindByIdempotencyKey(c.Request.Context(), userID, idempotencyKey); err == nil && existing != nil {
@@ -153,6 +157,7 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 		EncryptionAlg:   alg,
 		EncryptionNonce: nonce,
 		HalfFrameSlot:   slot,
+		RenderMeta:      renderMeta,
 		RevealAt:        revealAt,
 		ExpiresAt:       now.Add(h.photoTTL),
 		Now:             now,
@@ -229,6 +234,7 @@ func serializePhoto(rec SharedPhotoRecord, now time.Time) gin.H {
 		"encryptionAlg":   rec.EncryptionAlg,
 		"encryptionNonce": rec.EncryptionNonce,
 		"halfFrameSlot":   rec.HalfFrameSlot,
+		"renderMeta":      rec.RenderMeta,
 		"status":          effective,
 		"downloadAllowed": effective == "revealed",
 		"revealAt":        rec.RevealAt.UTC().Format(time.RFC3339),

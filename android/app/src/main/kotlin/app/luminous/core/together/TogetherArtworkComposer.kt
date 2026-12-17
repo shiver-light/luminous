@@ -1,17 +1,43 @@
 package app.luminous.core.together
 
 import android.content.Context
+import android.graphics.Bitmap
 import app.luminous.core.acrosstime.DoubleExposureRenderer
 import app.luminous.core.acrosstime.HalfFrameRenderer
+import app.luminous.core.imaging.FilmEngine
+import app.luminous.core.imaging.FilmRenderQuality
+import app.luminous.core.imaging.ImageAdjustments
+import app.luminous.core.imaging.ImageOrientationHelper
+import app.luminous.core.seasonal.ResolvedSeasonalRenderParameters
 import app.luminous.core.session.TogetherSessionPayload
 import app.luminous.core.storage.PhotoStorageService
+import app.luminous.core.storage.SharedAssetLoader
 import app.luminous.core.storage.db.ArtworkDao
+import app.luminous.models.FilmProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.File
+
+@Serializable
+data class TogetherPhotoRenderMeta(
+    val filmPresetId: String? = null,
+    val renderSeed: Long? = null,
+    val seasonalParams: ResolvedSeasonalRenderParameters? = null,
+) {
+    fun encodeCompactJson(): String? =
+        runCatching { TogetherArtworkComposer.json.encodeToString(this) }.getOrNull()
+
+    companion object {
+        fun decode(raw: String?): TogetherPhotoRenderMeta? {
+            if (raw.isNullOrBlank()) return null
+            return runCatching { TogetherArtworkComposer.json.decodeFromString<TogetherPhotoRenderMeta>(raw) }.getOrNull()
+        }
+    }
+}
 
 @Serializable
 data class TogetherComposedManifest(
@@ -25,13 +51,31 @@ data class TogetherComposedManifest(
     val role01UserId: String,
     val role02UserId: String,
     val composedAtEpochMillis: Long,
+    val role01RenderMeta: String? = null,
+    val role02RenderMeta: String? = null,
 )
 
 object TogetherArtworkComposer {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun defaultRootDir(context: Context): File =
         File(context.filesDir, "luminous_photos/together_composed")
+
+    /**
+     * Bakes EXIF orientation into upright pixel data so raw frames and cross-platform compositions
+     * never depend on EXIF orientation tags.
+     */
+    fun normalizeUprightJpeg(bytes: ByteArray, quality: Int = 92): ByteArray {
+        val bmp = ImageOrientationHelper.decodeOrientedBitmap(bytes) ?: return bytes
+        return try {
+            val out = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            val normalized = out.toByteArray()
+            if (normalized.isNotEmpty()) normalized else bytes
+        } finally {
+            bmp.recycle()
+        }
+    }
 
     fun resolveOrderedFrames(
         session: TogetherSessionPayload,
@@ -61,6 +105,34 @@ object TogetherArtworkComposer {
         return (role01Id to firstBytes) to (role02Id to secondBytes)
     }
 
+    suspend fun renderStyledBitmap(
+        rawBytes: ByteArray,
+        metaJson: String?,
+        filmPresets: List<FilmProfile>,
+    ): Bitmap? {
+        val meta = TogetherPhotoRenderMeta.decode(metaJson)
+        val filmId = meta?.filmPresetId
+        val profile = if (!filmId.isNullOrBlank() && filmId != SharedAssetLoader.ORIGINAL_FILM_ID) {
+            filmPresets.firstOrNull { it.id == filmId }
+        } else {
+            null
+        }
+        if (profile != null) {
+            val rendered = FilmEngine.renderBitmap(
+                imageBytes = rawBytes,
+                profile = profile,
+                seed = meta?.renderSeed ?: 1L,
+                adjustments = ImageAdjustments(),
+                quality = FilmRenderQuality.Preview(maxDimension = 1600, includePaper = true),
+                seasonalParams = meta?.seasonalParams,
+            )
+            if (rendered != null) return rendered
+        }
+        return withContext(Dispatchers.Default) {
+            ImageOrientationHelper.decodeOrientedBitmap(rawBytes)
+        }
+    }
+
     suspend fun composeIfReady(
         context: Context,
         session: TogetherSessionPayload,
@@ -68,6 +140,8 @@ object TogetherArtworkComposer {
         partnerBytes: ByteArray,
         artworkDao: ArtworkDao,
         photoStorage: PhotoStorageService,
+        myRenderMeta: String? = null,
+        partnerRenderMeta: String? = null,
         rootDir: File = defaultRootDir(context),
     ): TogetherComposedManifest? {
         val format = session.confirmedCaptureFormat ?: session.captureFormat
@@ -84,14 +158,18 @@ object TogetherArtworkComposer {
         val artwork = artworkDao.getByDayKey(dayKey) ?: return null
         val myBytes = runCatching { photoStorage.readOriginal(artwork.originalName) }.getOrNull() ?: return null
         val ordered = resolveOrderedFrames(session, myUserId, myBytes, partnerBytes) ?: return null
-        val (role01Id, role01Bytes) = ordered.first
-        val (role02Id, role02Bytes) = ordered.second
+        val (role01Id, rawRole01Bytes) = ordered.first
+        val (role02Id, rawRole02Bytes) = ordered.second
+        val role01Meta = if (role01Id == myUserId) myRenderMeta else partnerRenderMeta
+        val role02Meta = if (role02Id == myUserId) myRenderMeta else partnerRenderMeta
 
-        val composedBytes = withContext(Dispatchers.Default) {
-            when (format) {
+        val (upright01, upright02, composedBytes) = withContext(Dispatchers.Default) {
+            val u1 = normalizeUprightJpeg(rawRole01Bytes)
+            val u2 = normalizeUprightJpeg(rawRole02Bytes)
+            val rendered = when (format) {
                 "halfFrame" -> HalfFrameRenderer.renderJpeg(
-                    firstBytes = role01Bytes,
-                    secondBytes = role02Bytes,
+                    firstBytes = u1,
+                    secondBytes = u2,
                     profile = null,
                     firstSeed = session.sharedSeed,
                     secondSeed = session.sharedSeed xor 0x9E3779B9L,
@@ -100,14 +178,15 @@ object TogetherArtworkComposer {
                     isFullResolution = true,
                 )
                 "doubleExposure" -> DoubleExposureRenderer.renderJpeg(
-                    firstBytes = role01Bytes,
-                    secondBytes = role02Bytes,
+                    firstBytes = u1,
+                    secondBytes = u2,
                     profile = null,
                     seed = session.sharedSeed,
                     isFullResolution = true,
                 )
                 else -> null
-            }
+            } ?: return@withContext null
+            Triple(u1, u2, rendered)
         } ?: return null
 
         val saved = photoStorage.save(composedBytes)
@@ -115,8 +194,8 @@ object TogetherArtworkComposer {
             val sessionDir = File(rootDir, session.sessionId).apply { mkdirs() }
             val role01File = File(sessionDir, "role01.jpg")
             val role02File = File(sessionDir, "role02.jpg")
-            role01File.writeBytes(role01Bytes)
-            role02File.writeBytes(role02Bytes)
+            role01File.writeBytes(upright01)
+            role02File.writeBytes(upright02)
 
             val m = TogetherComposedManifest(
                 sessionId = session.sessionId,
@@ -129,6 +208,8 @@ object TogetherArtworkComposer {
                 role01UserId = role01Id,
                 role02UserId = role02Id,
                 composedAtEpochMillis = System.currentTimeMillis(),
+                role01RenderMeta = role01Meta,
+                role02RenderMeta = role02Meta,
             )
             File(sessionDir, "manifest.json").writeText(json.encodeToString(m))
             val byDayDir = File(rootDir, "by_day").apply { mkdirs() }

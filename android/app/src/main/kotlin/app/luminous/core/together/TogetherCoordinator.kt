@@ -730,21 +730,24 @@ class TogetherCoordinator(
         localCaptureId: String,
         jpegBytes: ByteArray,
         revealDelaySeconds: Int?,
+        renderMeta: String? = null,
     ) {
         val slot = if (captureFormat == "halfFrame") {
             if (assignmentIndex == 0) "left" else "right"
         } else {
             null
         }
+        val uprightBytes = TogetherArtworkComposer.normalizeUprightJpeg(jpegBytes)
         syncQueue.enqueue(
             sessionId = sessionId,
             pairingId = pairingId,
             uploaderUserId = _uiState.value.currentUserId,
             assignmentIndex = assignmentIndex,
             localCaptureId = localCaptureId,
-            sanitizedJpeg = jpegBytes,
+            sanitizedJpeg = uprightBytes,
             halfFrameSlot = slot,
             revealDelaySeconds = revealDelaySeconds,
+            renderMeta = renderMeta,
         )
         runCatching {
             val updated = sessionService.shootTogether(sessionId)
@@ -782,6 +785,8 @@ class TogetherCoordinator(
                 }
             }
         }
+        val partnerPhoto = if (myId != null) photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed } else null
+        val myPhotoMeta = if (myId != null) photos.firstOrNull { it.uploaderUserId == myId }?.renderMeta else null
         val manifest = if (partnerBytes != null && myId != null && attachedArtworkDao != null && attachedPhotoStorage != null) {
             runCatching {
                 TogetherArtworkComposer.composeIfReady(
@@ -791,6 +796,8 @@ class TogetherCoordinator(
                     partnerBytes = partnerBytes,
                     artworkDao = attachedArtworkDao!!,
                     photoStorage = attachedPhotoStorage!!,
+                    myRenderMeta = myPhotoMeta,
+                    partnerRenderMeta = partnerPhoto?.renderMeta,
                 )
             }.getOrNull()
         } else {

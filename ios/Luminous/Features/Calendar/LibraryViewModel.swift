@@ -462,14 +462,28 @@ final class LibraryViewModel {
             let source = try await processing.previewSource(from: original)
             guard version == previewVersion else { return }
             previewSource = source
-            let rendered = adjustments == ImageAdjustments() ? source : try await processing.render(original: source, adjustments: adjustments)
+            let rendered = (adjustments == ImageAdjustments() || togetherManifest != nil)
+                ? source
+                : try await processing.render(original: source, adjustments: adjustments)
             if version == previewVersion {
                 selectedImage = rendered
                 if linkedWork == nil,
                    let manifest = TogetherArtworkComposer.manifest(forDayKey: dayKey),
-                   let frame1 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role01Path),
-                   let frame2 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role02Path) {
-                    selectedComposedFrames = [rendered, frame1, frame2]
+                   let raw1 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role01Path),
+                   let raw2 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role02Path) {
+                    let styled1 = await TogetherArtworkComposer.renderStyledFrame(
+                        rawData: raw1,
+                        metaJSON: manifest.role01RenderMeta,
+                        processing: processing
+                    )
+                    let styled2 = await TogetherArtworkComposer.renderStyledFrame(
+                        rawData: raw2,
+                        metaJSON: manifest.role02RenderMeta,
+                        processing: processing
+                    )
+                    if version == previewVersion {
+                        selectedComposedFrames = [rendered, styled1, styled2]
+                    }
                 }
             }
             if let existing = ChromaCoordinator.shared.signature(from: artwork.chromaData) {

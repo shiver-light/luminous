@@ -265,8 +265,14 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
             storage: storage
         )
         XCTAssertNotNil(hfManifest)
-        XCTAssertEqual(TogetherArtworkComposer.loadOriginalFrame(atPath: hfManifest!.role01Path), partnerData)
-        XCTAssertEqual(TogetherArtworkComposer.loadOriginalFrame(atPath: hfManifest!.role02Path), myData)
+        let r1Data = try XCTUnwrap(TogetherArtworkComposer.loadOriginalFrame(atPath: hfManifest!.role01Path))
+        let r2Data = try XCTUnwrap(TogetherArtworkComposer.loadOriginalFrame(atPath: hfManifest!.role02Path))
+        let r1Img = try XCTUnwrap(UIImage(data: r1Data))
+        let r2Img = try XCTUnwrap(UIImage(data: r2Data))
+        XCTAssertEqual(r1Img.imageOrientation, .up)
+        XCTAssertEqual(r2Img.imageOrientation, .up)
+        XCTAssertEqual(r1Img.size, UIImage(data: partnerData)?.size)
+        XCTAssertEqual(r2Img.size, UIImage(data: myData)?.size)
         let composedImage = try await storage.image(named: hfManifest!.composedOriginalName, thumbnail: false)
         XCTAssertFalse(composedImage.isEmpty)
         let cached = try await TogetherArtworkComposer.composeIfReady(

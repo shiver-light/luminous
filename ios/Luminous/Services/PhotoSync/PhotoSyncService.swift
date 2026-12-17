@@ -20,6 +20,7 @@ struct SharedPhotoPayload: Decodable, Sendable, Equatable {
     let encryptionAlg: String
     let encryptionNonce: String
     let halfFrameSlot: String?
+    let renderMeta: String?
     let status: String
     let downloadAllowed: Bool
     let revealAt: String
@@ -93,7 +94,8 @@ final class PhotoSyncService: @unchecked Sendable {
         encryptionKey: SymmetricKey,
         idempotencyKey: String = UUID().uuidString.lowercased(),
         halfFrameSlot: String? = nil,
-        revealDelaySeconds: Int? = nil
+        revealDelaySeconds: Int? = nil,
+        renderMeta: String? = nil
     ) async throws -> SharedPhotoPayload {
         let token = try requireAccessToken()
         let ticket = try await issueUploadTicket(sessionId: sessionId)
@@ -110,6 +112,9 @@ final class PhotoSyncService: @unchecked Sendable {
         }
         if let revealDelaySeconds, revealDelaySeconds > 0 {
             headers["X-Reveal-Delay-Seconds"] = String(revealDelaySeconds)
+        }
+        if let renderMeta, !renderMeta.isEmpty {
+            headers["X-Render-Meta"] = renderMeta
         }
 
         let endpoint = APIEndpoint(

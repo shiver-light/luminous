@@ -476,6 +476,11 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     val delaySeconds = ((effectiveRevealMillis - snapshot.consumedAt.toEpochMilli()) / 1000L)
                         .coerceAtLeast(0L)
                         .toInt()
+                    val renderMeta = app.luminous.core.together.TogetherPhotoRenderMeta(
+                        filmPresetId = filmPresetId,
+                        renderSeed = renderSeed,
+                        seasonalParams = devSnapshot?.resolvedRenderParameters,
+                    ).encodeCompactJson()
                     container.togetherCoordinator.recordLocalTogetherCapture(
                         sessionId = frozenTogetherSnapshot.sessionId,
                         pairingId = frozenTogetherSnapshot.pairingId,
@@ -484,6 +489,7 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                         localCaptureId = snapshot.dayKey,
                         jpegBytes = bytes,
                         revealDelaySeconds = delaySeconds,
+                        renderMeta = renderMeta,
                     )
                 }
                 val isPendingReveal = container.clock.now().toEpochMilli() < effectiveRevealMillis

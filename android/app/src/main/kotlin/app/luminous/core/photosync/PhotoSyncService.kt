@@ -39,6 +39,7 @@ data class SharedPhotoPayload(
     val encryptionAlg: String,
     val encryptionNonce: String,
     val halfFrameSlot: String? = null,
+    val renderMeta: String? = null,
     val status: String,
     val downloadAllowed: Boolean,
     val revealAt: String,
@@ -78,6 +79,7 @@ class PhotoSyncService(
         idempotencyKey: String = UUID.randomUUID().toString().lowercase(),
         halfFrameSlot: String? = null,
         revealDelaySeconds: Int? = null,
+        renderMeta: String? = null,
     ): SharedPhotoPayload {
         val token = requireAccessToken()
         val ticket = issueUploadTicket(sessionId)
@@ -94,6 +96,9 @@ class PhotoSyncService(
             }
             if (revealDelaySeconds != null && revealDelaySeconds > 0) {
                 put("X-Reveal-Delay-Seconds", revealDelaySeconds.toString())
+            }
+            if (!renderMeta.isNullOrBlank()) {
+                put("X-Render-Meta", renderMeta)
             }
         }
         return client.send<ApiEnvelope<SharedPhotoPayload>>(

@@ -510,22 +510,25 @@ final class TogetherCoordinator: ObservableObject {
         captureFormat: String,
         localCaptureId: String,
         jpegData: Data,
-        revealDelaySeconds: Int?
+        revealDelaySeconds: Int?,
+        renderMeta: String? = nil
     ) async {
         let slot: String? = if captureFormat == "halfFrame" {
             (assignmentIndex == 0) ? "left" : "right"
         } else {
             nil
         }
+        let uprightData = TogetherArtworkComposer.normalizeUprightJPEG(jpegData)
         if let _ = try? await syncQueue.enqueue(
             sessionId: sessionId,
             pairingId: pairingId,
             uploaderUserId: cachedUserId,
             assignmentIndex: assignmentIndex,
             localCaptureId: localCaptureId,
-            sanitizedJPEG: jpegData,
+            sanitizedJPEG: uprightData,
             halfFrameSlot: slot,
-            revealDelaySeconds: revealDelaySeconds
+            revealDelaySeconds: revealDelaySeconds,
+            renderMeta: renderMeta
         ) {
             self.syncTasks = await syncQueue.allTasks()
         }
@@ -607,6 +610,20 @@ final class TogetherCoordinator: ObservableObject {
             return
         }
 
+        var myRenderMeta: String? = sessionPhotos.first(where: { $0.uploaderUserId == myId })?.renderMeta
+        if myRenderMeta == nil, let container = attachedContainer {
+            let repo = ArtworkRepository(context: container.mainContext)
+            if let art = try? repo.record(for: ts.sessionDate) {
+                let adj = art.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }
+                myRenderMeta = TogetherPhotoRenderMeta(
+                    filmPresetId: adj?.filmProfileID,
+                    renderSeed: adj?.filmSeed ?? 1,
+                    seasonalParams: adj?.developmentSnapshot?.resolvedRenderParameters
+                ).encodeCompactJSON()
+            }
+        }
+        let partnerRenderMeta = partnerMeta.renderMeta
+
         isComposingSessionId = ts.sessionId
         defer { isComposingSessionId = nil }
         do {
@@ -615,6 +632,8 @@ final class TogetherCoordinator: ObservableObject {
                 myUserId: myId,
                 myOriginalData: myOriginalData,
                 partnerOriginalData: partnerData,
+                myRenderMeta: myRenderMeta,
+                partnerRenderMeta: partnerRenderMeta,
                 storage: storage
             ) else { return }
 

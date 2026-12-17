@@ -58,6 +58,7 @@ class PhotoSyncQueue(
         pairingId: String? = null,
         uploaderUserId: String? = null,
         assignmentIndex: Int? = null,
+        renderMeta: String? = null,
     ): PhotoSyncTask = mutex.withLock {
         val taskId = UUID.randomUUID().toString().lowercase()
         val file = File(uploadsDir, "$taskId.jpg")
@@ -82,6 +83,7 @@ class PhotoSyncQueue(
             idempotencyKey = "idem-$localCaptureId-${shaHex.take(12)}",
             halfFrameSlot = halfFrameSlot,
             revealDelaySeconds = revealDelaySeconds,
+            renderMeta = renderMeta,
         )
         tasks.add(task)
         persistLocked()
@@ -149,6 +151,7 @@ class PhotoSyncQueue(
                         idempotencyKey = task.idempotencyKey,
                         halfFrameSlot = task.halfFrameSlot,
                         revealDelaySeconds = task.revealDelaySeconds,
+                        renderMeta = task.renderMeta,
                     )
                     tasks[i] = tasks[i].copy(
                         remotePhotoId = uploaded.photoId,

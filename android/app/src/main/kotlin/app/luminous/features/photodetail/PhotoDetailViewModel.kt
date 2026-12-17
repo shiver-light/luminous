@@ -114,8 +114,16 @@ class PhotoDetailViewModel(
                 val moment = artwork?.momentJson?.let {
                     runCatching { json.decodeFromString<MomentMetadata>(it) }.getOrNull()
                 }
-                val bitmap = if (bytes != null && linkedWork?.state == AcrossTimeWorkState.COMPLETED) {
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val togetherManifest = if (linkedWork == null) {
+                    app.luminous.core.together.TogetherArtworkComposer.manifestForDayKey(
+                        context = container.appContext,
+                        dayKey = dayKey,
+                    )
+                } else {
+                    null
+                }
+                val bitmap = if (bytes != null && (linkedWork?.state == AcrossTimeWorkState.COMPLETED || togetherManifest != null)) {
+                    app.luminous.core.imaging.ImageOrientationHelper.decodeOrientedBitmap(bytes)
                 } else if (bytes != null && profile != null && artwork != null) {
                     FilmEngine.renderBitmap(
                         imageBytes = bytes,
@@ -128,20 +136,25 @@ class PhotoDetailViewModel(
                 } else {
                     null
                 }
-                val composedFrames = if (linkedWork == null && bitmap != null) {
-                    val manifest = app.luminous.core.together.TogetherArtworkComposer.manifestForDayKey(
-                        context = container.appContext,
-                        dayKey = dayKey,
-                    )
-                    if (manifest != null) {
-                        val f1Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(manifest.role01OriginalPath)
-                        val f2Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(manifest.role02OriginalPath)
-                        val f1 = f1Bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                        val f2 = f2Bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                        if (f1 != null && f2 != null) listOf(bitmap, f1, f2) else emptyList()
-                    } else {
-                        emptyList()
+                val composedFrames = if (togetherManifest != null && bitmap != null) {
+                    val filmPresets = container.catalogSnapshot?.filmPresets ?: emptyList()
+                    val f1Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(togetherManifest.role01OriginalPath)
+                    val f2Bytes = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(togetherManifest.role02OriginalPath)
+                    val f1 = f1Bytes?.let {
+                        app.luminous.core.together.TogetherArtworkComposer.renderStyledBitmap(
+                            rawBytes = it,
+                            metaJson = togetherManifest.role01RenderMeta,
+                            filmPresets = filmPresets,
+                        )
                     }
+                    val f2 = f2Bytes?.let {
+                        app.luminous.core.together.TogetherArtworkComposer.renderStyledBitmap(
+                            rawBytes = it,
+                            metaJson = togetherManifest.role02RenderMeta,
+                            filmPresets = filmPresets,
+                        )
+                    }
+                    if (f1 != null && f2 != null) listOf(bitmap, f1, f2) else emptyList()
                 } else {
                     emptyList()
                 }

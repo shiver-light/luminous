@@ -620,6 +620,11 @@ final class CameraViewModel {
                let sid = tsSnap.sessionId,
                let pid = tsSnap.pairingId {
                 let delay = max(0, Int(effectiveRevealAt.timeIntervalSince(claim.consumedAt)))
+                let renderMeta = TogetherPhotoRenderMeta(
+                    filmPresetId: selectedAdjustments.filmProfileID,
+                    renderSeed: selectedAdjustments.filmSeed ?? 1,
+                    seasonalParams: selectedAdjustments.developmentSnapshot?.resolvedRenderParameters
+                ).encodeCompactJSON()
                 await TogetherCoordinator.shared.recordLocalTogetherCapture(
                     sessionId: sid,
                     pairingId: pid,
@@ -627,7 +632,8 @@ final class CameraViewModel {
                     captureFormat: tsSnap.captureFormat,
                     localCaptureId: claim.dayKey,
                     jpegData: data,
-                    revealDelaySeconds: delay
+                    revealDelaySeconds: delay,
+                    renderMeta: renderMeta
                 )
             }
             if let loc = snapshot.temporaryLocation {

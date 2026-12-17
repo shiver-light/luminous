@@ -257,4 +257,5 @@ data class PhotoSyncTask(
     val idempotencyKey: String,
     val halfFrameSlot: String? = null,
     val revealDelaySeconds: Int? = null,
+    val renderMeta: String? = null,
 )

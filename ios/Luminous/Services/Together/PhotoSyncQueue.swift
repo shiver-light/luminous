@@ -54,7 +54,8 @@ actor PhotoSyncQueue {
         localCaptureId: String,
         sanitizedJPEG: Data,
         halfFrameSlot: String?,
-        revealDelaySeconds: Int?
+        revealDelaySeconds: Int?,
+        renderMeta: String? = nil
     ) throws -> PhotoSyncTask {
         let taskId = UUID().uuidString.lowercased()
         let filePath = uploadsDir.appendingPathComponent("\(taskId).jpg")
@@ -82,7 +83,8 @@ actor PhotoSyncQueue {
             contentSha256: shaHex,
             idempotencyKey: "idem-\(localCaptureId)-\(shaHex.prefix(12))",
             halfFrameSlot: halfFrameSlot,
-            revealDelaySeconds: revealDelaySeconds
+            revealDelaySeconds: revealDelaySeconds,
+            renderMeta: renderMeta
         )
         tasks.append(task)
         persist()
@@ -139,7 +141,8 @@ actor PhotoSyncQueue {
                     encryptionKey: resolvedKey,
                     idempotencyKey: task.idempotencyKey,
                     halfFrameSlot: task.halfFrameSlot,
-                    revealDelaySeconds: task.revealDelaySeconds
+                    revealDelaySeconds: task.revealDelaySeconds,
+                    renderMeta: task.renderMeta
                 )
                 tasks[idx].remotePhotoId = uploaded.photoId
                 tasks[idx].state = .completed

@@ -1,4 +1,22 @@
+import CoreImage
 import Foundation
+import UIKit
+
+struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
+    let filmPresetId: String?
+    let renderSeed: UInt64?
+    let seasonalParams: ResolvedSeasonalRenderParameters?
+
+    func encodeCompactJSON() -> String? {
+        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func decode(from raw: String?) -> TogetherPhotoRenderMeta? {
+        guard let raw, !raw.isEmpty, let data = raw.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(TogetherPhotoRenderMeta.self, from: data)
+    }
+}
 
 struct TogetherComposedManifest: Codable, Sendable, Equatable {
     let sessionId: String
@@ -9,12 +27,28 @@ struct TogetherComposedManifest: Codable, Sendable, Equatable {
     let composedOriginalName: String
     let composedThumbnailName: String
     let composedAt: Date
+    var role01RenderMeta: String? = nil
+    var role02RenderMeta: String? = nil
 }
 
 enum TogetherArtworkComposer {
+    private static let ciContext = CIContext()
+
     private static func baseDir() -> URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return appSupport.appendingPathComponent("Luminous/together_composed", isDirectory: true)
+    }
+
+    /// Bakes EXIF orientation into upright pixel data so raw frames and cross-platform compositions
+    /// never depend on EXIF orientation tags.
+    static func normalizeUprightJPEG(_ data: Data, compressionQuality: CGFloat = 0.92) -> Data {
+        guard let ci = CIImage(data: data, options: [.applyOrientationProperty: true]),
+              ci.extent.width > 0, ci.extent.height > 0,
+              let cg = ciContext.createCGImage(ci, from: ci.extent),
+              let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: compressionQuality) else {
+            return data
+        }
+        return jpeg
     }
 
     static func manifest(forSessionId sessionId: String) -> TogetherComposedManifest? {
@@ -38,11 +72,43 @@ enum TogetherArtworkComposer {
         try? Data(contentsOf: URL(fileURLWithPath: path))
     }
 
+    static func renderStyledFrame(
+        rawData: Data,
+        metaJSON: String?,
+        processing: ImageProcessingService
+    ) async -> Data {
+        let upright = (try? await processing.previewSource(from: rawData)) ?? normalizeUprightJPEG(rawData)
+        guard let meta = TogetherPhotoRenderMeta.decode(from: metaJSON),
+              let filmId = meta.filmPresetId,
+              !filmId.isEmpty,
+              filmId != "original",
+              let profile = FilmProfileCatalog.profile(id: filmId) else {
+            return upright
+        }
+        var adjustments = ImageAdjustments()
+        adjustments.film = true
+        adjustments.filmProfileID = filmId
+        adjustments.filmSeed = meta.renderSeed ?? 1
+        if let rendered = try? FilmEngine.shared.render(
+            data: upright,
+            profile: profile,
+            seed: meta.renderSeed ?? 1,
+            extraAdjustments: adjustments,
+            quality: .preview(maxDimension: 1600, includePaper: true),
+            seasonalParams: meta.seasonalParams
+        ) {
+            return rendered
+        }
+        return upright
+    }
+
     static func composeIfReady(
         session: TogetherSessionPayload,
         myUserId: String,
         myOriginalData: Data,
         partnerOriginalData: Data,
+        myRenderMeta: String? = nil,
+        partnerRenderMeta: String? = nil,
         storage: PhotoStorageService
     ) async throws -> TogetherComposedManifest? {
         let format = session.confirmedCaptureFormat ?? session.captureFormat
@@ -60,15 +126,20 @@ enum TogetherArtworkComposer {
 
         let myIsA = (session.userAId == myUserId)
         let myIdx = session.assignments?.first(where: { $0.userId == myUserId })?.assignmentIndex ?? (myIsA ? 0 : 1)
-        let role01Data = (myIdx == 0) ? myOriginalData : partnerOriginalData
-        let role02Data = (myIdx == 0) ? partnerOriginalData : myOriginalData
+        let rawRole01 = (myIdx == 0) ? myOriginalData : partnerOriginalData
+        let rawRole02 = (myIdx == 0) ? partnerOriginalData : myOriginalData
+        let role01Meta = (myIdx == 0) ? myRenderMeta : partnerRenderMeta
+        let role02Meta = (myIdx == 0) ? partnerRenderMeta : myRenderMeta
 
-        let shortDate = String(session.sessionDate.suffix(5)).replacingOccurrences(of: "-", with: ".")
-        let composedData: Data = try await Task.detached(priority: .userInitiated) {
+        let (role01Data, role02Data, composedData): (Data, Data, Data) = try await Task.detached(priority: .userInitiated) {
+            let upright01 = normalizeUprightJPEG(rawRole01)
+            let upright02 = normalizeUprightJPEG(rawRole02)
+            let shortDate = String(session.sessionDate.suffix(5)).replacingOccurrences(of: "-", with: ".")
+            let composed: Data
             if format == "halfFrame" {
-                return try HalfFrameRenderer.render(
-                    firstData: role01Data,
-                    secondData: role02Data,
+                composed = try HalfFrameRenderer.render(
+                    firstData: upright01,
+                    secondData: upright02,
                     profile: nil,
                     firstSeed: 0,
                     secondSeed: 0,
@@ -77,15 +148,16 @@ enum TogetherArtworkComposer {
                     isFullResolution: true
                 )
             } else {
-                return try DoubleExposureRenderer.render(
-                    firstData: role01Data,
-                    secondData: role02Data,
+                composed = try DoubleExposureRenderer.render(
+                    firstData: upright01,
+                    secondData: upright02,
                     profile: nil,
                     seed: UInt64(bitPattern: session.sharedSeed),
                     blendMode: .screen,
                     isFullResolution: true
                 )
             }
+            return (upright01, upright02, composed)
         }.value
 
         let saved = try await storage.save(data: composedData)
@@ -107,7 +179,9 @@ enum TogetherArtworkComposer {
             role02Path: r2URL.path,
             composedOriginalName: saved.originalName,
             composedThumbnailName: saved.thumbnailName,
-            composedAt: Date()
+            composedAt: Date(),
+            role01RenderMeta: role01Meta,
+            role02RenderMeta: role02Meta
         )
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601

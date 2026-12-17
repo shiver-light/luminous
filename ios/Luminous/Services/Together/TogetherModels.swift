@@ -312,4 +312,5 @@ struct PhotoSyncTask: Codable, Identifiable, Sendable, Equatable {
     let idempotencyKey: String
     let halfFrameSlot: String?
     let revealDelaySeconds: Int?
+    var renderMeta: String? = nil
 }
