@@ -78,6 +78,12 @@
 		E0000000000000000000000F /* Features/Calendar/TimeExceptionGalleryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000010 /* Features/Calendar/TimeExceptionGalleryScreen.swift */; };
 		E00000000000000000000011 /* Features/Calendar/TimeExceptionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000012 /* Features/Calendar/TimeExceptionPolicy.swift */; };
 		E00000000000000000000013 /* DesignSystem/TimeMarksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000014 /* DesignSystem/TimeMarksView.swift */; };
+		E00000000000000000000015 /* Resources/time_exception_quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000016 /* Resources/time_exception_quotes.json */; };
+		E00000000000000000000017 /* Services/Auth/UserProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */; };
+		E00000000000000000000019 /* Features/Settings/ProfileEditorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */; };
+		E0000000000000000000001B /* Features/Calendar/TimeExceptionDateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */; };
+		E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */; };
+		E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000020 /* Features/Prologue/PrologueView.swift */; };
 		F10000000000000000000001 /* Services/AcrossTime/AcrossTimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */; };
 		F10000000000000000000003 /* Services/AcrossTime/PairedPromptRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */; };
 		F10000000000000000000005 /* Services/AcrossTime/AcrossTimeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */; };
@@ -85,12 +91,6 @@
 		F10000000000000000000009 /* Services/AcrossTime/DoubleExposureRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */; };
 		F1000000000000000000000B /* DesignSystem/PairedPromptArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */; };
 		F1000000000000000000000D /* Resources/across_time.json in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* Resources/across_time.json */; };
-		E00000000000000000000015 /* Resources/time_exception_quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000016 /* Resources/time_exception_quotes.json */; };
-		E00000000000000000000017 /* Services/Auth/UserProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */; };
-		E00000000000000000000019 /* Features/Settings/ProfileEditorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */; };
-		E0000000000000000000001B /* Features/Calendar/TimeExceptionDateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */; };
-		E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */; };
-		E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000020 /* Features/Prologue/PrologueView.swift */; };
 		F1000000000000000000000F /* Resources/half_frame.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* Resources/half_frame.json */; };
 		F10000000000000000000011 /* Resources/double_exposure.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000012 /* Resources/double_exposure.json */; };
 		F10000000000000000000013 /* AcrossTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000014 /* AcrossTimeTests.swift */; };
@@ -130,10 +130,10 @@
 		F3000000000000000000002F /* Features/Together/BetweenUsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000030 /* Features/Together/BetweenUsComponents.swift */; };
 		F30000000000000000000031 /* Features/Together/BetweenUsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000032 /* Features/Together/BetweenUsViews.swift */; };
 		F30000000000000000000033 /* Services/Together/TwoHalvesRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000034 /* Services/Together/TwoHalvesRenderer.swift */; };
-		F30000000000000000000041 /* Services/Together/TogetherArtworkComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000042 /* Services/Together/TogetherArtworkComposer.swift */; };
 		F30000000000000000000035 /* Phase8BetweenUsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000036 /* Phase8BetweenUsTests.swift */; };
 		F30000000000000000000037 /* Phase9TogetherSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000038 /* Phase9TogetherSelectionTests.swift */; };
 		F30000000000000000000039 /* Phase10SimplifiedTogetherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000040 /* Phase10SimplifiedTogetherTests.swift */; };
+		F30000000000000000000041 /* Services/Together/TogetherArtworkComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000042 /* Services/Together/TogetherArtworkComposer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -228,6 +228,12 @@
 		E00000000000000000000010 /* Features/Calendar/TimeExceptionGalleryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionGalleryScreen.swift; sourceTree = "<group>"; };
 		E00000000000000000000012 /* Features/Calendar/TimeExceptionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionPolicy.swift; sourceTree = "<group>"; };
 		E00000000000000000000014 /* DesignSystem/TimeMarksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/TimeMarksView.swift; sourceTree = "<group>"; };
+		E00000000000000000000016 /* Resources/time_exception_quotes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/time_exception_quotes.json; sourceTree = "<group>"; };
+		E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/UserProfileModels.swift; sourceTree = "<group>"; };
+		E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/ProfileEditorSheets.swift; sourceTree = "<group>"; };
+		E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionDateResolver.swift; sourceTree = "<group>"; };
+		E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueCoordinator.swift; sourceTree = "<group>"; };
+		E00000000000000000000020 /* Features/Prologue/PrologueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueView.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeModels.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/PairedPromptRepository.swift; sourceTree = "<group>"; };
 		F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeCoordinator.swift; sourceTree = "<group>"; };
@@ -235,12 +241,6 @@
 		F1000000000000000000000A /* Services/AcrossTime/DoubleExposureRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/DoubleExposureRenderer.swift; sourceTree = "<group>"; };
 		F1000000000000000000000C /* DesignSystem/PairedPromptArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/PairedPromptArtwork.swift; sourceTree = "<group>"; };
 		F1000000000000000000000E /* Resources/across_time.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/across_time.json; sourceTree = "<group>"; };
-		E00000000000000000000016 /* Resources/time_exception_quotes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/time_exception_quotes.json; sourceTree = "<group>"; };
-		E00000000000000000000018 /* Services/Auth/UserProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/UserProfileModels.swift; sourceTree = "<group>"; };
-		E0000000000000000000001A /* Features/Settings/ProfileEditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/ProfileEditorSheets.swift; sourceTree = "<group>"; };
-		E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionDateResolver.swift; sourceTree = "<group>"; };
-		E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueCoordinator.swift; sourceTree = "<group>"; };
-		E00000000000000000000020 /* Features/Prologue/PrologueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueView.swift; sourceTree = "<group>"; };
 		F10000000000000000000010 /* Resources/half_frame.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/half_frame.json; sourceTree = "<group>"; };
 		F10000000000000000000012 /* Resources/double_exposure.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/double_exposure.json; sourceTree = "<group>"; };
 		F10000000000000000000014 /* AcrossTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcrossTimeTests.swift; sourceTree = "<group>"; };
@@ -280,10 +280,10 @@
 		F30000000000000000000030 /* Features/Together/BetweenUsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Together/BetweenUsComponents.swift; sourceTree = "<group>"; };
 		F30000000000000000000032 /* Features/Together/BetweenUsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Together/BetweenUsViews.swift; sourceTree = "<group>"; };
 		F30000000000000000000034 /* Services/Together/TwoHalvesRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/TwoHalvesRenderer.swift; sourceTree = "<group>"; };
-		F30000000000000000000042 /* Services/Together/TogetherArtworkComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/TogetherArtworkComposer.swift; sourceTree = "<group>"; };
 		F30000000000000000000036 /* Phase8BetweenUsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase8BetweenUsTests.swift; sourceTree = "<group>"; };
 		F30000000000000000000038 /* Phase9TogetherSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase9TogetherSelectionTests.swift; sourceTree = "<group>"; };
 		F30000000000000000000040 /* Phase10SimplifiedTogetherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase10SimplifiedTogetherTests.swift; sourceTree = "<group>"; };
+		F30000000000000000000042 /* Services/Together/TogetherArtworkComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/TogetherArtworkComposer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
