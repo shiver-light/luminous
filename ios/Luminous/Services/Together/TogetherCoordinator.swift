@@ -70,6 +70,7 @@ final class TogetherCoordinator: ObservableObject {
     private let privacyKey = "between_us_privacy_settings_json"
     private let sessionKeySeedPrefix = "between_us_session_key_"
     private let pendingShootSessionKey = "between_us_pending_shoot_session_id"
+    private let pendingResetSessionKey = "between_us_pending_reset_session_id"
     private let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -206,6 +207,8 @@ final class TogetherCoordinator: ObservableObject {
             applyPairingStatus(status)
 
             if status.status == "active" {
+                await retryPendingResetIfNeeded()
+                await retryPendingShootIfNeeded()
                 let today = Self.todayDayKey()
                 let session = try await sessionService.fetchCurrent(date: today)
                 self.currentSession = session
@@ -443,6 +446,7 @@ final class TogetherCoordinator: ObservableObject {
         defer { isBusy = false }
         do {
             _ = try await identityManager.validAccessToken()
+            await retryPendingResetIfNeeded()
             await retryPendingShootIfNeeded()
             let ctx = try await sessionService.getOrCreateDayContext(
                 date: Self.todayDayKey(),
@@ -470,7 +474,9 @@ final class TogetherCoordinator: ObservableObject {
         if ts.status == "expired" || ts.status == "cancelled" { return false }
         let myIsA = (ts.userAId == cachedUserId)
         let myShotAt = myIsA ? ts.userAShotAt : ts.userBShotAt
-        if myShotAt != nil { return false }
+        let pendingResetMatches = UserDefaults.standard.string(forKey: pendingResetSessionKey) == ts.sessionId
+        let pendingShootMatches = UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId
+        if myShotAt != nil && (!pendingResetMatches || pendingShootMatches) { return false }
         if ts.selectionMode == "chooseOneOfThree" && ts.selectionLockedAt == nil {
             return false
         }
@@ -549,11 +555,28 @@ final class TogetherCoordinator: ObservableObject {
         }
         UserDefaults.standard.set(sessionId, forKey: pendingShootSessionKey)
         _ = try? await identityManager.validAccessToken()
+        await retryPendingResetIfNeeded()
         await retryPendingShootIfNeeded()
         if let ts = togetherSession, ts.sessionId == sessionId {
             Task { @MainActor in
                 await self.syncTogetherSessionPhotos(ts)
             }
+        }
+    }
+
+    private func retryPendingResetIfNeeded() async {
+        guard let pendingSessionId = UserDefaults.standard.string(forKey: pendingResetSessionKey),
+              !pendingSessionId.isEmpty else { return }
+        do {
+            let updated = try await sessionService.resetTogetherShutter(sessionId: pendingSessionId)
+            UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
+            applyTogetherSessionIfNewer(updated)
+        } catch let apiError as APIError {
+            if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
+                UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
+            }
+        } catch {
+            // Keep pendingResetSessionKey for next async sync attempt without blocking UI.
         }
     }
 
@@ -702,6 +725,7 @@ final class TogetherCoordinator: ObservableObject {
 
     func syncTogetherSessionPhotos(_ ts: TogetherSessionPayload) async {
         _ = try? await identityManager.validAccessToken()
+        await retryPendingResetIfNeeded()
         await retryPendingShootIfNeeded()
         let activePairing = pairingStatus?.pairingId
         let fallbackKey = sessionSymmetricKey(sessionId: ts.sessionId, pairingId: ts.pairingId)
@@ -831,25 +855,52 @@ final class TogetherCoordinator: ObservableObject {
 
     func resetMyTogetherShutter(for dayKey: String) async throws {
         guard isPaired else { return }
-        _ = try await identityManager.validAccessToken()
-        let session: TogetherSessionPayload? = if let ts = togetherSession, ts.sessionDate == dayKey {
-            ts
-        } else {
-            try await sessionService.fetchCurrentTogether(date: dayKey)
+        let cached = (togetherSession?.sessionDate == dayKey) ? togetherSession : nil
+        do {
+            _ = try await identityManager.validAccessToken()
+            let session: TogetherSessionPayload? = if let ts = cached {
+                ts
+            } else {
+                try await sessionService.fetchCurrentTogether(date: dayKey)
+            }
+            guard let ts = session else { return }
+            await syncQueue.removeTasks(forSessionId: ts.sessionId)
+            self.syncTasks = await syncQueue.allTasks()
+            if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
+                UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+            }
+            TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
+            self.composedManifest = nil
+            self.statusBanner = nil
+            self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
+            let updated = try await sessionService.resetTogetherShutter(sessionId: ts.sessionId)
+            if UserDefaults.standard.string(forKey: pendingResetSessionKey) == ts.sessionId {
+                UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
+            }
+            applyTogetherSessionIfNewer(updated)
+            await syncTogetherSessionPhotos(updated)
+        } catch {
+            if let apiError = error as? APIError,
+               case .httpStatus(let code, _, _, _) = apiError,
+               code >= 400 && code < 500 && code != 401 && code != 408 && code != 429 {
+                throw error
+            }
+            // Transient network/auth error: queue offline withdrawal if we know the session, so recovery syncs automatically.
+            if let ts = cached {
+                UserDefaults.standard.set(ts.sessionId, forKey: pendingResetSessionKey)
+                if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
+                    UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+                }
+                await syncQueue.removeTasks(forSessionId: ts.sessionId)
+                self.syncTasks = await syncQueue.allTasks()
+                TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
+                self.composedManifest = nil
+                self.statusBanner = nil
+                self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
+                return
+            }
+            throw error
         }
-        guard let ts = session else { return }
-        await syncQueue.removeTasks(forSessionId: ts.sessionId)
-        self.syncTasks = await syncQueue.allTasks()
-        if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
-            UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
-        }
-        TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
-        self.composedManifest = nil
-        self.statusBanner = nil
-        self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
-        let updated = try await sessionService.resetTogetherShutter(sessionId: ts.sessionId)
-        applyTogetherSessionIfNewer(updated)
-        await syncTogetherSessionPhotos(updated)
     }
 
     func resetTogetherPrompt(for dayKey: String) async throws {

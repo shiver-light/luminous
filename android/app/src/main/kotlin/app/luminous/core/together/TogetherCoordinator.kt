@@ -165,6 +165,7 @@ class TogetherCoordinator(
         _uiState.update { it.copy(isBusy = true, errorMessage = null) }
         try {
             identityManager.validAccessToken()
+            retryPendingResetIfNeeded()
             retryPendingShootIfNeeded()
             val cur = _uiState.value
             val ctx = sessionService.getOrCreateDayContext(
@@ -191,32 +192,61 @@ class TogetherCoordinator(
 
     suspend fun resetMyTogetherShutter(dayKey: String) {
         if (identityManager.currentSession() == null) return
-        identityManager.validAccessToken()
-        val session = _uiState.value.togetherSession?.takeIf { it.sessionDate == dayKey }
-            ?: sessionService.fetchCurrentTogether(dayKey)
-            ?: sessionService.getOrCreateDayContext(
-                date = dayKey,
-                timezone = java.util.TimeZone.getDefault().id,
-                format = _uiState.value.effectiveCaptureFormat.wireCaptureFormat,
-                schedule = _uiState.value.captureSchedule.wireValue,
-            )
-        val updated = sessionService.resetTogetherShutter(session.sessionId)
-        if (prefs.getString("pending_shoot_session_id", null) == session.sessionId) {
-            prefs.edit().remove("pending_shoot_session_id").apply()
+        val cached = _uiState.value.togetherSession?.takeIf { it.sessionDate == dayKey }
+        try {
+            identityManager.validAccessToken()
+            val session = cached
+                ?: sessionService.fetchCurrentTogether(dayKey)
+                ?: sessionService.getOrCreateDayContext(
+                    date = dayKey,
+                    timezone = java.util.TimeZone.getDefault().id,
+                    format = _uiState.value.effectiveCaptureFormat.wireCaptureFormat,
+                    schedule = _uiState.value.captureSchedule.wireValue,
+                )
+            val updated = sessionService.resetTogetherShutter(session.sessionId)
+            if (prefs.getString("pending_reset_session_id", null) == session.sessionId) {
+                prefs.edit().remove("pending_reset_session_id").apply()
+            }
+            if (prefs.getString("pending_shoot_session_id", null) == session.sessionId) {
+                prefs.edit().remove("pending_shoot_session_id").apply()
+            }
+            syncQueue.removeTasks(session.sessionId)
+            TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
+            val remainingTasks = syncQueue.allTasks()
+            _uiState.update {
+                it.copy(
+                    composedManifest = null,
+                    syncTasks = remainingTasks,
+                    statusBanner = null,
+                    sharedArtworks = it.sharedArtworks.filterNot { art -> art.sessionId == session.sessionId },
+                )
+            }
+            applyTogetherSessionIfNewer(updated)
+            syncTogetherSessionPhotos(updated)
+        } catch (ex: Exception) {
+            if (ex is ApiException.HttpStatus && ex.statusCode in 400..499 && ex.statusCode !in listOf(401, 408, 429)) {
+                throw ex
+            }
+            if (cached != null) {
+                prefs.edit().putString("pending_reset_session_id", cached.sessionId).apply()
+                if (prefs.getString("pending_shoot_session_id", null) == cached.sessionId) {
+                    prefs.edit().remove("pending_shoot_session_id").apply()
+                }
+                syncQueue.removeTasks(cached.sessionId)
+                TogetherArtworkComposer.clearManifest(appContext, cached.sessionId, dayKey)
+                val remainingTasks = syncQueue.allTasks()
+                _uiState.update {
+                    it.copy(
+                        composedManifest = null,
+                        syncTasks = remainingTasks,
+                        statusBanner = null,
+                        sharedArtworks = it.sharedArtworks.filterNot { art -> art.sessionId == cached.sessionId },
+                    )
+                }
+                return
+            }
+            throw ex
         }
-        syncQueue.removeTasks(session.sessionId)
-        TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
-        val remainingTasks = syncQueue.allTasks()
-        _uiState.update {
-            it.copy(
-                composedManifest = null,
-                syncTasks = remainingTasks,
-                statusBanner = null,
-                sharedArtworks = it.sharedArtworks.filterNot { art -> art.sessionId == session.sessionId },
-            )
-        }
-        applyTogetherSessionIfNewer(updated)
-        syncTogetherSessionPhotos(updated)
     }
 
     suspend fun resetTogetherPrompt(dayKey: String) {
@@ -553,6 +583,8 @@ class TogetherCoordinator(
             val status = pairingService.fetchStatus()
             applyPairingStatus(status, auth.userId)
             if (status.status == "active") {
+                retryPendingResetIfNeeded()
+                retryPendingShootIfNeeded()
                 val today = LocalDate.now().toString()
                 val session = sessionService.fetchCurrent(today)
                 val photos = if (session != null) {
@@ -751,7 +783,9 @@ class TogetherCoordinator(
         if (ts.status == "expired" || ts.status == "cancelled") return false
         val myIsA = ts.userAId == state.currentUserId
         val myShotAt = if (myIsA) ts.userAShotAt else ts.userBShotAt
-        if (myShotAt != null) return false
+        val pendingResetMatches = prefs.getString("pending_reset_session_id", null) == ts.sessionId
+        val pendingShootMatches = prefs.getString("pending_shoot_session_id", null) == ts.sessionId
+        if (myShotAt != null && (!pendingResetMatches || pendingShootMatches)) return false
         if (ts.selectionMode == "chooseOneOfThree" && ts.selectionLockedAt == null) return false
         return true
     }
@@ -827,10 +861,26 @@ class TogetherCoordinator(
         )
         prefs.edit().putString("pending_shoot_session_id", sessionId).apply()
         runCatching { identityManager.validAccessToken() }
+        retryPendingResetIfNeeded()
         retryPendingShootIfNeeded()
         val ts = _uiState.value.togetherSession
         if (ts != null && ts.sessionId == sessionId) {
             syncTogetherSessionPhotos(ts)
+        }
+    }
+
+    private suspend fun retryPendingResetIfNeeded() {
+        val pendingSessionId = prefs.getString("pending_reset_session_id", null)?.takeIf { it.isNotBlank() } ?: return
+        try {
+            val updated = sessionService.resetTogetherShutter(pendingSessionId)
+            prefs.edit().remove("pending_reset_session_id").apply()
+            applyTogetherSessionIfNewer(updated)
+        } catch (ex: ApiException.HttpStatus) {
+            if (ex.statusCode == 404 || ex.statusCode == 409 || ex.statusCode == 410) {
+                prefs.edit().remove("pending_reset_session_id").apply()
+            }
+        } catch (_: Exception) {
+            // Keep pending_reset_session_id for next async sync attempt without blocking UI.
         }
     }
 
@@ -851,6 +901,7 @@ class TogetherCoordinator(
 
     suspend fun syncTogetherSessionPhotos(ts: TogetherSessionPayload) {
         runCatching { identityManager.validAccessToken() }
+        retryPendingResetIfNeeded()
         retryPendingShootIfNeeded()
         val activePairing = _uiState.value.pairingStatus?.pairingId
         val fallbackKey = sessionSymmetricKey(ts.sessionId, ts.pairingId)
