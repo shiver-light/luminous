@@ -363,6 +363,20 @@ class SharedSessionService(
         ).value.data
     }
 
+    suspend fun resetTogetherShutter(sessionId: String): TogetherSessionPayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-reset-shutter", method = HttpMethod.POST, bearerToken = token),
+        ).value.data
+    }
+
+    suspend fun resetTogetherPrompt(sessionId: String): TogetherSessionPayload {
+        val token = requireAccessToken()
+        return client.send<ApiEnvelope<TogetherSessionPayload>>(
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-reset-prompt", method = HttpMethod.POST, bearerToken = token),
+        ).value.data
+    }
+
     private fun requireAccessToken(): String =
         identity.loadSession()?.accessToken?.takeIf { it.isNotBlank() }
             ?: throw ApiException.HttpStatus(401, 10401, "not_authenticated", null)

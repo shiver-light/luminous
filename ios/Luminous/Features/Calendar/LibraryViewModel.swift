@@ -707,6 +707,9 @@ final class LibraryViewModel {
                 errorMessage = "已拍下第一张跨日作品，请先保留为单幅或重置后再重选主题。"
                 return false
             }
+            if TogetherCoordinator.shared.isPaired {
+                try await TogetherCoordinator.shared.resetTogetherPrompt(for: key)
+            }
             let regenerated = try inspiration.regenerateTodayForDebug()
             PairedPromptRepository.shared.clearAllSelections(for: key)
             let format = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: "selectedCaptureFormat") ?? "") ?? .single
@@ -731,6 +734,9 @@ final class LibraryViewModel {
             if record?.state == .capturing || record?.state == .processing {
                 errorMessage = "今日照片仍在处理，请稍后重试。"
                 return false
+            }
+            if TogetherCoordinator.shared.isPaired {
+                try? await TogetherCoordinator.shared.resetMyTogetherShutter(for: key)
             }
             if let artwork { context.delete(artwork) }
             if let record { context.delete(record) }

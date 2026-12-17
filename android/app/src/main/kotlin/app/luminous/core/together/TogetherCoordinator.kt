@@ -179,6 +179,37 @@ class TogetherCoordinator(
         }
     }
 
+    suspend fun resetMyTogetherShutter(dayKey: String) {
+        if (!_uiState.value.isPaired) return
+        identityManager.validAccessToken()
+        val session = _uiState.value.togetherSession?.takeIf { it.sessionDate == dayKey }
+            ?: runCatching { sessionService.fetchCurrentTogether(dayKey) }.getOrNull()
+            ?: return
+        syncQueue.removeTasks(session.sessionId)
+        TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
+        _uiState.update { it.copy(composedManifest = null, syncTasks = emptyList()) }
+        val updated = sessionService.resetTogetherShutter(session.sessionId)
+        applyTogetherSessionIfNewer(updated)
+        syncTogetherSessionPhotos(updated)
+    }
+
+    suspend fun resetTogetherPrompt(dayKey: String) {
+        if (!_uiState.value.isPaired) return
+        identityManager.validAccessToken()
+        val session = _uiState.value.togetherSession?.takeIf { it.sessionDate == dayKey }
+            ?: runCatching { sessionService.fetchCurrentTogether(dayKey) }.getOrNull()
+            ?: return
+        val remotePhotos = runCatching { photoSyncService.listSessionPhotos(session.sessionId) }
+            .getOrDefault(_uiState.value.sessionPhotos)
+        if (session.userAShotAt != null || session.userBShotAt != null || remotePhotos.isNotEmpty()) {
+            throw IllegalStateException("需双方快门均重置后，才可重置今日共同主题。")
+        }
+        TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
+        _uiState.update { it.copy(composedManifest = null, statusBanner = null) }
+        val updated = sessionService.resetTogetherPrompt(session.sessionId)
+        applyTogetherSessionIfNewer(updated)
+    }
+
     suspend fun confirmFirstWins(choiceId: String?) {
         val session = _uiState.value.togetherSession ?: return
         _uiState.update { it.copy(isBusy = true, errorMessage = null) }
@@ -774,18 +805,42 @@ class TogetherCoordinator(
             .getOrDefault(_uiState.value.sessionPhotos)
         val myId = _uiState.value.currentUserId
         var partnerBytes = _uiState.value.partnerPhotoBytes
+        val partnerPhoto = if (myId != null) photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed } else null
         if (myId != null) {
-            val partnerPhoto = photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed }
-            if (partnerPhoto != null && (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerBytes == null)) {
-                val secretKey = javax.crypto.spec.SecretKeySpec(fallbackKey, "AES")
-                val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }.getOrNull()
-                if (downloaded != null) {
-                    partnerBytes = downloaded
-                    downloadedPartnerPhotoId = partnerPhoto.photoId
+            if (partnerPhoto != null) {
+                if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerBytes == null) {
+                    val secretKey = javax.crypto.spec.SecretKeySpec(fallbackKey, "AES")
+                    val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }.getOrNull()
+                    if (downloaded != null) {
+                        partnerBytes = downloaded
+                        downloadedPartnerPhotoId = partnerPhoto.photoId
+                    }
+                }
+            } else {
+                partnerBytes = null
+                downloadedPartnerPhotoId = null
+                val existingManifest = TogetherArtworkComposer.manifestForSessionId(
+                    ts.sessionId,
+                    TogetherArtworkComposer.defaultRootDir(appContext),
+                )
+                if (existingManifest != null) {
+                    val dao = attachedArtworkDao
+                    val storage = attachedPhotoStorage
+                    val myRaw = TogetherArtworkComposer.loadMyOriginalFrameBytes(existingManifest, ts, myId)
+                    if (dao != null && storage != null && myRaw != null) {
+                        runCatching {
+                            val restored = storage.save(myRaw)
+                            dao.updatePhotoFiles(
+                                dayKey = ts.sessionDate,
+                                originalName = restored.originalName,
+                                thumbnailName = restored.thumbnailName,
+                            )
+                        }
+                    }
+                    TogetherArtworkComposer.clearManifest(appContext, ts.sessionId, ts.sessionDate)
                 }
             }
         }
-        val partnerPhoto = if (myId != null) photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed } else null
         val myPhotoMeta = if (myId != null) photos.firstOrNull { it.uploaderUserId == myId }?.renderMeta else null
         val manifest = if (partnerBytes != null && myId != null && attachedArtworkDao != null && attachedPhotoStorage != null) {
             runCatching {

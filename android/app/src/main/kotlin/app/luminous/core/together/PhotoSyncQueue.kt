@@ -211,6 +211,14 @@ class PhotoSyncQueue(
         persistLocked()
     }
 
+    suspend fun removeTasks(sessionId: String) = mutex.withLock {
+        tasks.filter { it.sessionId == sessionId }.forEach { task ->
+            runCatching { File(task.localFilePath).delete() }
+        }
+        tasks.removeAll { it.sessionId == sessionId }
+        persistLocked()
+    }
+
     private fun persistLocked() {
         runCatching {
             queueFile.parentFile?.mkdirs()

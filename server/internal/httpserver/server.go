@@ -153,6 +153,8 @@ func NewRouter(
 							sessionGroup.POST("/:id/cancel", sessionHandler.Together.CancelSession)
 							sessionGroup.POST("/:id/withdraw", sessionHandler.Together.WithdrawSession)
 							sessionGroup.POST("/:id/together-shoot", sessionHandler.Together.ShootTogether)
+							sessionGroup.POST("/:id/together-reset-shutter", sessionHandler.Together.ResetTogetherShutter)
+							sessionGroup.POST("/:id/together-reset-prompt", sessionHandler.Together.ResetTogetherPrompt)
 						}
 					}
 					if sessionHandler.Together != nil {

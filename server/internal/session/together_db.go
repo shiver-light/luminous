@@ -694,3 +694,186 @@ func (s *TogetherService) shootTogetherDB(
 	})
 	return out, pref, errStatus, errMsg, err
 }
+
+func (s *TogetherService) resetTogetherShutterDB(
+	ctx context.Context,
+	sessionID, userID string,
+	now time.Time,
+) (*togetherSessionRecord, TogetherPreferences, int, string, error) {
+	var out *togetherSessionRecord
+	var pref TogetherPreferences
+	var errStatus int
+	var errMsg string
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row sharedSessionFullDB
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", sessionID).
+			First(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				errStatus = 404
+				errMsg = "session_not_found"
+				return nil
+			}
+			return err
+		}
+		if row.UserAID != userID && row.UserBID != userID {
+			errStatus = 404
+			errMsg = "session_not_found"
+			return nil
+		}
+		if row.Status == StatusExpired || row.Status == StatusCancelled {
+			errStatus = 409
+			errMsg = "session_expired"
+			return nil
+		}
+
+		if err := tx.Exec("DELETE FROM shared_artworks WHERE session_id = ?", sessionID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("DELETE FROM shared_photos WHERE session_id = ? AND uploader_user_id = ?", sessionID, userID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("DELETE FROM photo_upload_tickets WHERE session_id = ? AND uploader_user_id = ?", sessionID, userID).Error; err != nil {
+			return err
+		}
+
+		if userID == row.UserAID {
+			row.UserAShotAt = nil
+		} else {
+			row.UserBShotAt = nil
+		}
+		row.CompletedAt = nil
+		if row.UserAShotAt != nil || row.UserBShotAt != nil {
+			row.Status = StatusWaitingPartner
+			row.LifecycleState = LifecyclePartial
+		} else if row.SelectionLockedAt != nil {
+			row.Status = StatusReady
+			row.LifecycleState = LifecycleAvailable
+		} else {
+			row.Status = StatusReady
+			row.LifecycleState = LifecycleAvailable
+		}
+		row.Revision++
+		row.UpdatedAt = now
+		if err := tx.Save(&row).Error; err != nil {
+			return err
+		}
+
+		var pRow togetherPreferencesDB
+		_ = tx.Where("pairing_id = ?", row.PairingID).First(&pRow).Error
+		out = row.toRecord()
+		pref = TogetherPreferences{
+			InspirationMode:        pRow.InspirationMode,
+			CaptureFormat:          pRow.CaptureFormat,
+			PendingInspirationMode: pRow.PendingInspirationMode,
+			PendingCaptureFormat:   pRow.PendingCaptureFormat,
+			PendingEffectiveDate:   pRow.PendingEffectiveDate,
+			RoleTurn:               row.RoleTurn,
+			NextRoleTurn:           pRow.NextRoleTurn,
+		}
+		return nil
+	})
+	return out, pref, errStatus, errMsg, err
+}
+
+func (s *TogetherService) resetTogetherPromptDB(
+	ctx context.Context,
+	sessionID, userID string,
+	now time.Time,
+) (*togetherSessionRecord, TogetherPreferences, int, string, error) {
+	var out *togetherSessionRecord
+	var pref TogetherPreferences
+	var errStatus int
+	var errMsg string
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row sharedSessionFullDB
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", sessionID).
+			First(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				errStatus = 404
+				errMsg = "session_not_found"
+				return nil
+			}
+			return err
+		}
+		if row.UserAID != userID && row.UserBID != userID {
+			errStatus = 404
+			errMsg = "session_not_found"
+			return nil
+		}
+		if row.Status == StatusExpired || row.Status == StatusCancelled {
+			errStatus = 409
+			errMsg = "session_expired"
+			return nil
+		}
+		var photoCount int64
+		if err := tx.Raw("SELECT COUNT(*) FROM shared_photos WHERE session_id = ? AND status <> 'deleted'", sessionID).Scan(&photoCount).Error; err != nil {
+			return err
+		}
+		if row.UserAShotAt != nil || row.UserBShotAt != nil || photoCount > 0 {
+			errStatus = 409
+			errMsg = "both_shutters_must_be_reset"
+			return nil
+		}
+
+		newSeed := row.SharedSeed + 1
+		if newSeed <= 0 {
+			newSeed = now.UnixNano() & 0x7fffffff
+		}
+		var bundle TogetherCandidateBundle
+		switch row.SelectionMode {
+		case SelectionRandom:
+			bundle.Shared = DrawCandidatesForFormat(newSeed, "random", row.CaptureFormat, 1)
+		case SelectionFree:
+			bundle.Shared = []PromptCandidate{{PromptID: "free", PromptTitle: "无题", EnglishTitle: "UNTITLED", PromptType: "free", CatalogVersion: "1"}}
+		default:
+			bundle.Shared = DrawCandidatesForFormat(newSeed, "threeChoice", row.CaptureFormat, 3)
+		}
+		cBytes, _ := json.Marshal(bundle)
+
+		row.SharedSeed = newSeed
+		row.CandidatesJSON = cBytes
+		row.SelectionLockedAt = nil
+		row.PromptLocked = false
+		row.CaptureFormatLocked = false
+		row.SelectedByUserID = nil
+		row.ConfirmedCaptureFormat = nil
+		row.UserAChoiceID = nil
+		row.UserBChoiceID = nil
+		row.UserAPromptJSON = nil
+		row.UserBPromptJSON = nil
+		row.AssignmentsJSON = []byte("[]")
+		row.PromptID = ""
+		row.PromptTitle = ""
+		row.PromptType = ""
+		row.Status = StatusReady
+		row.LifecycleState = LifecycleAvailable
+		row.Revision++
+		row.UpdatedAt = now
+
+		if err := tx.Exec("DELETE FROM together_daily_prompt_locks WHERE pairing_id = ? AND session_date = ?", row.PairingID, row.SessionDate).Error; err != nil {
+			return err
+		}
+		if err := tx.Save(&row).Error; err != nil {
+			return err
+		}
+
+		var pRow togetherPreferencesDB
+		_ = tx.Where("pairing_id = ?", row.PairingID).First(&pRow).Error
+		out = row.toRecord()
+		pref = TogetherPreferences{
+			InspirationMode:        pRow.InspirationMode,
+			CaptureFormat:          pRow.CaptureFormat,
+			PendingInspirationMode: pRow.PendingInspirationMode,
+			PendingCaptureFormat:   pRow.PendingCaptureFormat,
+			PendingEffectiveDate:   pRow.PendingEffectiveDate,
+			RoleTurn:               row.RoleTurn,
+			NextRoleTurn:           pRow.NextRoleTurn,
+		}
+		return nil
+	})
+	return out, pref, errStatus, errMsg, err
+}

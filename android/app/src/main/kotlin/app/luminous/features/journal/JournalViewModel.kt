@@ -205,6 +205,9 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
     fun reexposeToday() {
         viewModelScope.launch {
             val todayKey = container.dayKeys.key(container.clock.now())
+            if (container.togetherCoordinator.uiState.value.isPaired) {
+                runCatching { container.togetherCoordinator.resetMyTogetherShutter(todayKey) }
+            }
             val artwork = container.database.artworkDao().getByDayKey(todayKey)
             if (artwork != null) {
                 runCatching {
@@ -231,6 +234,9 @@ class JournalViewModel(private val container: LuminousAppContainer) : ViewModel(
                 val pendingWork = container.acrossTimeCoordinator.activePendingWork(todayKey, nowMillis)
                 if (pendingWork != null) {
                     throw IllegalStateException("已拍下第一张跨日作品，请先保留为单幅或重置后再重选主题。")
+                }
+                if (container.togetherCoordinator.uiState.value.isPaired) {
+                    container.togetherCoordinator.resetTogetherPrompt(todayKey)
                 }
                 val regenerated = container.promptService.regenerateToday(isShutterConsumed = shutterUsed)
                 container.pairedPromptRepository.clearAllSelectionsForDay(todayKey)

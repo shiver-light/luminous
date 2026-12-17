@@ -671,15 +671,81 @@ final class TogetherCoordinator: ObservableObject {
                 myId = session.userId
                 self.cachedUserId = session.userId
             }
-            if let myId,
-               let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }),
-               (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil),
-               let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {
-                self.partnerPhotoData = downloaded
-                self.downloadedPartnerPhotoId = partnerPhoto.photoId
+            if let myId {
+                if let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }) {
+                    if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil),
+                       let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {
+                        self.partnerPhotoData = downloaded
+                        self.downloadedPartnerPhotoId = partnerPhoto.photoId
+                    }
+                } else {
+                    self.partnerPhotoData = nil
+                    self.downloadedPartnerPhotoId = nil
+                    if let existingManifest = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
+                        if let storage = attachedStorage ?? (try? PhotoStorageService()),
+                           let myRaw = TogetherArtworkComposer.loadMyOriginalFrameData(
+                               manifest: existingManifest,
+                               session: ts,
+                               myUserId: myId
+                           ),
+                           let restored = try? await storage.save(data: myRaw),
+                           let container = attachedContainer {
+                            let repo = ArtworkRepository(context: container.mainContext)
+                            if let art = try? repo.record(for: ts.sessionDate) {
+                                art.originalName = restored.originalName
+                                art.thumbnailName = restored.thumbnailName
+                                try? container.mainContext.save()
+                            }
+                        }
+                        TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: ts.sessionDate)
+                        self.composedManifest = nil
+                    }
+                }
             }
             await composeTogetherArtworkIfReady()
         }
+    }
+
+    func resetMyTogetherShutter(for dayKey: String) async throws {
+        guard isPaired else { return }
+        _ = try await identityManager.validAccessToken()
+        let session: TogetherSessionPayload? = if let ts = togetherSession, ts.sessionDate == dayKey {
+            ts
+        } else {
+            try? await sessionService.fetchCurrentTogether(date: dayKey)
+        }
+        guard let ts = session else { return }
+        await syncQueue.removeTasks(forSessionId: ts.sessionId)
+        self.syncTasks = await syncQueue.allTasks()
+        TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
+        self.composedManifest = nil
+        let updated = try await sessionService.resetTogetherShutter(sessionId: ts.sessionId)
+        applyTogetherSessionIfNewer(updated)
+        await syncTogetherSessionPhotos(updated)
+    }
+
+    func resetTogetherPrompt(for dayKey: String) async throws {
+        guard isPaired else { return }
+        _ = try await identityManager.validAccessToken()
+        let session: TogetherSessionPayload? = if let ts = togetherSession, ts.sessionDate == dayKey {
+            ts
+        } else {
+            try? await sessionService.fetchCurrentTogether(date: dayKey)
+        }
+        guard let ts = session else { return }
+        let remotePhotos = (try? await photoSyncService.listSessionPhotos(sessionId: ts.sessionId)) ?? sessionPhotos
+        if ts.userAShotAt != nil || ts.userBShotAt != nil || !remotePhotos.isEmpty {
+            throw NSError(
+                domain: "TogetherCoordinator",
+                code: 409,
+                userInfo: [NSLocalizedDescriptionKey: "需双方快门均重置后，才可重置今日共同主题。"]
+            )
+        }
+        TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)
+        self.composedManifest = nil
+        self.statusBanner = nil
+        let updated = try await sessionService.resetTogetherPrompt(sessionId: ts.sessionId)
+        applyTogetherSessionIfNewer(updated)
     }
 
     func confirmFirstWins(choiceId: String?) async {

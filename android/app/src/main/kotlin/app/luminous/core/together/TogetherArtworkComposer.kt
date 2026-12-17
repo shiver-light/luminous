@@ -245,4 +245,28 @@ object TogetherArtworkComposer {
 
     fun loadOriginalFrameBytes(path: String): ByteArray? =
         runCatching { File(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
+
+    fun clearManifest(
+        context: Context,
+        sessionId: String,
+        dayKey: String,
+        rootDir: File = defaultRootDir(context),
+    ) {
+        runCatching { File(rootDir, sessionId).deleteRecursively() }
+        val indexFile = File(File(rootDir, "by_day"), "$dayKey.txt")
+        if (indexFile.exists() && indexFile.readText().trim() == sessionId) {
+            runCatching { indexFile.delete() }
+        }
+    }
+
+    fun loadMyOriginalFrameBytes(
+        manifest: TogetherComposedManifest,
+        session: TogetherSessionPayload,
+        myUserId: String,
+    ): ByteArray? {
+        val sorted = session.assignments.sortedBy { it.assignmentIndex }
+        val role01Id = if (sorted.size >= 2) sorted[0].userId else session.userAId
+        val path = if (role01Id == myUserId) manifest.role01OriginalPath else manifest.role02OriginalPath
+        return loadOriginalFrameBytes(path)
+    }
 }

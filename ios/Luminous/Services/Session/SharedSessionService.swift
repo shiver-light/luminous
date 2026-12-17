@@ -307,6 +307,18 @@ final class SharedSessionService: @unchecked Sendable {
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 
+    func resetTogetherShutter(sessionId: String) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-reset-shutter", method: .post, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
+    func resetTogetherPrompt(sessionId: String) async throws -> TogetherSessionPayload {
+        let token = try requireAccessToken()
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-reset-prompt", method: .post, bearerToken: token)
+        return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
+    }
+
     private func requireAccessToken() throws -> String {
         guard let token = identity.loadSession()?.accessToken, !token.isEmpty else {
             throw APIError.httpStatus(statusCode: 401, code: 10401, message: "not_authenticated", requestID: nil)

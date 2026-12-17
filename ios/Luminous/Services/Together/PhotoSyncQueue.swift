@@ -190,6 +190,14 @@ actor PhotoSyncQueue {
         persist()
     }
 
+    func removeTasks(forSessionId sessionId: String) {
+        for task in tasks where task.sessionId == sessionId {
+            try? FileManager.default.removeItem(atPath: task.localFilePath)
+        }
+        tasks.removeAll { $0.sessionId == sessionId }
+        persist()
+    }
+
     private func persist() {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

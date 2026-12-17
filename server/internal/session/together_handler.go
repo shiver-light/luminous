@@ -615,6 +615,103 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 }
 
+func (h *TogetherHandler) ResetTogetherShutter(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	now := h.svc.now().UTC()
+	if h.svc.db != nil {
+		rec, pref, errStatus, errMsg, err := h.svc.resetTogetherShutterDB(c.Request.Context(), c.Param("id"), userID, now)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "reset_shutter_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		if errStatus != 0 {
+			c.JSON(errStatus, gin.H{"code": 10000 + errStatus, "message": errMsg, "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	rec, ok := h.svc.sessions[c.Param("id")]
+	if !ok || (rec.UserAID != userID && rec.UserBID != userID) {
+		c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "session_not_found", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	if userID == rec.UserAID {
+		rec.UserAShotAt = nil
+	} else {
+		rec.UserBShotAt = nil
+	}
+	rec.CompletedAt = nil
+	if rec.UserAShotAt != nil || rec.UserBShotAt != nil {
+		rec.Status = StatusWaitingPartner
+		rec.LifecycleState = LifecyclePartial
+	} else {
+		rec.Status = StatusReady
+		rec.LifecycleState = LifecycleAvailable
+	}
+	rec.Revision++
+	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+	view := rec.viewForUser(userID, pref.RoleTurn)
+	view.RoleTurn = pref.RoleTurn
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+}
+
+func (h *TogetherHandler) ResetTogetherPrompt(c *gin.Context) {
+	userID := middleware.GetAuthUserID(c)
+	now := h.svc.now().UTC()
+	if h.svc.db != nil {
+		rec, pref, errStatus, errMsg, err := h.svc.resetTogetherPromptDB(c.Request.Context(), c.Param("id"), userID, now)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "reset_prompt_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		if errStatus != 0 {
+			c.JSON(errStatus, gin.H{"code": 10000 + errStatus, "message": errMsg, "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	rec, ok := h.svc.sessions[c.Param("id")]
+	if !ok || (rec.UserAID != userID && rec.UserBID != userID) {
+		c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "session_not_found", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	if rec.UserAShotAt != nil || rec.UserBShotAt != nil {
+		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": "both_shutters_must_be_reset", "requestId": middleware.GetRequestID(c)})
+		return
+	}
+	rec.SharedSeed++
+	rec.SelectionLockedAt = nil
+	rec.PromptLocked = false
+	rec.CaptureFormatLocked = false
+	rec.SelectedByUserID = nil
+	rec.ConfirmedCaptureFormat = nil
+	rec.UserAChoiceID = nil
+	rec.UserBChoiceID = nil
+	rec.UserAPrompt = nil
+	rec.UserBPrompt = nil
+	rec.Assignments = nil
+	rec.Status = StatusReady
+	rec.LifecycleState = LifecycleAvailable
+	rec.Bundle = TogetherCandidateBundle{
+		Shared: DrawCandidatesForFormat(rec.SharedSeed, "threeChoice", rec.CaptureFormat, 3),
+	}
+	rec.Revision++
+	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
+	view := rec.viewForUser(userID, pref.RoleTurn)
+	view.RoleTurn = pref.RoleTurn
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+}
+
 func (s *TogetherService) ensurePreferencesLocked(pairingID string) *TogetherPreferences {
 	p := s.preferences[pairingID]
 	if p == nil {

@@ -72,6 +72,27 @@ enum TogetherArtworkComposer {
         try? Data(contentsOf: URL(fileURLWithPath: path))
     }
 
+    static func clearManifest(forSessionId sessionId: String, dayKey: String) {
+        let sessionDir = baseDir().appendingPathComponent(sessionId, isDirectory: true)
+        try? FileManager.default.removeItem(at: sessionDir)
+        let mapURL = baseDir().appendingPathComponent("by_day", isDirectory: true).appendingPathComponent("\(dayKey).txt")
+        if let mapped = try? String(contentsOf: mapURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+           mapped == sessionId {
+            try? FileManager.default.removeItem(at: mapURL)
+        }
+    }
+
+    static func loadMyOriginalFrameData(
+        manifest: TogetherComposedManifest,
+        session: TogetherSessionPayload,
+        myUserId: String
+    ) -> Data? {
+        let myIsA = (session.userAId == myUserId)
+        let myIdx = session.assignments?.first(where: { $0.userId == myUserId })?.assignmentIndex ?? (myIsA ? 0 : 1)
+        let path = (myIdx == 0) ? manifest.role01Path : manifest.role02Path
+        return loadOriginalFrame(atPath: path)
+    }
+
     static func renderStyledFrame(
         rawData: Data,
         metaJSON: String?,

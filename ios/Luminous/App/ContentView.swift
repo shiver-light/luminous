@@ -339,15 +339,19 @@ private struct InspirationScreen: View {
                 let isDone = ts?.status == "completed" &&
                     (togetherCoordinator.partnerPhotoData != nil || togetherCoordinator.sessionPhotos.isEmpty) &&
                     isComposedOrNotNeeded
-                if isDone { break }
-                let delaySeconds: Double = (ts?.selectionLockedAt == nil) ? 4.0 : 12.0
+                let delaySeconds: Double = if ts?.selectionLockedAt == nil {
+                    4.0
+                } else if isDone {
+                    20.0
+                } else {
+                    12.0
+                }
                 try? await Task.sleep(for: .seconds(delaySeconds))
                 if Task.isCancelled { break }
                 await togetherCoordinator.loadOrCreateDayContext()
             }
         }
-        .onChange(of: togetherCoordinator.composedManifest?.composedOriginalName) { _, newValue in
-            guard newValue != nil else { return }
+        .onChange(of: togetherCoordinator.composedManifest?.composedOriginalName) { _, _ in
             Task {
                 await viewModel?.refresh()
                 await libraryViewModel?.refresh(visibleMonth: Date())

@@ -98,9 +98,7 @@ fun HomeScreen(
     }
 
     LaunchedEffect(togetherState?.composedManifest?.composedOriginalName) {
-        if (togetherState?.composedManifest != null) {
-            viewModel.refresh()
-        }
+        viewModel.refresh()
     }
 
     LaunchedEffect(
@@ -117,8 +115,11 @@ fun HomeScreen(
                 val ts = cur?.togetherSession
                 val isDone = ts?.status == "completed" &&
                     (cur.partnerPhotoBytes != null || cur.sessionPhotos.isEmpty())
-                if (isDone) break
-                val delayMs = if (ts?.selectionLockedAt == null) 4000L else 12000L
+                val delayMs = when {
+                    ts?.selectionLockedAt == null -> 4000L
+                    isDone -> 20000L
+                    else -> 12000L
+                }
                 kotlinx.coroutines.delay(delayMs)
                 togetherCoordinator?.loadOrCreateDayContext()
             }
