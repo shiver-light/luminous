@@ -127,6 +127,9 @@ struct ContentView: View {
 
     @MainActor private func refreshStatus() async {
         calendarNavigation.syncWithClock()
+        if TogetherCoordinator.shared.isPaired {
+            await TogetherCoordinator.shared.loadOrCreateDayContext()
+        }
         await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
         await viewModel?.refresh()
     }
@@ -342,9 +345,9 @@ private struct InspirationScreen: View {
                 let delaySeconds: Double = if ts?.selectionLockedAt == nil {
                     4.0
                 } else if isDone {
-                    20.0
+                    6.0
                 } else {
-                    12.0
+                    8.0
                 }
                 try? await Task.sleep(for: .seconds(delaySeconds))
                 if Task.isCancelled { break }

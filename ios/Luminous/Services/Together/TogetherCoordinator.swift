@@ -852,11 +852,20 @@ final class TogetherCoordinator: ObservableObject {
             let syncedMode = Self.modeFromWire(incoming.confirmedCaptureFormat ?? incoming.captureFormat)
             self.selectedMode = syncedMode
         }
+        let lastPartnerShotKey = "luminous_together_last_partner_shot_session"
+        let persistedPartnerShot = UserDefaults.standard.string(forKey: lastPartnerShotKey) == incoming.sessionId
+        let hadPartnerShot = partnerShotBefore || persistedPartnerShot
+        if partnerShotNow {
+            UserDefaults.standard.set(incoming.sessionId, forKey: lastPartnerShotKey)
+        } else if persistedPartnerShot {
+            UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
+        }
         if partnerShotNow && !partnerShotBefore {
             statusBanner = "对方已完成今日拍摄"
-        } else if !partnerShotNow && partnerShotBefore {
+        } else if !partnerShotNow && hadPartnerShot {
             statusBanner = "对方已撤回今日拍摄"
         } else if lockedFormatBefore && !lockedFormatNow {
+            UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
             statusBanner = "今日共同主题已重置，请重新选择。"
         } else if (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
                     (incoming.selectedByUserId != nil &&
