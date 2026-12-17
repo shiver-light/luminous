@@ -150,6 +150,15 @@ class TogetherCoordinator(
                 refreshOnForeground()
             }
         }
+        coordinatorScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15_000L)
+                val st = _uiState.value
+                if (st.isPaired && !st.isBusy) {
+                    runCatching { loadOrCreateDayContext() }
+                }
+            }
+        }
     }
 
     private fun registerNetworkCallback() {

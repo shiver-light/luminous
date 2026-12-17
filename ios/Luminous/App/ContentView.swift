@@ -18,7 +18,7 @@ struct ContentView: View {
     @State private var showingDebugConfirmation = false
     @State private var debugAction: DebugEasterEggAction = .shutter
     #endif
-    private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+    private let refreshTimer = Timer.publish(every: 12, on: .main, in: .common).autoconnect()
 
     var body: some View {
         TabView(selection: $selection) {
@@ -567,14 +567,20 @@ private struct InspirationScreen: View {
                 Text("BETWEEN US · 彼此协作")
                     .font(LuminousTypography.eyebrow)
                     .foregroundStyle(LuminousTheme.forest)
-                let myShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                let serverMyShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                let syncRec = (togetherCoordinator.shutterSyncRecord?.dayKey == ts.sessionDate) ? togetherCoordinator.shutterSyncRecord : nil
+                let myShot: Bool = {
+                    if syncRec?.needsSync == true && syncRec?.phase == .withdrawn { return false }
+                    if syncRec?.needsSync == true && syncRec?.phase == .consumed { return true }
+                    return serverMyShot
+                }()
                 let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
                 TogetherStatusDotsView(
                     leftInitial: togetherCoordinator.displayName,
                     rightInitial: togetherCoordinator.partnerDisplayInitial,
                     leftShot: myShot,
                     rightShot: partnerShot,
-                    leftSyncing: hasPendingUpload,
+                    leftSyncing: hasPendingUpload || (syncRec?.needsSync == true),
                     rightSyncing: false,
                     leftChromaHex: nil,
                     rightChromaHex: nil,
@@ -596,11 +602,15 @@ private struct InspirationScreen: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 180)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
-                } else if ts.userAShotAt != nil && ts.userBShotAt != nil && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
+                } else if myShot && partnerShot && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
                     Text("双方已拍摄，等待显影完成后同步合作照片")
                         .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)
-                } else if (ts.userAShotAt != nil) != (ts.userBShotAt != nil) {
+                } else if partnerShot && !myShot {
+                    Text("对方已完成今日拍摄，等待你记录")
+                        .font(LuminousTypography.supporting)
+                        .foregroundStyle(LuminousTheme.muted)
+                } else if myShot && !partnerShot {
                     Text("等待对方完成今日拍摄")
                         .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)
@@ -723,14 +733,20 @@ private struct InspirationScreen: View {
                         $0.sessionId == ts.sessionId && $0.state != .completed && $0.state != .cancelled
                     }
                     let myIsA = ts.userAId == togetherCoordinator.cachedUserId
-                    let myShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                    let serverMyShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                    let syncRec = (togetherCoordinator.shutterSyncRecord?.dayKey == ts.sessionDate) ? togetherCoordinator.shutterSyncRecord : nil
+                    let myShot: Bool = {
+                        if syncRec?.needsSync == true && syncRec?.phase == .withdrawn { return false }
+                        if syncRec?.needsSync == true && syncRec?.phase == .consumed { return true }
+                        return serverMyShot
+                    }()
                     let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
                     TogetherStatusDotsView(
                         leftInitial: togetherCoordinator.displayName,
                         rightInitial: togetherCoordinator.partnerDisplayInitial,
                         leftShot: myShot,
                         rightShot: partnerShot,
-                        leftSyncing: hasPendingUpload,
+                        leftSyncing: hasPendingUpload || (syncRec?.needsSync == true),
                         rightSyncing: false,
                         leftChromaHex: nil,
                         rightChromaHex: nil,
@@ -751,8 +767,18 @@ private struct InspirationScreen: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                         }
                         .padding(.top, 8)
-                    } else if ts.userAShotAt != nil && ts.userBShotAt != nil && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
+                    } else if myShot && partnerShot && togetherCoordinator.sessionPhotos.contains(where: { !$0.downloadAllowed }) {
                         Text("双方已拍摄，等待显影完成后同步合作照片")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.muted)
+                            .padding(.top, 4)
+                    } else if partnerShot && !myShot {
+                        Text("对方已完成今日拍摄，等待你记录")
+                            .font(LuminousTypography.supporting)
+                            .foregroundStyle(LuminousTheme.muted)
+                            .padding(.top, 4)
+                    } else if myShot && !partnerShot {
+                        Text("等待对方完成今日拍摄")
                             .font(LuminousTypography.supporting)
                             .foregroundStyle(LuminousTheme.muted)
                             .padding(.top, 4)

@@ -446,7 +446,13 @@ fun HomeScreen(
                                 Text("$step · $dayMsg", style = LuminousTypography.supporting, color = colors.forest)
                             }
                             val myIsA = ts.userAId == togetherState.currentUserId
-                            val myShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
+                            val serverMyShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
+                            val syncRec = togetherState.shutterSyncRecord?.takeIf { it.dayKey == ts.sessionDate }
+                            val myShot = when {
+                                syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.WITHDRAWN -> false
+                                syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.CONSUMED -> true
+                                else -> serverMyShot
+                            }
                             val partnerShot = if (myIsA) ts.userBShotAt != null else ts.userAShotAt != null
                             TogetherStatusDots(
                                 leftInitial = togetherState.displayName,
@@ -479,11 +485,25 @@ fun HomeScreen(
                                             .clip(RoundedCornerShape(8.dp)),
                                     )
                                 }
-                            } else if (ts.userAShotAt != null && ts.userBShotAt != null &&
+                            } else if (myShot && partnerShot &&
                                 togetherState.sessionPhotos.any { !it.downloadAllowed }
                             ) {
                                 Text(
                                     text = "双方已拍摄，等待显影完成后同步合作照片",
+                                    style = LuminousTypography.supporting,
+                                    color = colors.muted,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            } else if (partnerShot && !myShot) {
+                                Text(
+                                    text = "对方已完成今日拍摄，等待你记录",
+                                    style = LuminousTypography.supporting,
+                                    color = colors.muted,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            } else if (myShot && !partnerShot) {
+                                Text(
+                                    text = "等待对方完成今日拍摄",
                                     style = LuminousTypography.supporting,
                                     color = colors.muted,
                                     modifier = Modifier.padding(top = 4.dp),
@@ -1202,7 +1222,13 @@ private fun TogetherPostCaptureSection(
             color = colors.forest,
         )
         val myIsA = ts.userAId == togetherState.currentUserId
-        val myShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
+        val serverMyShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
+        val syncRec = togetherState.shutterSyncRecord?.takeIf { it.dayKey == ts.sessionDate }
+        val myShot = when {
+            syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.WITHDRAWN -> false
+            syncRec?.needsSync == true && syncRec.phase == app.luminous.core.together.TogetherShutterSyncPhase.CONSUMED -> true
+            else -> serverMyShot
+        }
         val partnerShot = if (myIsA) ts.userBShotAt != null else ts.userAShotAt != null
         TogetherStatusDots(
             leftInitial = togetherState.displayName,
@@ -1234,7 +1260,7 @@ private fun TogetherPostCaptureSection(
                     .height(180.dp)
                     .clip(RoundedCornerShape(8.dp)),
             )
-        } else if (ts.userAShotAt != null && ts.userBShotAt != null &&
+        } else if (myShot && partnerShot &&
             togetherState.sessionPhotos.any { !it.downloadAllowed }
         ) {
             Text(
@@ -1242,7 +1268,13 @@ private fun TogetherPostCaptureSection(
                 style = LuminousTypography.supporting,
                 color = colors.muted,
             )
-        } else if ((ts.userAShotAt != null) != (ts.userBShotAt != null)) {
+        } else if (partnerShot && !myShot) {
+            Text(
+                text = "对方已完成今日拍摄，等待你记录",
+                style = LuminousTypography.supporting,
+                color = colors.muted,
+            )
+        } else if (myShot && !partnerShot) {
             Text(
                 text = "等待对方完成今日拍摄",
                 style = LuminousTypography.supporting,
