@@ -399,11 +399,14 @@ fun HomeScreen(
                                 val dayMsg = if (assignment.myScheduledDay == "TODAY") "今天，由你记录。" else "等待下一束光。"
                                 Text("$step · $dayMsg", style = LuminousTypography.supporting, color = colors.forest)
                             }
+                            val myIsA = ts.userAId == togetherState.currentUserId
+                            val myShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
+                            val partnerShot = if (myIsA) ts.userBShotAt != null else ts.userAShotAt != null
                             TogetherStatusDots(
                                 leftInitial = togetherState.displayName,
                                 rightInitial = togetherState.partnerDisplayInitial,
-                                leftShot = ts.userAShotAt != null,
-                                rightShot = ts.userBShotAt != null,
+                                leftShot = myShot,
+                                rightShot = partnerShot,
                             )
                             val partnerBitmap = remember(togetherState.partnerPhotoBytes) {
                                 togetherState.partnerPhotoBytes?.let { bytes ->
@@ -1073,11 +1076,14 @@ private fun TogetherPostCaptureSection(
             style = LuminousTypography.eyebrow,
             color = colors.forest,
         )
+        val myIsA = ts.userAId == togetherState.currentUserId
+        val myShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
+        val partnerShot = if (myIsA) ts.userBShotAt != null else ts.userAShotAt != null
         TogetherStatusDots(
             leftInitial = togetherState.displayName,
             rightInitial = togetherState.partnerDisplayInitial,
-            leftShot = ts.userAShotAt != null,
-            rightShot = ts.userBShotAt != null,
+            leftShot = myShot,
+            rightShot = partnerShot,
         )
         val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
             togetherState.composedManifest?.dayKey == ts.sessionDate

@@ -551,13 +551,15 @@ private struct InspirationScreen: View {
                 Text("BETWEEN US · 彼此协作")
                     .font(LuminousTypography.eyebrow)
                     .foregroundStyle(LuminousTheme.forest)
+                let myShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
                 TogetherStatusDotsView(
                     leftInitial: togetherCoordinator.displayName,
                     rightInitial: togetherCoordinator.partnerDisplayInitial,
-                    leftShot: ts.userAShotAt != nil,
-                    rightShot: ts.userBShotAt != nil,
-                    leftSyncing: myIsA && hasPendingUpload,
-                    rightSyncing: !myIsA && hasPendingUpload,
+                    leftShot: myShot,
+                    rightShot: partnerShot,
+                    leftSyncing: hasPendingUpload,
+                    rightSyncing: false,
                     leftChromaHex: nil,
                     rightChromaHex: nil,
                     accentColor: LuminousTheme.forest
@@ -684,13 +686,15 @@ private struct InspirationScreen: View {
                         $0.sessionId == ts.sessionId && $0.state != .completed && $0.state != .cancelled
                     }
                     let myIsA = ts.userAId == togetherCoordinator.cachedUserId
+                    let myShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+                    let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
                     TogetherStatusDotsView(
                         leftInitial: togetherCoordinator.displayName,
                         rightInitial: togetherCoordinator.partnerDisplayInitial,
-                        leftShot: ts.userAShotAt != nil,
-                        rightShot: ts.userBShotAt != nil,
-                        leftSyncing: myIsA && hasPendingUpload,
-                        rightSyncing: !myIsA && hasPendingUpload,
+                        leftShot: myShot,
+                        rightShot: partnerShot,
+                        leftSyncing: hasPendingUpload,
+                        rightSyncing: false,
                         leftChromaHex: nil,
                         rightChromaHex: nil,
                         accentColor: LuminousTheme.forest
