@@ -83,6 +83,19 @@ data class TogetherCadencePayload(
 )
 
 @Serializable
+data class TogetherParticipantServerStatus(
+    val shutterConsumed: Boolean = false,
+    val photoUploaded: Boolean = false,
+    val captureFailed: Boolean = false,
+)
+
+@Serializable
+data class TogetherRevealServerStatus(
+    val ready: Boolean = false,
+    val finalRevealAt: String? = null,
+)
+
+@Serializable
 data class TogetherSessionPayload(
     val sessionId: String,
     val pairingId: String,
@@ -120,6 +133,9 @@ data class TogetherSessionPayload(
     val userAShotAt: String? = null,
     val userBShotAt: String? = null,
     val completedAt: String? = null,
+    val myStatus: TogetherParticipantServerStatus? = null,
+    val partnerStatus: TogetherParticipantServerStatus? = null,
+    val revealStatus: TogetherRevealServerStatus? = null,
 )
 
 @Serializable
@@ -155,6 +171,14 @@ private data class ConfirmFirstWinsBody(
 @Serializable
 private data class ShootTogetherBody(
     val captureFormat: String? = null,
+    val operationId: String? = null,
+    val captureFailed: Boolean = false,
+)
+
+@Serializable
+private data class ResetTogetherShutterBody(
+    val operationId: String? = null,
+    val expectedRevision: Long? = null,
 )
 
 @Serializable
@@ -355,18 +379,36 @@ class SharedSessionService(
         ).value.data
     }
 
-    suspend fun shootTogether(sessionId: String, captureFormat: String? = null): TogetherSessionPayload {
+    suspend fun shootTogether(
+        sessionId: String,
+        captureFormat: String? = null,
+        operationId: String? = null,
+        captureFailed: Boolean = false,
+    ): TogetherSessionPayload {
         val token = requireAccessToken()
-        val body = captureFormat?.let { json.encodeToString(ShootTogetherBody(it)) }
+        val body = if (captureFormat != null || operationId != null || captureFailed) {
+            json.encodeToString(ShootTogetherBody(captureFormat, operationId, captureFailed))
+        } else {
+            null
+        }
         return client.send<ApiEnvelope<TogetherSessionPayload>>(
             ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-shoot", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
 
-    suspend fun resetTogetherShutter(sessionId: String): TogetherSessionPayload {
+    suspend fun resetTogetherShutter(
+        sessionId: String,
+        operationId: String? = null,
+        expectedRevision: Long? = null,
+    ): TogetherSessionPayload {
         val token = requireAccessToken()
+        val body = if (operationId != null || (expectedRevision != null && expectedRevision > 0L)) {
+            json.encodeToString(ResetTogetherShutterBody(operationId, expectedRevision))
+        } else {
+            null
+        }
         return client.send<ApiEnvelope<TogetherSessionPayload>>(
-            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-reset-shutter", method = HttpMethod.POST, bearerToken = token),
+            ApiEndpoint(path = "/api/v1/sessions/$sessionId/together-reset-shutter", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
 

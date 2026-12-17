@@ -55,7 +55,8 @@ final class FilmEngine: @unchecked Sendable {
         seed: UInt64,
         extraAdjustments: ImageAdjustments = ImageAdjustments(),
         options: FilmRenderOptions = FilmRenderOptions(),
-        quality: FilmRenderQuality = .fullResolution(includePaper: true)
+        quality: FilmRenderQuality = .fullResolution(includePaper: true),
+        seasonalParams: ResolvedSeasonalRenderParameters? = nil
     ) throws -> Data {
         guard let oriented = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw FilmEngineError.invalidInput
@@ -66,7 +67,8 @@ final class FilmEngine: @unchecked Sendable {
             seed: seed,
             extraAdjustments: extraAdjustments,
             options: options,
-            quality: quality
+            quality: quality,
+            seasonalParams: seasonalParams
         )
         guard let cgImage = context.createCGImage(output, from: output.extent, format: .RGBA8, colorSpace: srgbColorSpace),
               let jpeg = UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.92) else {
@@ -81,7 +83,8 @@ final class FilmEngine: @unchecked Sendable {
         seed: UInt64,
         extraAdjustments: ImageAdjustments = ImageAdjustments(),
         options: FilmRenderOptions = FilmRenderOptions(),
-        quality: FilmRenderQuality
+        quality: FilmRenderQuality,
+        seasonalParams: ResolvedSeasonalRenderParameters? = nil
     ) -> CGImage? {
         guard let output = try? renderCIImage(
             input,
@@ -89,7 +92,8 @@ final class FilmEngine: @unchecked Sendable {
             seed: seed,
             extraAdjustments: extraAdjustments,
             options: options,
-            quality: quality
+            quality: quality,
+            seasonalParams: seasonalParams
         ) else {
             return nil
         }
@@ -102,8 +106,10 @@ final class FilmEngine: @unchecked Sendable {
         seed: UInt64,
         extraAdjustments: ImageAdjustments = ImageAdjustments(),
         options: FilmRenderOptions = FilmRenderOptions(),
-        quality: FilmRenderQuality
+        quality: FilmRenderQuality,
+        seasonalParams: ResolvedSeasonalRenderParameters? = nil
     ) throws -> CIImage {
+        let activeSeasonal = (seasonalParams?.isApplied == true) ? seasonalParams : nil
         // Stage 1: Orientation & Color Space Normalization (clamp HDR safely to [0, 1])
         var image = input.transformed(by: CGAffineTransform(translationX: -input.extent.origin.x, y: -input.extent.origin.y))
         image = image.applyingFilter("CIColorClamp", parameters: [
@@ -140,16 +146,17 @@ final class FilmEngine: @unchecked Sendable {
             }
         }
 
-        // Stage 2: Exposure normalization (user fine-tuning) & Film Aspect Ratio Crop
-        if abs(extraAdjustments.exposure) > 0.001 {
-            image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: extraAdjustments.exposure])
+        // Stage 2: Exposure normalization (user fine-tuning + seasonal batch EV) & Film Aspect Ratio Crop
+        let combinedExposure = extraAdjustments.exposure + (activeSeasonal?.exposureVariationEV ?? 0.0)
+        if abs(combinedExposure) > 0.001 {
+            image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: combinedExposure])
         }
         image = aspectFillCrop(image, to: targetImageSize)
         let resolutionScale = max(targetImageSize.width / max(profile.referenceWidth, 1), 0.2)
 
         // Stage 3: Lens Softness (scaled relative to 1536-1900px reference width)
         if options.enableLensSoftness {
-            let softness = profile.softnessRadius * resolutionScale
+            let softness = (profile.softnessRadius + (activeSeasonal?.softnessDelta ?? 0.0) * 1.4) * resolutionScale
             if softness > 0.05 {
                 let blurred = image.clampedToExtent()
                     .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: softness])
@@ -162,8 +169,9 @@ final class FilmEngine: @unchecked Sendable {
         }
 
         // Stage 4: Highlight-only Bloom (no full-frame fog)
-        if options.enableBloom, profile.bloomAmount > 0.001 {
-            image = applyHighlightBloom(to: image, amount: profile.bloomAmount, resolutionScale: resolutionScale)
+        let totalBloom = profile.bloomAmount + (activeSeasonal?.highlightBloomDelta ?? 0.0) * 0.45
+        if options.enableBloom, totalBloom > 0.001 {
+            image = applyHighlightBloom(to: image, amount: totalBloom, resolutionScale: resolutionScale)
         }
 
         // Stage 5: Film Color Response / 3D LUT
@@ -175,8 +183,8 @@ final class FilmEngine: @unchecked Sendable {
                 }
             }
 
-            let combinedContrast = profile.contrast * extraAdjustments.contrast
-            let combinedSaturation = profile.saturation * extraAdjustments.saturation
+            let combinedContrast = max(0.5, (profile.contrast + (activeSeasonal?.contrastDelta ?? 0.0)) * extraAdjustments.contrast)
+            let combinedSaturation = max(0.0, (profile.saturation + (activeSeasonal?.saturationDelta ?? 0.0)) * extraAdjustments.saturation)
             image = image.applyingFilter("CIColorControls", parameters: [
                 kCIInputContrastKey: combinedContrast,
                 kCIInputSaturationKey: combinedSaturation
@@ -214,17 +222,25 @@ final class FilmEngine: @unchecked Sendable {
             ])
         }
 
+        // Stage 6.5: Seasonal Development (luminance-zoned color response + optional organic edge defect)
+        if let activeSeasonal {
+            image = applySeasonalDevelopment(to: image, params: activeSeasonal, seed: seed, isFullResolution: isFullResolution)
+        }
+
         // Stage 7: Luminance-dependent Multi-scale Film Grain (Metal GPU)
-        if options.enableGrain, profile.grainAmount > 0.001, isFullResolution {
-            image = applyMetalGrain(to: image, amount: profile.grainAmount, scale: max(1.0, resolutionScale * 1.15), seed: seed)
+        let totalGrain = profile.grainAmount + (activeSeasonal?.grainDelta ?? 0.0) * 0.28
+        if options.enableGrain, totalGrain > 0.001, isFullResolution {
+            image = applyMetalGrain(to: image, amount: totalGrain, scale: max(1.0, resolutionScale * 1.15), seed: seed)
         }
 
         // Stage 8: Low-frequency Development Variation & Peel-Apart Edge Irregularity (Metal GPU)
-        if options.enableDevelopmentVariation, (profile.developmentVariation > 0.001 || profile.edgeIrregularity > 0.001), isFullResolution {
+        let totalUnevenness = profile.developmentVariation + (activeSeasonal?.unevennessDelta ?? 0.0) * 0.35
+        let totalEdgeIrregularity = profile.edgeIrregularity * (activeSeasonal?.edgeDevelopmentFactor ?? 1.0)
+        if options.enableDevelopmentVariation, (totalUnevenness > 0.001 || totalEdgeIrregularity > 0.001), isFullResolution {
             image = applyMetalDevelopment(
                 to: image,
-                variation: profile.developmentVariation,
-                edgeIrregularity: profile.edgeIrregularity,
+                variation: totalUnevenness,
+                edgeIrregularity: totalEdgeIrregularity,
                 seed: seed
             )
         }
@@ -395,5 +411,62 @@ final class FilmEngine: @unchecked Sendable {
         return lowFreq.applyingFilter("CISoftLightBlendMode", parameters: [
             kCIInputBackgroundImageKey: image
         ]).cropped(to: image.extent)
+    }
+
+    private func applySeasonalDevelopment(
+        to image: CIImage,
+        params: ResolvedSeasonalRenderParameters,
+        seed: UInt64,
+        isFullResolution: Bool
+    ) -> CIImage {
+        let defect = isFullResolution ? params.defect : nil
+        let defectCode: Int
+        switch ChemicalDefectType(rawValue: defect?.type ?? "") {
+        case .edgeUnderdevelopment: defectCode = 1
+        case .milkyPatch: defectCode = 2
+        case .greenChemicalStain: defectCode = 3
+        case .unevenDevelopment: defectCode = 4
+        case .magentaChemicalBleed: defectCode = 5
+        case .warmEdgeFog: defectCode = 6
+        case .colorFading: defectCode = 7
+        case .purpleChemicalStain: defectCode = 8
+        default: defectCode = 0
+        }
+
+        if MetalFilmKernelCache.shared.seasonalPipeline != nil,
+           let out = try? SeasonalDevelopmentProcessor.apply(
+               withExtent: image.extent,
+               inputs: [image],
+               arguments: [
+                   "coldIntensity": params.coldIntensity,
+                   "heatIntensity": params.heatIntensity,
+                   "redGain": params.redGain,
+                   "greenGain": params.greenGain,
+                   "blueGain": params.blueGain,
+                   "blackPointLift": params.blackPointLift,
+                   "highlightCompression": params.highlightCompression,
+                   "defectType": defectCode,
+                   "defectCenterX": defect?.centerX ?? 0.5,
+                   "defectCenterY": defect?.centerY ?? 0.5,
+                   "defectRadius": defect?.radius ?? 0.0,
+                   "defectStrength": defect?.strength ?? 0.0,
+                   "seed": seed
+               ]
+           ) {
+            return out
+        }
+
+        // Fallback Core Image color matrix if Metal pipeline unavailable
+        let lift = CGFloat(params.blackPointLift * 0.5)
+        return image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: CGFloat(params.redGain), y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: 0, y: CGFloat(params.greenGain), z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: CGFloat(params.blueGain), w: 0),
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            "inputBiasVector": CIVector(x: lift, y: lift, z: lift, w: 0)
+        ]).applyingFilter("CIColorClamp", parameters: [
+            "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+            "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1)
+        ])
     }
 }

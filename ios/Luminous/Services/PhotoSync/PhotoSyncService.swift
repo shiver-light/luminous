@@ -95,6 +95,7 @@ final class PhotoSyncService: @unchecked Sendable {
         idempotencyKey: String = UUID().uuidString.lowercased(),
         halfFrameSlot: String? = nil,
         revealDelaySeconds: Int? = nil,
+        revealAt: Date? = nil,
         renderMeta: String? = nil
     ) async throws -> SharedPhotoPayload {
         let token = try requireAccessToken()
@@ -110,7 +111,10 @@ final class PhotoSyncService: @unchecked Sendable {
         if let halfFrameSlot {
             headers["X-Half-Frame-Slot"] = halfFrameSlot
         }
-        if let revealDelaySeconds, revealDelaySeconds > 0 {
+        if let revealAt {
+            let f = ISO8601DateFormatter()
+            headers["X-Reveal-At"] = f.string(from: revealAt)
+        } else if let revealDelaySeconds, revealDelaySeconds > 0 {
             headers["X-Reveal-Delay-Seconds"] = String(revealDelaySeconds)
         }
         if let renderMeta, !renderMeta.isEmpty {

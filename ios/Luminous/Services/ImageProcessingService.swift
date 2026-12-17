@@ -19,6 +19,7 @@ struct ImageAdjustments: Codable, Equatable, Sendable {
     var filmSeed: UInt64? = nil
     var developmentDurationSeconds: Int? = nil
     var renderedParametersSnapshot: FilmProfile? = nil
+    var developmentSnapshot: DevelopmentSnapshot? = nil
 }
 
 enum ImageProcessingError: Error { case invalidImage, renderingFailed }
@@ -53,7 +54,8 @@ actor ImageProcessingService {
                 profile: profile,
                 seed: adjustments.filmSeed ?? 1,
                 extraAdjustments: adjustments,
-                quality: .preview(maxDimension: maxPixelSize, includePaper: false)
+                quality: .preview(maxDimension: maxPixelSize, includePaper: false),
+                seasonalParams: adjustments.developmentSnapshot?.resolvedRenderParameters
             )
             try Task.checkCancellation()
             return rendered
@@ -120,7 +122,8 @@ actor ImageProcessingService {
                 profile: profile,
                 seed: adjustments.filmSeed ?? 1,
                 extraAdjustments: adjustments,
-                quality: .fullResolution(includePaper: true)
+                quality: .fullResolution(includePaper: true),
+                seasonalParams: adjustments.developmentSnapshot?.resolvedRenderParameters
             )
             try Task.checkCancellation()
             return rendered

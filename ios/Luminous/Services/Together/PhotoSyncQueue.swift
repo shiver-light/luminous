@@ -163,6 +163,7 @@ actor PhotoSyncQueue {
                 tasks[idx].updatedAt = Date()
                 persist()
             } catch let apiErr as APIError {
+                NSLog("[PhotoSyncQueue] apiErr task=%@ err=%@", task.taskId, apiErr.localizedDescription)
                 if case .httpStatus(let statusCode, _, _, _) = apiErr,
                    (statusCode == 404 || statusCode == 409 || statusCode == 410) {
                     tasks[idx].state = .cancelled

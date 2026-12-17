@@ -11,6 +11,217 @@ enum TogetherShutterSyncPhase: String, Codable, Sendable {
     case withdrawn
 }
 
+enum TogetherPendingOpType: String, Codable, Sendable {
+    case shoot
+    case resetShutter
+}
+
+struct TogetherPendingOp: Codable, Sendable, Equatable {
+    let operationId: String
+    let operationType: TogetherPendingOpType
+    let pairingId: String
+    let sessionId: String
+    let userId: String
+    let dayKey: String
+    let expectedRevision: Int64?
+    let captureFormat: String?
+    let captureFailed: Bool
+    let createdAtEpochMillis: Int64
+    var retryCount: Int
+    var nextRetryAtEpochMillis: Int64
+}
+
+enum TogetherParticipantProgress: String, Sendable, Equatable {
+    case unknown
+    case available
+    case captured
+    case syncing
+    case uploaded
+    case developing
+    case revealed
+    case withdrawPending
+    case failed
+    case unavailable
+}
+
+struct TogetherProgressSnapshot: Sendable, Equatable {
+    let myProgress: TogetherParticipantProgress
+    let partnerProgress: TogetherParticipantProgress
+    let myName: String
+    let partnerName: String
+    let myChromaHex: String?
+    let partnerChromaHex: String?
+    let finalRevealAt: Date?
+    let myShotAt: Date?
+    let partnerShotAt: Date?
+    let isStale: Bool
+    let isRevealed: Bool
+    let statusHint: String?
+}
+
+enum TogetherProgressResolver {
+    private static let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let isoFallback = ISO8601DateFormatter()
+
+    static func parseISO(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        return isoFractional.date(from: raw) ?? isoFallback.date(from: raw)
+    }
+
+    static func resolve(
+        session: TogetherSessionPayload?,
+        myUserId: String?,
+        myName: String,
+        partnerName: String,
+        localShutterConsumed: Bool,
+        shutterRecord: TogetherShutterSyncRecord?,
+        pendingOps: [TogetherPendingOp],
+        syncTasks: [PhotoSyncTask],
+        sessionPhotos: [SharedPhotoPayload],
+        partnerPhotoAvailable: Bool,
+        myChromaHex: String?,
+        partnerChromaHex: String?,
+        isStale: Bool,
+        now: Date = Date()
+    ) -> TogetherProgressSnapshot {
+        guard let ts = session else {
+            let hasWithdraw = pendingOps.contains { $0.operationType == .resetShutter } ||
+                (shutterRecord?.needsSync == true && shutterRecord?.phase == .withdrawn)
+            let myProg: TogetherParticipantProgress = hasWithdraw ? .withdrawPending : (localShutterConsumed ? .captured : .available)
+            return TogetherProgressSnapshot(
+                myProgress: myProg,
+                partnerProgress: .unknown,
+                myName: myName,
+                partnerName: partnerName,
+                myChromaHex: nil,
+                partnerChromaHex: nil,
+                finalRevealAt: nil,
+                myShotAt: nil,
+                partnerShotAt: nil,
+                isStale: isStale,
+                isRevealed: false,
+                statusHint: isStale ? "暂未同步。" : nil
+            )
+        }
+
+        let isA = (ts.userAId == myUserId)
+        let myShotDate = parseISO(isA ? ts.userAShotAt : ts.userBShotAt)
+        let partnerShotDate = parseISO(isA ? ts.userBShotAt : ts.userAShotAt)
+        let hasPendingWithdraw = pendingOps.contains { $0.operationType == .resetShutter && $0.sessionId == ts.sessionId }
+        let hasPendingShoot = pendingOps.contains { $0.operationType == .shoot && $0.sessionId == ts.sessionId }
+        let hasActiveUpload = syncTasks.contains {
+            $0.sessionId == ts.sessionId && ($0.state == .pending || $0.state == .uploading || $0.state == .retryScheduled)
+        }
+        let myServerUploaded = ts.myStatus?.photoUploaded == true ||
+            (myUserId != nil && sessionPhotos.contains { $0.uploaderUserId == myUserId })
+        let partnerServerUploaded = ts.partnerStatus?.photoUploaded == true ||
+            (myUserId != nil && sessionPhotos.contains { $0.uploaderUserId != myUserId })
+
+        let myServerShot = (ts.myStatus?.shutterConsumed == true) || (myShotDate != nil)
+        let partnerServerShot = (ts.partnerStatus?.shutterConsumed == true) || (partnerShotDate != nil)
+        let myCaptureFailed = ts.myStatus?.captureFailed == true
+
+        let finalRevealDate = parseISO(ts.revealStatus?.finalRevealAt) ?? {
+            let dates = sessionPhotos.compactMap { parseISO($0.revealAt) }
+            return dates.max()
+        }()
+        let mutualReady = (ts.revealStatus?.ready == true) ||
+            (myServerShot && partnerServerShot && myServerUploaded && partnerServerUploaded &&
+             (partnerPhotoAvailable || sessionPhotos.contains { $0.uploaderUserId != myUserId && $0.downloadAllowed }) &&
+             (finalRevealDate.map { $0 <= now } ?? true))
+
+        let myProgress: TogetherParticipantProgress
+        if hasPendingWithdraw {
+            myProgress = .withdrawPending
+        } else if myCaptureFailed {
+            myProgress = .failed
+        } else if mutualReady && !hasActiveUpload && !hasPendingShoot {
+            myProgress = .revealed
+        } else if hasActiveUpload || hasPendingShoot {
+            myProgress = .syncing
+        } else if myServerUploaded && myServerShot && partnerServerUploaded && partnerServerShot {
+            myProgress = .developing
+        } else if myServerUploaded {
+            myProgress = .uploaded
+        } else if localShutterConsumed || myServerShot {
+            myProgress = .captured
+        } else {
+            myProgress = .available
+        }
+
+        let partnerProgress: TogetherParticipantProgress
+        if ts.status == "expired" || ts.status == "cancelled" {
+            partnerProgress = .unavailable
+        } else if mutualReady {
+            partnerProgress = .revealed
+        } else if myServerUploaded && myServerShot && partnerServerUploaded && partnerServerShot {
+            partnerProgress = .developing
+        } else if partnerServerUploaded {
+            partnerProgress = .uploaded
+        } else if partnerServerShot {
+            partnerProgress = .captured
+        } else if isStale {
+            partnerProgress = .unknown
+        } else {
+            partnerProgress = .available
+        }
+
+        let isRevealed = (myProgress == .revealed && partnerProgress == .revealed)
+        let statusHint: String? = {
+            if isRevealed { return nil }
+            if myProgress == .syncing { return "正在同步。" }
+            if (myProgress == .uploaded || myProgress == .captured) && partnerProgress == .available {
+                return "等待另一半。"
+            }
+            if (myProgress == .uploaded || myProgress == .captured) && partnerProgress == .captured {
+                return "另一半正在路上。"
+            }
+            if myProgress == .developing && partnerProgress == .developing {
+                if let finalRevealDate {
+                    return formatRevealCaption(finalRevealDate, now: now)
+                }
+                return "等待显影。"
+            }
+            if isStale { return "暂未同步。" }
+            return nil
+        }()
+
+        return TogetherProgressSnapshot(
+            myProgress: myProgress,
+            partnerProgress: partnerProgress,
+            myName: myName,
+            partnerName: partnerName,
+            myChromaHex: isRevealed ? myChromaHex : nil,
+            partnerChromaHex: isRevealed ? partnerChromaHex : nil,
+            finalRevealAt: finalRevealDate,
+            myShotAt: myShotDate,
+            partnerShotAt: partnerShotDate,
+            isStale: isStale,
+            isRevealed: isRevealed,
+            statusHint: statusHint
+        )
+    }
+
+    static func formatRevealCaption(_ revealDate: Date, now: Date) -> String {
+        let cal = Calendar.current
+        let timeFormatter = DateFormatter()
+        timeFormatter.dateFormat = "HH:mm"
+        let hhmm = timeFormatter.string(from: revealDate)
+        if cal.isDate(revealDate, inSameDayAs: now) {
+            return "\(hhmm) 共同显影"
+        }
+        if let tomorrow = cal.date(byAdding: .day, value: 1, to: now),
+           cal.isDate(revealDate, inSameDayAs: tomorrow) {
+            return "明天 \(hhmm) 共同显影"
+        }
+        return "\(hhmm) 共同显影"
+    }
+}
+
 struct TogetherShutterSyncRecord: Codable, Sendable, Equatable {
     let dayKey: String
     var sessionId: String?
@@ -84,12 +295,17 @@ final class TogetherCoordinator: ObservableObject {
     private let pairingCacheKey = "between_us_cached_pairing_json"
     private let togetherSessionCacheKey = "between_us_cached_together_session_json"
     private let shutterSyncRecordKey = "between_us_shutter_sync_record_json"
+    private let pendingOpsKey = "between_us_pending_ops_json"
     private let privacyKey = "between_us_privacy_settings_json"
     private let sessionKeySeedPrefix = "between_us_session_key_"
     private let pendingShootSessionKey = "between_us_pending_shoot_session_id"
     private let pendingResetSessionKey = "between_us_pending_reset_session_id"
     private var pathMonitor: NWPathMonitor?
     private var lastNetworkSatisfied: Bool?
+    private var inFlightProgressTask: Task<Void, Never>?
+    private var consecutiveNetworkFailures: Int = 0
+    @Published private(set) var lastSyncFailed: Bool = false
+    @Published private(set) var pendingOps: [TogetherPendingOp] = []
     @Published private(set) var shutterSyncRecord: TogetherShutterSyncRecord?
     private let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -151,6 +367,109 @@ final class TogetherCoordinator: ObservableObject {
         }
     }
 
+    private func loadPendingOps() -> [TogetherPendingOp] {
+        guard let data = UserDefaults.standard.data(forKey: pendingOpsKey),
+              let ops = try? JSONDecoder().decode([TogetherPendingOp].self, from: data) else {
+            return []
+        }
+        return ops
+    }
+
+    private func savePendingOps(_ ops: [TogetherPendingOp]) {
+        self.pendingOps = ops
+        if ops.isEmpty {
+            UserDefaults.standard.removeObject(forKey: pendingOpsKey)
+        } else if let data = try? JSONEncoder().encode(ops) {
+            UserDefaults.standard.set(data, forKey: pendingOpsKey)
+        }
+    }
+
+    private func enqueuePendingOp(_ op: TogetherPendingOp) {
+        var ops = loadPendingOps().filter {
+            !($0.sessionId == op.sessionId && $0.userId == op.userId)
+        }
+        ops.append(op)
+        savePendingOps(ops)
+    }
+
+    func recommendedPollIntervalSeconds(now: Date = Date()) -> TimeInterval {
+        guard isPaired else { return 0 }
+        if consecutiveNetworkFailures > 0 {
+            let steps: [TimeInterval] = [10, 20, 40, 60, 120]
+            let idx = min(consecutiveNetworkFailures - 1, steps.count - 1)
+            return steps[idx]
+        }
+        guard let ts = togetherSession else { return 15 }
+        if ts.selectionLockedAt == nil && ts.selectionMode == "chooseOneOfThree" {
+            return 4
+        }
+        let myIsA = (ts.userAId == cachedUserId)
+        let myShot = myIsA ? (ts.userAShotAt != nil) : (ts.userBShotAt != nil)
+        let partnerShot = myIsA ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
+        let hasActiveUpload = syncTasks.contains {
+            $0.sessionId == ts.sessionId && ($0.state == .pending || $0.state == .uploading || $0.state == .retryScheduled)
+        }
+        if ts.revealStatus?.ready == true && composedManifest?.dayKey == ts.sessionDate && !hasActiveUpload {
+            return 60
+        }
+        if myShot && partnerShot && hasActiveUpload {
+            return 10
+        }
+        if myShot || partnerShot {
+            return 8
+        }
+        return 15
+    }
+
+    func refreshTogetherProgress() async {
+        if let existing = inFlightProgressTask {
+            await existing.value
+            return
+        }
+        let task = Task<Void, Never> { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.inFlightProgressTask = nil }
+            guard self.isPaired else { return }
+            do {
+                _ = try await self.identityManager.validAccessToken()
+                await self.retryPendingResetIfNeeded()
+                await self.retryPendingShootIfNeeded()
+                let today = Self.todayDayKey()
+                let prevRevision = self.togetherSession?.revision
+                let prevPartnerUploaded = self.togetherSession?.partnerStatus?.photoUploaded
+                let prevRevealReady = self.togetherSession?.revealStatus?.ready
+                if let ts = try await self.sessionService.fetchCurrentTogether(date: today) {
+                    self.consecutiveNetworkFailures = 0
+                    self.lastSyncFailed = false
+                    self.applyTogetherSessionIfNewer(ts)
+                    let needsPhotoSync = (prevRevision != ts.revision) ||
+                        (prevPartnerUploaded != ts.partnerStatus?.photoUploaded) ||
+                        (prevRevealReady != ts.revealStatus?.ready) ||
+                        (ts.userAShotAt != nil && ts.userBShotAt != nil && self.partnerPhotoData == nil) ||
+                        !self.syncTasks.filter({ $0.state != .completed && $0.state != .cancelled }).isEmpty
+                    if needsPhotoSync {
+                        await self.syncTogetherSessionPhotos(ts)
+                    }
+                } else {
+                    await self.loadOrCreateDayContext()
+                }
+            } catch let apiError as APIError {
+                if case .httpStatus(let code, _, _, _) = apiError, code == 409 {
+                    if let latestPairing = try? await self.pairingService.fetchStatus() {
+                        self.applyPairingStatus(latestPairing)
+                    }
+                }
+                self.consecutiveNetworkFailures += 1
+                self.lastSyncFailed = true
+            } catch {
+                self.consecutiveNetworkFailures += 1
+                self.lastSyncFailed = true
+            }
+        }
+        inFlightProgressTask = task
+        await task.value
+    }
+
     var isPaired: Bool {
         relationshipState == .paired && pairingStatus?.status == "active"
     }
@@ -200,6 +519,14 @@ final class TogetherCoordinator: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: shutterSyncRecordKey)
             }
         }
+        self.pendingOps = loadPendingOps()
+        // Clean up legacy pending keys safely without triggering unintended resets on normal shots.
+        if UserDefaults.standard.string(forKey: pendingResetSessionKey) != nil {
+            if self.shutterSyncRecord?.phase != .withdrawn || self.shutterSyncRecord?.needsSync != true {
+                UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
+            }
+        }
+        UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
         if let data = UserDefaults.standard.data(forKey: privacyKey),
            let decoded = try? JSONDecoder().decode(TogetherPrivacySettings.self, from: data) {
             self.privacySettings = decoded
@@ -643,7 +970,25 @@ final class TogetherCoordinator: ObservableObject {
         ) {
             self.syncTasks = await syncQueue.allTasks()
         }
-        UserDefaults.standard.set(sessionId, forKey: pendingShootSessionKey)
+        UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
+        if let uid = cachedUserId ?? pairingStatus?.partnerUserId,
+           let pid = pairingStatus?.pairingId {
+            let shootOp = TogetherPendingOp(
+                operationId: localCaptureId.isEmpty ? UUID().uuidString.lowercased() : localCaptureId,
+                operationType: .shoot,
+                pairingId: pid,
+                sessionId: sessionId,
+                userId: cachedUserId ?? uid,
+                dayKey: togetherSession?.sessionDate ?? Self.todayDayKey(),
+                expectedRevision: togetherSession?.revision,
+                captureFormat: captureFormat,
+                captureFailed: false,
+                createdAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000),
+                retryCount: 0,
+                nextRetryAtEpochMillis: 0
+            )
+            enqueuePendingOp(shootOp)
+        }
         saveShutterSyncRecord(
             TogetherShutterSyncRecord(
                 dayKey: togetherSession?.sessionDate ?? Self.todayDayKey(),
@@ -664,67 +1009,93 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     private func retryPendingResetIfNeeded() async {
-        let rec = shutterSyncRecord
-        let pendingDayKey = (rec?.phase == .withdrawn && rec?.needsSync == true) ? rec?.dayKey : nil
-        var pendingSessionId = UserDefaults.standard.string(forKey: pendingResetSessionKey) ?? rec?.sessionId
-        if (pendingSessionId == nil || pendingSessionId?.isEmpty == true), let pendingDayKey {
-            pendingSessionId = (try? await sessionService.fetchCurrentTogether(date: pendingDayKey))?.sessionId
+        guard isPaired, let activePairing = pairingStatus?.pairingId else { return }
+        let myId = cachedUserId
+        let ops = loadPendingOps().filter {
+            $0.operationType == .resetShutter &&
+            $0.pairingId == activePairing &&
+            (myId == nil || $0.userId == myId)
         }
-        guard let targetSessionId = pendingSessionId, !targetSessionId.isEmpty else { return }
-        do {
-            let updated = try await sessionService.resetTogetherShutter(sessionId: targetSessionId)
-            UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
-            if shutterSyncRecord?.phase == .withdrawn {
-                saveShutterSyncRecord(
-                    TogetherShutterSyncRecord(
-                        dayKey: updated.sessionDate,
-                        sessionId: updated.sessionId,
-                        phase: .unconsumed,
-                        needsSync: false,
-                        updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
-                    )
+        guard !ops.isEmpty else { return }
+        var remaining = loadPendingOps()
+        for op in ops {
+            do {
+                let updated = try await sessionService.resetTogetherShutter(
+                    sessionId: op.sessionId,
+                    operationId: op.operationId,
+                    expectedRevision: op.expectedRevision
                 )
-            }
-            applyTogetherSessionIfNewer(updated)
-        } catch let apiError as APIError {
-            if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
-                UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
-                if shutterSyncRecord?.phase == .withdrawn {
-                    saveShutterSyncRecord(nil)
+                remaining.removeAll { $0.operationId == op.operationId }
+                savePendingOps(remaining)
+                if shutterSyncRecord?.phase == .withdrawn && shutterSyncRecord?.dayKey == updated.sessionDate {
+                    saveShutterSyncRecord(
+                        TogetherShutterSyncRecord(
+                            dayKey: updated.sessionDate,
+                            sessionId: updated.sessionId,
+                            phase: .unconsumed,
+                            needsSync: false,
+                            updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+                        )
+                    )
                 }
+                applyTogetherSessionIfNewer(updated)
+            } catch let apiError as APIError {
+                if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
+                    remaining.removeAll { $0.operationId == op.operationId }
+                    savePendingOps(remaining)
+                    if shutterSyncRecord?.phase == .withdrawn {
+                        saveShutterSyncRecord(nil)
+                    }
+                }
+            } catch {
+                // Keep explicit RESET_SHUTTER operation for next async retry without blocking UI.
             }
-        } catch {
-            // Keep pendingResetSessionKey / shutterSyncRecord for next async sync attempt without blocking UI.
         }
     }
 
     private func retryPendingShootIfNeeded() async {
-        guard let pendingSessionId = UserDefaults.standard.string(forKey: pendingShootSessionKey),
-              !pendingSessionId.isEmpty else { return }
-        do {
-            let updated = try await sessionService.shootTogether(sessionId: pendingSessionId)
-            UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
-            if shutterSyncRecord?.phase == .consumed {
-                saveShutterSyncRecord(
-                    TogetherShutterSyncRecord(
-                        dayKey: updated.sessionDate,
-                        sessionId: updated.sessionId,
-                        phase: .consumed,
-                        needsSync: false,
-                        updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
-                    )
+        guard isPaired, let activePairing = pairingStatus?.pairingId else { return }
+        let myId = cachedUserId
+        let ops = loadPendingOps().filter {
+            $0.operationType == .shoot &&
+            $0.pairingId == activePairing &&
+            (myId == nil || $0.userId == myId)
+        }
+        guard !ops.isEmpty else { return }
+        var remaining = loadPendingOps()
+        for op in ops {
+            do {
+                let updated = try await sessionService.shootTogether(
+                    sessionId: op.sessionId,
+                    captureFormat: op.captureFormat,
+                    operationId: op.operationId,
+                    captureFailed: op.captureFailed
                 )
-            }
-            applyTogetherSessionIfNewer(updated)
-        } catch let apiError as APIError {
-            if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
-                UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
-                if shutterSyncRecord?.phase == .consumed {
-                    saveShutterSyncRecord(nil)
+                remaining.removeAll { $0.operationId == op.operationId }
+                savePendingOps(remaining)
+                if shutterSyncRecord?.phase == .consumed && shutterSyncRecord?.dayKey == updated.sessionDate {
+                    saveShutterSyncRecord(
+                        TogetherShutterSyncRecord(
+                            dayKey: updated.sessionDate,
+                            sessionId: updated.sessionId,
+                            phase: .consumed,
+                            needsSync: false,
+                            updatedAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000)
+                        )
+                    )
                 }
+                applyTogetherSessionIfNewer(updated)
+            } catch let apiError as APIError {
+                if case .httpStatus(let code, _, _, _) = apiError, code == 404 || code == 409 || code == 410 {
+                    remaining.removeAll { $0.operationId == op.operationId }
+                    savePendingOps(remaining)
+                    if shutterSyncRecord?.phase == .consumed {
+                        saveShutterSyncRecord(nil)
+                    }
+                }
+            } catch {
+                // Keep explicit SHOOT operation for next async retry without blocking UI.
             }
-        } catch {
-            // Keep pendingSessionId for next async sync attempt without blocking UI.
         }
     }
 
@@ -1005,10 +1376,13 @@ final class TogetherCoordinator: ObservableObject {
             self.composedManifest = nil
             self.statusBanner = nil
             self.sharedArtworks = self.sharedArtworks.filter { $0.sessionId != ts.sessionId }
-            let updated = try await sessionService.resetTogetherShutter(sessionId: ts.sessionId)
-            if UserDefaults.standard.string(forKey: pendingResetSessionKey) == ts.sessionId {
-                UserDefaults.standard.removeObject(forKey: pendingResetSessionKey)
-            }
+            let resetOpId = UUID().uuidString.lowercased()
+            let updated = try await sessionService.resetTogetherShutter(
+                sessionId: ts.sessionId,
+                operationId: resetOpId,
+                expectedRevision: ts.revision
+            )
+            savePendingOps(loadPendingOps().filter { !($0.sessionId == ts.sessionId) })
             saveShutterSyncRecord(
                 TogetherShutterSyncRecord(
                     dayKey: dayKey,
@@ -1026,12 +1400,23 @@ final class TogetherCoordinator: ObservableObject {
                code >= 400 && code < 500 && code != 401 && code != 408 && code != 429 {
                 throw error
             }
-            // Transient network/auth error: persist WITHDRAWN shutter state even if cached session is nil (e.g. cold restart offline).
-            if let ts = cached {
-                UserDefaults.standard.set(ts.sessionId, forKey: pendingResetSessionKey)
-                if UserDefaults.standard.string(forKey: pendingShootSessionKey) == ts.sessionId {
-                    UserDefaults.standard.removeObject(forKey: pendingShootSessionKey)
-                }
+            if let ts = cached, let pid = pairingStatus?.pairingId, let uid = cachedUserId {
+                enqueuePendingOp(
+                    TogetherPendingOp(
+                        operationId: UUID().uuidString.lowercased(),
+                        operationType: .resetShutter,
+                        pairingId: pid,
+                        sessionId: ts.sessionId,
+                        userId: uid,
+                        dayKey: dayKey,
+                        expectedRevision: ts.revision,
+                        captureFormat: nil,
+                        captureFailed: false,
+                        createdAtEpochMillis: Int64(Date().timeIntervalSince1970 * 1000),
+                        retryCount: 0,
+                        nextRetryAtEpochMillis: 0
+                    )
+                )
                 await syncQueue.removeTasks(forSessionId: ts.sessionId)
                 self.syncTasks = await syncQueue.allTasks()
                 TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: dayKey)

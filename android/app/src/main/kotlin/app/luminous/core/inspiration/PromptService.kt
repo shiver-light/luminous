@@ -16,12 +16,13 @@ import kotlin.random.Random
 
 object ThemeSelectionConfig {
     val groupWeights: List<Pair<String, Int>> = listOf(
-        "poetry" to 25,
-        "color" to 15,
-        "emotion" to 10,
+        "poetry" to 22,
+        "color" to 14,
+        "emotion" to 9,
         "geometry" to 10,
         "light" to 10,
-        "constraint" to 10,
+        "constraint" to 9,
+        "walk" to 6,
         "texture" to 5,
         "symbol" to 5,
         "narrative" to 5,
@@ -39,6 +40,7 @@ class InspirationEngine(
         count: Int,
         recentIds: Set<String> = emptySet(),
         yesterdayType: ThemeType? = null,
+        recentWalkSubtypes: Set<String> = emptySet(),
     ): List<PhotoPrompt> {
         val chosen = mutableListOf<PhotoPrompt>()
         for (index in 0 until count) {
@@ -65,9 +67,23 @@ class InspirationEngine(
             val distinct = pool.filter { ThemeType.fromRaw(it.type) !in chosenTypes }
             if (distinct.isNotEmpty()) pool = distinct
 
-            if (index == 0 && yesterdayType != null) {
+            if (yesterdayType == ThemeType.WALK) {
+                val nonWalk = pool.filter { ThemeType.fromRaw(it.type) != ThemeType.WALK }
+                if (nonWalk.isNotEmpty()) pool = nonWalk
+            } else if (index == 0 && yesterdayType != null) {
                 val otherTypes = pool.filter { ThemeType.fromRaw(it.type) != yesterdayType }
                 if (otherTypes.isNotEmpty()) pool = otherTypes
+            }
+
+            if (recentWalkSubtypes.isNotEmpty()) {
+                val filteredWalk = pool.filter { candidate ->
+                    if (ThemeType.fromRaw(candidate.type) != ThemeType.WALK) return@filter true
+                    val sub = candidate.subtype ?: candidate.visual?.subtype.orEmpty()
+                    sub !in recentWalkSubtypes
+                }
+                if (filteredWalk.any { ThemeType.fromRaw(it.type) == ThemeType.WALK }) {
+                    pool = filteredWalk
+                }
             }
 
             chosen += weightedChoice(pool)
@@ -190,10 +206,21 @@ class PromptService(
             }
         }.toSet()
         val yesterdayType = recent.firstOrNull()?.prompt?.type?.let { ThemeType.fromRaw(it) }
+        val recentWalkSubtypes = recent
+            .map { it.prompt }
+            .filter { ThemeType.fromRaw(it.type) == ThemeType.WALK }
+            .take(3)
+            .mapNotNull { it.subtype ?: it.visual?.subtype }
+            .toSet()
 
         val engine = InspirationEngine(themes = prompts, randomIndex = randomIndex)
         val count = if (mode == InspirationMode.CHOICE) 3 else 1
-        val chosen = engine.choose(count = count, recentIds = recentIds, yesterdayType = yesterdayType)
+        val chosen = engine.choose(
+            count = count,
+            recentIds = recentIds,
+            yesterdayType = yesterdayType,
+            recentWalkSubtypes = recentWalkSubtypes,
+        )
         val primary = chosen.firstOrNull() ?: throw PromptException.Unavailable
 
         val record = DailyPromptRecord(

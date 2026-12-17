@@ -8,6 +8,8 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.opengl.GLUtils
+import app.luminous.core.seasonal.ChemicalDefectType
+import app.luminous.core.seasonal.ResolvedSeasonalRenderParameters
 import app.luminous.models.FilmProfile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -54,6 +56,17 @@ uniform float uVignetteAmount;
 uniform uint uSeed;
 uniform int uEnableGrain;
 uniform int uEnableDev;
+uniform int uSeasonalApplied;
+uniform float uColdIntensity;
+uniform float uHeatIntensity;
+uniform vec3 uSeasonalGain;
+uniform float uBlackPointLift;
+uniform float uHighlightCompression;
+uniform float uHighlightBloomDelta;
+uniform int uDefectType;
+uniform vec2 uDefectCenter;
+uniform float uDefectRadius;
+uniform float uDefectStrength;
 
 float hash12(vec2 p, uint seed) {
     uvec3 q = uvec3(uint(p.x) ^ seed, uint(p.y) ^ (seed * 0x9E3779B9u), seed ^ 0x85EBCA6Bu);
@@ -115,6 +128,79 @@ void main() {
     // 5. Tone Curve
     rgb = vec3(evalCurve(rgb.r), evalCurve(rgb.g), evalCurve(rgb.b));
 
+    // 5.5 Seasonal Development (luminance-zoned color response + optional organic edge defect)
+    if (uSeasonalApplied == 1) {
+        float sLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+        float sShadow = 1.0 - smoothstep(0.15, 0.55, sLuma);
+        float sHighlight = smoothstep(0.55, 0.95, sLuma);
+        float sMidtone = clamp(1.0 - sShadow - sHighlight, 0.0, 1.0);
+
+        float zoneGainScale = sShadow * 1.0 + sMidtone * 0.85 + sHighlight * 0.45;
+        rgb = clamp(rgb * mix(vec3(1.0), uSeasonalGain, zoneGainScale), 0.0, 1.0);
+
+        if (uColdIntensity > 0.0005) {
+            vec3 coldShadow = vec3(0.192, 0.357, 0.314);
+            vec3 coldMid    = vec3(0.490, 0.608, 0.514);
+            vec3 coldHigh   = vec3(0.839, 0.882, 0.835);
+            vec3 coldTint = coldShadow * sShadow + coldMid * sMidtone + coldHigh * sHighlight;
+            float coldZone = sShadow * 1.00 + sMidtone * 0.75 + sHighlight * 0.35;
+            float coldAmt = clamp(uColdIntensity * 0.13 * coldZone, 0.0, 0.18);
+            rgb = mix(rgb, coldTint, coldAmt);
+        }
+
+        if (uHeatIntensity > 0.0005) {
+            vec3 heatShadow = vec3(0.376, 0.251, 0.373);
+            vec3 heatMid    = vec3(0.663, 0.408, 0.529);
+            vec3 heatHigh   = vec3(0.945, 0.835, 0.867);
+            vec3 heatTint = heatShadow * sShadow + heatMid * sMidtone + heatHigh * sHighlight;
+            float heatZone = sShadow * 0.85 + sMidtone * 1.00 + sHighlight * 0.55;
+            float heatAmt = clamp(uHeatIntensity * 0.13 * heatZone, 0.0, 0.18);
+            rgb = mix(rgb, heatTint, heatAmt);
+        }
+
+        if (uBlackPointLift > 0.0001) {
+            float shadowCurve = (1.0 - sLuma) * (1.0 - sLuma);
+            rgb = clamp(rgb + uBlackPointLift * shadowCurve, 0.0, 1.0);
+        }
+        if (uHighlightCompression > 0.0001 && sLuma > 0.72) {
+            float excess = (sLuma - 0.72) / 0.28;
+            float comp = uHighlightCompression * excess * 0.35;
+            rgb = clamp(rgb - vec3(comp), 0.0, 1.0);
+        }
+        if (uHighlightBloomDelta > 0.0001 && sLuma > 0.72) {
+            float excess = (sLuma - 0.72) / 0.28;
+            rgb = clamp(rgb + vec3(uHighlightBloomDelta * excess * 0.18), 0.0, 1.0);
+        }
+
+        if (uDefectType > 0 && uDefectStrength > 0.0005) {
+            vec2 d = vUv - uDefectCenter;
+            float n = valueNoise(vUv * 11.0, uSeed ^ 0x77113355u) - 0.5;
+            float dist = length(d) + n * uDefectRadius * 0.42;
+            float mask = (1.0 - smoothstep(uDefectRadius * 0.25, uDefectRadius, dist))
+                * clamp(uDefectStrength, 0.0, 0.18);
+            if (mask > 0.0005) {
+                if (uDefectType == 1) {
+                    rgb = mix(rgb, vec3(0.16, 0.24, 0.22), mask);
+                } else if (uDefectType == 2) {
+                    rgb = mix(rgb, vec3(0.86, 0.88, 0.85), mask);
+                } else if (uDefectType == 3) {
+                    rgb = mix(rgb, vec3(0.28, 0.48, 0.39), mask);
+                } else if (uDefectType == 4) {
+                    rgb = clamp(rgb + (n * 2.0) * mask * 0.45, 0.0, 1.0);
+                } else if (uDefectType == 5) {
+                    rgb = mix(rgb, vec3(0.72, 0.36, 0.54), mask);
+                } else if (uDefectType == 6) {
+                    rgb = mix(rgb, vec3(0.92, 0.78, 0.82), mask);
+                } else if (uDefectType == 7) {
+                    float gl = dot(rgb, vec3(0.299, 0.587, 0.114));
+                    rgb = mix(rgb, vec3(gl * 1.04, gl * 0.98, gl * 1.01), mask * 1.2);
+                } else if (uDefectType == 8) {
+                    rgb = mix(rgb, vec3(0.45, 0.30, 0.48), mask);
+                }
+            }
+        }
+    }
+
     // 6. Multi-scale Luminance Grain (matches FilmClassics.metal)
     if (uEnableGrain == 1 && uGrainAmount > 0.001) {
         float l = dot(rgb, vec3(0.299, 0.587, 0.114));
@@ -166,6 +252,7 @@ void main() {
         seed: Long,
         adjustments: ImageAdjustments,
         isFullResolution: Boolean,
+        seasonalParams: ResolvedSeasonalRenderParameters? = null,
     ): Bitmap? {
         val width = input.width
         val height = input.height
@@ -211,7 +298,7 @@ void main() {
 
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) return null
 
-            return drawAndReadPixels(input, width, height, profile, seed, adjustments, isFullResolution)
+            return drawAndReadPixels(input, width, height, profile, seed, adjustments, isFullResolution, seasonalParams)
         } catch (_: Throwable) {
             return null
         } finally {
@@ -232,6 +319,7 @@ void main() {
         seed: Long,
         adjustments: ImageAdjustments,
         isFullResolution: Boolean,
+        seasonalParams: ResolvedSeasonalRenderParameters?,
     ): Bitmap? {
         val program = createProgram(VERTEX_SHADER, FRAGMENT_SHADER) ?: return null
         val textures = IntArray(1)
@@ -272,9 +360,13 @@ void main() {
             GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uTexture"), 0)
             GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uResolution"), width.toFloat(), height.toFloat())
 
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uExposure"), adjustments.exposure)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uContrast"), (profile.contrast * adjustments.contrast).toFloat())
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSaturation"), (profile.saturation * adjustments.saturation).toFloat())
+            val activeSeasonal = seasonalParams?.takeIf { it.isApplied }
+            val combinedExposure = adjustments.exposure + (activeSeasonal?.exposureVariationEV?.toFloat() ?: 0f)
+            val combinedContrast = max(0.5f, ((profile.contrast + (activeSeasonal?.contrastDelta ?: 0.0)) * adjustments.contrast).toFloat())
+            val combinedSaturation = max(0.0f, ((profile.saturation + (activeSeasonal?.saturationDelta ?: 0.0)) * adjustments.saturation).toFloat())
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uExposure"), combinedExposure)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uContrast"), combinedContrast)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSaturation"), combinedSaturation)
             GLES30.glUniform1f(
                 GLES30.glGetUniformLocation(program, "uWarmthKelvin"),
                 (profile.warmthOffsetKelvin + adjustments.warmth * 1000f).toFloat(),
@@ -301,14 +393,51 @@ void main() {
             GLES30.glUniform1fv(GLES30.glGetUniformLocation(program, "uCurveY"), 5, curveY, 0)
 
             val resScale = max(width.toFloat() / max(profile.referenceWidth.toFloat(), 1f), 0.2f)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainAmount"), profile.grainAmount.toFloat())
+            val totalGrain = profile.grainAmount + (activeSeasonal?.grainDelta ?: 0.0) * 0.28
+            val totalUnevenness = profile.developmentVariation + (activeSeasonal?.unevennessDelta ?: 0.0) * 0.35
+            val totalEdge = profile.edgeIrregularity * (activeSeasonal?.edgeDevelopmentFactor ?: 1.0)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainAmount"), totalGrain.toFloat())
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainScale"), max(1f, resScale * 1.15f))
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDevVariation"), profile.developmentVariation.toFloat())
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uEdgeIrregularity"), profile.edgeIrregularity.toFloat())
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDevVariation"), totalUnevenness.toFloat())
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uEdgeIrregularity"), totalEdge.toFloat())
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVignetteAmount"), profile.vignetteAmount.toFloat())
             GLES30.glUniform1ui(GLES30.glGetUniformLocation(program, "uSeed"), seed.toInt())
             GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uEnableGrain"), if (isFullResolution) 1 else 0)
             GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uEnableDev"), if (isFullResolution) 1 else 0)
+
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uSeasonalApplied"), if (activeSeasonal != null) 1 else 0)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uColdIntensity"), activeSeasonal?.coldIntensity?.toFloat() ?: 0f)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHeatIntensity"), activeSeasonal?.heatIntensity?.toFloat() ?: 0f)
+            GLES30.glUniform3f(
+                GLES30.glGetUniformLocation(program, "uSeasonalGain"),
+                activeSeasonal?.redGain?.toFloat() ?: 1f,
+                activeSeasonal?.greenGain?.toFloat() ?: 1f,
+                activeSeasonal?.blueGain?.toFloat() ?: 1f,
+            )
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uBlackPointLift"), activeSeasonal?.blackPointLift?.toFloat() ?: 0f)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHighlightCompression"), activeSeasonal?.highlightCompression?.toFloat() ?: 0f)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHighlightBloomDelta"), activeSeasonal?.highlightBloomDelta?.toFloat() ?: 0f)
+
+            val defect = if (isFullResolution) activeSeasonal?.defect else null
+            val defectCode = when (ChemicalDefectType.fromId(defect?.type)) {
+                ChemicalDefectType.EDGE_UNDERDEVELOPMENT -> 1
+                ChemicalDefectType.MILKY_PATCH -> 2
+                ChemicalDefectType.GREEN_CHEMICAL_STAIN -> 3
+                ChemicalDefectType.UNEVEN_DEVELOPMENT -> 4
+                ChemicalDefectType.MAGENTA_CHEMICAL_BLEED -> 5
+                ChemicalDefectType.WARM_EDGE_FOG -> 6
+                ChemicalDefectType.COLOR_FADING -> 7
+                ChemicalDefectType.PURPLE_CHEMICAL_STAIN -> 8
+                ChemicalDefectType.NONE -> 0
+            }
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uDefectType"), defectCode)
+            GLES30.glUniform2f(
+                GLES30.glGetUniformLocation(program, "uDefectCenter"),
+                defect?.centerX?.toFloat() ?: 0.5f,
+                defect?.centerY?.toFloat() ?: 0.5f,
+            )
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDefectRadius"), defect?.radius?.toFloat() ?: 0f)
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDefectStrength"), defect?.strength?.toFloat() ?: 0f)
 
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 

@@ -9,6 +9,7 @@ final class MetalFilmKernelCache: @unchecked Sendable {
     let commandQueue: MTLCommandQueue?
     let grainPipeline: MTLComputePipelineState?
     let developmentPipeline: MTLComputePipelineState?
+    let seasonalPipeline: MTLComputePipelineState?
 
     private init() {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -17,6 +18,7 @@ final class MetalFilmKernelCache: @unchecked Sendable {
             self.commandQueue = nil
             self.grainPipeline = nil
             self.developmentPipeline = nil
+            self.seasonalPipeline = nil
             return
         }
         self.device = device
@@ -36,6 +38,12 @@ final class MetalFilmKernelCache: @unchecked Sendable {
             self.developmentPipeline = try? device.makeComputePipelineState(function: devFn)
         } else {
             self.developmentPipeline = nil
+        }
+
+        if let seasonalFn = library?.makeFunction(name: "seasonalDevelopmentKernel") {
+            self.seasonalPipeline = try? device.makeComputePipelineState(function: seasonalFn)
+        } else {
+            self.seasonalPipeline = nil
         }
     }
 }
@@ -131,6 +139,80 @@ final class FilmDevelopmentProcessor: CIImageProcessorKernel {
         encoder.setTexture(inTex, index: 0)
         encoder.setTexture(outTex, index: 1)
         encoder.setBytes(&params, length: MemoryLayout<DevelopmentKernelParams>.stride, index: 0)
+
+        let w = pipeline.threadExecutionWidth
+        let h = max(1, pipeline.maxTotalThreadsPerThreadgroup / w)
+        let threadsPerGroup = MTLSize(width: w, height: h, depth: 1)
+        let threadgroups = MTLSize(
+            width: (outTex.width + w - 1) / w,
+            height: (outTex.height + h - 1) / h,
+            depth: 1
+        )
+        encoder.dispatchThreadgroups(threadgroups, threadsPerThreadgroup: threadsPerGroup)
+        encoder.endEncoding()
+    }
+}
+
+private struct SeasonalKernelParams {
+    var coldIntensity: Float
+    var heatIntensity: Float
+    var redGain: Float
+    var greenGain: Float
+    var blueGain: Float
+    var blackPointLift: Float
+    var highlightCompression: Float
+    var defectType: UInt32
+    var defectCenterX: Float
+    var defectCenterY: Float
+    var defectRadius: Float
+    var defectStrength: Float
+    var seed: UInt32
+    var width: UInt32
+    var height: UInt32
+}
+
+final class SeasonalDevelopmentProcessor: CIImageProcessorKernel {
+    override class var outputFormat: CIFormat { .BGRA8 }
+    override class var synchronizeInputs: Bool { false }
+
+    override class func formatForInput(at input: Int32) -> CIFormat { .BGRA8 }
+
+    override class func process(
+        with inputs: [CIImageProcessorInput]?,
+        arguments: [String: Any]?,
+        output: CIImageProcessorOutput
+    ) throws {
+        guard let input = inputs?.first,
+              let inTex = input.metalTexture,
+              let outTex = output.metalTexture,
+              let pipeline = MetalFilmKernelCache.shared.seasonalPipeline,
+              let cmdBuffer = output.metalCommandBuffer,
+              let encoder = cmdBuffer.makeComputeCommandEncoder() else {
+            return
+        }
+
+        var params = SeasonalKernelParams(
+            coldIntensity: Float((arguments?["coldIntensity"] as? Double) ?? 0.0),
+            heatIntensity: Float((arguments?["heatIntensity"] as? Double) ?? 0.0),
+            redGain: Float((arguments?["redGain"] as? Double) ?? 1.0),
+            greenGain: Float((arguments?["greenGain"] as? Double) ?? 1.0),
+            blueGain: Float((arguments?["blueGain"] as? Double) ?? 1.0),
+            blackPointLift: Float((arguments?["blackPointLift"] as? Double) ?? 0.0),
+            highlightCompression: Float((arguments?["highlightCompression"] as? Double) ?? 0.0),
+            defectType: UInt32((arguments?["defectType"] as? Int) ?? 0),
+            defectCenterX: Float((arguments?["defectCenterX"] as? Double) ?? 0.5),
+            defectCenterY: Float((arguments?["defectCenterY"] as? Double) ?? 0.5),
+            defectRadius: Float((arguments?["defectRadius"] as? Double) ?? 0.0),
+            defectStrength: Float((arguments?["defectStrength"] as? Double) ?? 0.0),
+            seed: UInt32(truncatingIfNeeded: (arguments?["seed"] as? UInt64) ?? 1),
+            width: UInt32(outTex.width),
+            height: UInt32(outTex.height)
+        )
+
+        encoder.setComputePipelineState(pipeline)
+        encoder.setTexture(inTex, index: 0)
+        encoder.setTexture(outTex, index: 1)
+        encoder.setBytes(&params, length: MemoryLayout<SeasonalKernelParams>.stride, index: 0)
 
         let w = pipeline.threadExecutionWidth
         let h = max(1, pipeline.maxTotalThreadsPerThreadgroup / w)

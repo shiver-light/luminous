@@ -104,6 +104,20 @@ struct TogetherSessionPayload: Codable, Sendable, Equatable {
     let userAShotAt: String?
     let userBShotAt: String?
     let completedAt: String?
+    var myStatus: TogetherParticipantServerStatus? = nil
+    var partnerStatus: TogetherParticipantServerStatus? = nil
+    var revealStatus: TogetherRevealServerStatus? = nil
+}
+
+struct TogetherParticipantServerStatus: Codable, Sendable, Equatable {
+    let shutterConsumed: Bool
+    let photoUploaded: Bool
+    let captureFailed: Bool
+}
+
+struct TogetherRevealServerStatus: Codable, Sendable, Equatable {
+    let ready: Bool
+    let finalRevealAt: String?
 }
 
 final class SharedSessionService: @unchecked Sendable {
@@ -296,20 +310,33 @@ final class SharedSessionService: @unchecked Sendable {
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 
-    func shootTogether(sessionId: String, captureFormat: String? = nil) async throws -> TogetherSessionPayload {
+    func shootTogether(
+        sessionId: String,
+        captureFormat: String? = nil,
+        operationId: String? = nil,
+        captureFailed: Bool = false
+    ) async throws -> TogetherSessionPayload {
         let token = try requireAccessToken()
-        let body: Data? = if let captureFormat {
-            try? JSONSerialization.data(withJSONObject: ["captureFormat": captureFormat])
-        } else {
-            nil
-        }
+        var payload: [String: Any] = [:]
+        if let captureFormat { payload["captureFormat"] = captureFormat }
+        if let operationId { payload["operationId"] = operationId }
+        if captureFailed { payload["captureFailed"] = true }
+        let body: Data? = payload.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: payload))
         let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-shoot", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 
-    func resetTogetherShutter(sessionId: String) async throws -> TogetherSessionPayload {
+    func resetTogetherShutter(
+        sessionId: String,
+        operationId: String? = nil,
+        expectedRevision: Int64? = nil
+    ) async throws -> TogetherSessionPayload {
         let token = try requireAccessToken()
-        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-reset-shutter", method: .post, bearerToken: token)
+        var payload: [String: Any] = [:]
+        if let operationId { payload["operationId"] = operationId }
+        if let expectedRevision, expectedRevision > 0 { payload["expectedRevision"] = expectedRevision }
+        let body: Data? = payload.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: payload))
+        let endpoint = APIEndpoint(path: "/api/v1/sessions/\(sessionId)/together-reset-shutter", method: .post, body: body, bearerToken: token)
         return try await client.send(endpoint, as: APIEnvelope<TogetherSessionPayload>.self).value.data
     }
 

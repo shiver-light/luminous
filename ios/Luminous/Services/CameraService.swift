@@ -254,7 +254,7 @@ final class CameraService: NSObject, CameraCapturing, @unchecked Sendable {
             self.parameterLock.lock()
             let target = self.pendingDisplayZoom
             self.zoomScheduled = false
-            self.parameterLock.unlock()
+                                             self.parameterLock.unlock()
 
             guard let target, let device = self.device else { return }
             let videoZoom = self.currentCapabilities.videoZoomFactor(forDisplay: target)

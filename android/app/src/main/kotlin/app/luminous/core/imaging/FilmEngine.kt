@@ -6,6 +6,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
+import app.luminous.core.seasonal.ResolvedSeasonalRenderParameters
 import app.luminous.core.storage.SharedAssetLoader
 import app.luminous.models.FilmProfile
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ object FilmEngine {
         seed: Long,
         adjustments: ImageAdjustments = ImageAdjustments(),
         quality: FilmRenderQuality = FilmRenderQuality.Preview(),
+        seasonalParams: ResolvedSeasonalRenderParameters? = null,
     ): Bitmap? = withContext(Dispatchers.Default) {
         val decoded = ImageOrientationHelper.decodeOrientedBitmap(imageBytes) ?: return@withContext null
         if (profile.id == SharedAssetLoader.ORIGINAL_FILM_ID && adjustments == ImageAdjustments()) {
@@ -69,6 +71,7 @@ object FilmEngine {
                 seed = seed,
                 adjustments = adjustments,
                 isFullResolution = isFullRes,
+                seasonalParams = seasonalParams,
             ) ?: fallbackColorMatrixRender(cropped, profile, adjustments)
 
             if (glRendered !== cropped) cropped.recycle()
@@ -92,8 +95,9 @@ object FilmEngine {
         seed: Long,
         adjustments: ImageAdjustments = ImageAdjustments(),
         quality: FilmRenderQuality = FilmRenderQuality.FullResolution(),
+        seasonalParams: ResolvedSeasonalRenderParameters? = null,
     ): ByteArray? = withContext(Dispatchers.Default) {
-        val bitmap = renderBitmap(imageBytes, profile, seed, adjustments, quality) ?: return@withContext null
+        val bitmap = renderBitmap(imageBytes, profile, seed, adjustments, quality, seasonalParams) ?: return@withContext null
         try {
             ByteArrayOutputStream().use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)

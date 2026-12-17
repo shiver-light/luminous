@@ -10,11 +10,13 @@ enum WeatherMetadataService {
         do {
             let weather = try await WeatherService.shared.weather(for: location)
             let current = weather.currentWeather
+            let tempC = current.temperature.converted(to: .celsius).value
+            TemperatureProvider.shared.updateWeatherCache(celsius: tempC)
             return WeatherMetadata(
                 status: .available,
                 condition: current.condition.description,
                 symbolName: current.symbolName,
-                temperatureCelsius: current.temperature.converted(to: .celsius).value,
+                temperatureCelsius: tempC,
                 apparentTemperatureCelsius: current.apparentTemperature.converted(to: .celsius).value,
                 humidityPercent: current.humidity * 100.0,
                 windSpeedMetersPerSecond: current.wind.speed.converted(to: .metersPerSecond).value,
