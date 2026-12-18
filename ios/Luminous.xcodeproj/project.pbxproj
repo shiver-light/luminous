@@ -907,7 +907,7 @@
 		4D5B237C30C7F5AE00AC1325 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Luminous/Luminous.entitlements;
 				CODE_SIGN_STYLE = Automatic;
@@ -917,7 +917,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Luminous/Debug-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "灵光摄影";
+				INFOPLIST_KEY_CFBundleDisplayName = "灵感暗房";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于每天一次的摄影创作。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "仅在您开启光照、天气或位置记录时获取当前位置。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "仅在您主动导出作品时保存到系统相册。";
@@ -931,7 +931,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ray.Luminous;
+				PRODUCT_BUNDLE_IDENTIFIER = none.Luminous;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
