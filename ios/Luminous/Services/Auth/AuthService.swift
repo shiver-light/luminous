@@ -60,7 +60,13 @@ final class AuthService: @unchecked Sendable {
         }
         let chBody = try JSONSerialization.data(withJSONObject: ["deviceId": existing.deviceId])
         let chEndpoint = APIEndpoint(path: "/api/v1/auth/challenge", method: .post, body: chBody)
-        let chRes = try await client.send(chEndpoint, as: APIEnvelope<AuthChallengePayload>.self)
+        let chRes: APIResponse<APIEnvelope<AuthChallengePayload>>
+        do {
+            chRes = try await client.send(chEndpoint, as: APIEnvelope<AuthChallengePayload>.self)
+        } catch APIError.httpStatus(let statusCode, _, _, _) where statusCode == 404 {
+            identity.clearSession()
+            return try await registerAnonymous()
+        }
         let ch = chRes.value.data
 
         let signature = try identity.signNonce(ch.nonce)

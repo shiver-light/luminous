@@ -75,13 +75,21 @@ class AuthService(
 
     suspend fun authenticateExistingDevice(): StoredAuthSession {
         val existing = identity.loadSession() ?: return registerAnonymous()
-        val chRes = client.send<ApiEnvelope<AuthChallengePayload>>(
-            ApiEndpoint(
-                path = "/api/v1/auth/challenge",
-                method = HttpMethod.POST,
-                bodyJson = json.encodeToString(ChallengeBody(existing.deviceId)),
-            ),
-        )
+        val chRes = try {
+            client.send<ApiEnvelope<AuthChallengePayload>>(
+                ApiEndpoint(
+                    path = "/api/v1/auth/challenge",
+                    method = HttpMethod.POST,
+                    bodyJson = json.encodeToString(ChallengeBody(existing.deviceId)),
+                ),
+            )
+        } catch (ex: app.luminous.core.network.ApiException.HttpStatus) {
+            if (ex.statusCode == 404) {
+                identity.clearSession()
+                return registerAnonymous()
+            }
+            throw ex
+        }
         val ch = chRes.value.data
         val sig = identity.signNonce(ch.nonce)
         val verRes = client.send<ApiEnvelope<AuthSessionPayload>>(
