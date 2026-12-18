@@ -212,42 +212,60 @@ fun PrivacyAndPermissionsScreen(
         )
         Spacer(modifier = Modifier.height(LuminousSpacing.unit))
         Text(
-            text = "你的照片，\n只属于你。",
+            text = "隐私与权限",
             style = LuminousTypography.pageTitle,
             color = colors.ink,
-        )
-        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
-        Text(
-            text = "作品与命题仅保存在本机。",
-            style = LuminousTypography.supporting,
-            color = colors.muted,
         )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.large))
         LuminousDivider(subtle = false)
 
         PrivacyItem(
-            title = "本地存储",
+            title = "个人作品",
             status = "仅本机",
-            description = "照片原图、缩略图与每日命题均保存在当前设备的本机目录与 Room 数据库中。V1 不包含账号系统或云端上传。",
+            description = "单人摄影作品默认保存在当前设备的本机目录与数据库中。",
+        )
+        LuminousDivider(subtle = true)
+        PrivacyItem(
+            title = "共同摄影",
+            status = "按需同步",
+            description = "开启共同摄影后，相关照片的加密副本及必要的拍摄信息将通过服务器同步给你的拍摄伙伴，并支持通过极光推送服务发送进度通知。",
         )
         LuminousDivider(subtle = true)
         PrivacyItem(
             title = "相机权限",
             status = state.cameraPermissionStatus,
-            description = "仅用于每天一次的取景与拍摄。权限拒绝或相机未就绪时不会消耗当天快门。",
+            description = "用于取景与拍摄。权限拒绝或相机未就绪时不会消耗当天快门。",
+        )
+        LuminousDivider(subtle = true)
+        PrivacyItem(
+            title = "相册权限",
+            status = "按需请求",
+            description = "用于将作品保存到系统相册，不读取已有相册内容。",
         )
         LuminousDivider(subtle = true)
         PrivacyItem(
             title = "通知权限",
             status = state.notificationPermissionStatus,
-            description = "仅在开启「延迟显影」与「显影完成提醒」时，用于在本地安排当天的显影到达通知。",
+            description = "用于显影完成提醒及已启用的共同摄影相关通知。",
         )
         LuminousDivider(subtle = true)
         PrivacyItem(
             title = "位置权限",
             status = state.locationPermissionStatus,
-            description = "仅在您主动开启自然光照或位置记录后使用期间定位，不申请后台持续定位。默认不保存精确经纬度。",
+            description = "用于你主动开启的光照及位置记录，不申请后台持续定位。默认不保存精确经纬度。",
+        )
+        LuminousDivider(subtle = true)
+        PrivacyItem(
+            title = "天气与地理编码",
+            status = "纯本地计算",
+            description = "Android 版使用本地天文与时间计算自然光照，不上传位置至第三方天气服务。",
+        )
+        LuminousDivider(subtle = true)
+        PrivacyItem(
+            title = "信息共享",
+            status = "自主管理",
+            description = "你可以在拍摄伙伴设置中管理允许共享的信息。",
         )
 
         LuminousDivider(subtle = false)
@@ -337,7 +355,7 @@ fun AboutLuminousScreen(
         LuminousDivider(subtle = true)
         LuminousSettingsRow(
             title = "版本",
-            trailingValue = "Version ${BuildConfig.VERSION_NAME}",
+            trailingValue = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
         )
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
     }
@@ -683,14 +701,21 @@ fun StorageSettingsScreen(
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
         LuminousSectionHeader(number = "01", englishTitle = "CACHE", accessibilityTitle = "缓存清理")
+        val cacheBytes = state.exportCacheBytes
+        val cacheLabel = if (cacheBytes <= 0L) {
+            "无需清理"
+        } else {
+            android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, cacheBytes)
+        }
+        LuminousSettingsRow(
+            title = "导出缓存",
+            trailingValue = cacheLabel,
+        )
+        LuminousDivider(subtle = true)
         LuminousSettingsRow(
             title = "清理导出缓存",
-            subtitle = state.cacheStatusMessage ?: "清理缓存不会删除已保存的作品。",
-            onClick = {
-                if (state.exportCacheBytes > 0L) {
-                    confirmClearCache = true
-                }
-            },
+            subtitle = if (cacheBytes <= 0L) "当前没有可清理的导出缓存。" else (state.cacheStatusMessage ?: "清理缓存不会删除已保存的作品。"),
+            onClick = if (cacheBytes > 0L) ({ confirmClearCache = true }) else null,
         )
     }
 

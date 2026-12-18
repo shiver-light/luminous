@@ -465,47 +465,58 @@ struct PrivacyAndPermissionsScreen: View {
             VStack(alignment: .leading, spacing: LuminousSpacing.large) {
                 EditorialPageHeader(
                     eyebrow: "PRIVACY / LUMINOUS",
-                    title: "你的照片，\n只属于你。",
-                    subtitle: "作品与命题仅保存在本机。"
+                    title: "隐私与权限"
                 )
 
                 SettingsDivider(subtle: false)
 
                 VStack(alignment: .leading, spacing: 0) {
                     privacyItem(
-                        title: "本地存储",
+                        title: "个人作品",
                         status: "仅本机",
-                        description: "照片原图、缩略图与每日命题均保存在当前设备的本机目录与 SwiftData 数据库中。V1 不包含账号系统或云端上传。"
+                        description: "单人摄影作品默认保存在当前设备的本机目录与数据库中。"
+                    )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "共同摄影",
+                        status: "按需同步",
+                        description: "开启共同摄影后，相关照片的加密副本及必要的拍摄信息将通过服务器同步给你的拍摄伙伴，并支持通过 Apple APNs 发送进度通知。"
                     )
                     SettingsDivider()
                     privacyItem(
                         title: "相机权限",
                         status: viewModel?.cameraPermissionStatus ?? "检查中…",
-                        description: "仅用于每天一次的取景与拍摄。权限拒绝或相机未就绪时不会消耗当天快门。"
+                        description: "用于取景与拍摄。权限拒绝或相机未就绪时不会消耗当天快门。"
                     )
                     SettingsDivider()
                     privacyItem(
                         title: "相册权限",
                         status: viewModel?.photoLibraryPermissionStatus ?? "检查中…",
-                        description: "仅在开启「导出时保存到系统相册」或手动导出作品时使用仅添加权限写入系统相册，不读取已有相册内容。"
+                        description: "用于将作品保存到系统相册，不读取已有相册内容。"
                     )
                     SettingsDivider()
                     privacyItem(
                         title: "通知权限",
                         status: viewModel?.notificationPermissionStatus ?? "检查中…",
-                        description: "仅在开启「延迟显影」与「显影完成提醒」时，用于在本地安排当天的显影到达通知。"
+                        description: "用于显影完成提醒及已启用的共同摄影相关通知。"
                     )
                     SettingsDivider()
                     privacyItem(
                         title: "位置权限",
                         status: viewModel?.locationPermissionStatus ?? "检查中…",
-                        description: "仅在您主动开启自然光照、天气或位置记录后请求使用期间定位，不申请后台持续定位。默认不保存精确经纬度。"
+                        description: "用于你主动开启的光照、天气及位置记录，不申请后台持续定位。默认不保存精确经纬度。"
                     )
                     SettingsDivider()
                     privacyItem(
                         title: "天气与地理编码",
                         status: "按需请求",
-                        description: "开启天气或城市记录后，仅在拍摄瞬间将位置信息用于 Apple WeatherKit 天气查询与系统地理编码以获取城市名。"
+                        description: "开启天气或城市记录后，仅在拍摄瞬间调用 Apple WeatherKit 与系统地理编码以获取天气和城市名。"
+                    )
+                    SettingsDivider()
+                    privacyItem(
+                        title: "信息共享",
+                        status: "自主管理",
+                        description: "你可以在拍摄伙伴设置中管理允许共享的信息。"
                     )
                 }
 
@@ -590,7 +601,7 @@ struct AboutLuminousScreen: View {
 
                 SettingsDivider()
 
-                SettingsValueRow(title: "版本", value: "Version \(appVersion)")
+                SettingsValueRow(title: "版本", value: "Version \(appVersion) (Build \(appBuild))")
             }
             .padding(.horizontal, LuminousSpacing.large)
             .padding(.top, LuminousSpacing.small)
@@ -602,6 +613,10 @@ struct AboutLuminousScreen: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
+
+    private var appBuild: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
     }
 }
 
@@ -1366,14 +1381,25 @@ struct StorageSettingsView: View {
                 }
 
                 EditorialSettingsSection(number: "01", englishTitle: "CACHE", accessibilityTitle: "缓存清理") {
+                    let cacheBytes = viewModel?.exportCacheBytes ?? 0
+                    let cacheLabel = cacheBytes == 0
+                        ? "无需清理"
+                        : ByteCountFormatter.string(fromByteCount: cacheBytes, countStyle: .file)
+                    SettingsValueRow(title: "导出缓存", value: cacheLabel)
+
+                    SettingsDivider()
+
                     SettingsActionRow(
                         title: "清理导出缓存",
-                        subtitle: viewModel?.cacheStatusMessage ?? "清理缓存不会删除已保存的作品。"
+                        subtitle: cacheBytes == 0 ? "当前没有可清理的导出缓存。" : (viewModel?.cacheStatusMessage ?? "清理缓存不会删除已保存的作品。"),
+                        symbol: cacheBytes == 0 ? nil : "chevron.right"
                     ) {
-                        if (viewModel?.exportCacheBytes ?? 0) > 0 {
+                        if cacheBytes > 0 {
                             showingClearCacheConfirm = true
                         }
                     }
+                    .opacity(cacheBytes == 0 ? 0.55 : 1.0)
+                    .disabled(cacheBytes == 0)
                 }
             }
             .padding(.horizontal, LuminousSpacing.large)
