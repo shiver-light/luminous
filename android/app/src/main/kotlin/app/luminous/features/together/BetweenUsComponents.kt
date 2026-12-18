@@ -6,15 +6,22 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +31,10 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +42,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.IntOffset
+import app.luminous.core.together.PartnerEvent
+import app.luminous.designsystem.LuminousTheme
+import app.luminous.designsystem.LuminousTypography
+import kotlin.math.roundToInt
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.PathEffect
@@ -657,4 +677,82 @@ private fun parseHexColor(hex: String?): Color? {
     if (cleaned.length != 6) return null
     val value = cleaned.toLongOrNull(16) ?: return null
     return Color((0xFF000000L or value).toInt())
+}
+
+@Composable
+fun GlobalPartnerBannerOverlay(
+    event: PartnerEvent?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LuminousTheme.colors
+    val haptics = LocalHapticFeedback.current
+    var dragOffsetY by remember(event?.id) { mutableStateOf(0f) }
+
+    LaunchedEffect(event?.id) {
+        if (event != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 8.dp, start = 20.dp, end = 20.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        AnimatedVisibility(
+            visible = event != null,
+            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                slideInVertically(tween(240, easing = FastOutSlowInEasing)) { -it / 2 },
+            exit = fadeOut(tween(180)) +
+                slideOutVertically(tween(180)) { -it / 2 },
+        ) {
+            val currentEvent = event ?: return@AnimatedVisibility
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = colors.surface.copy(alpha = 0.96f),
+                border = BorderStroke(0.7.dp, colors.divider),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .offset { IntOffset(0, dragOffsetY.roundToInt()) }
+                    .semantics { contentDescription = currentEvent.message }
+                    .pointerInput(currentEvent.id) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragOffsetY < -36f) {
+                                    dragOffsetY = 0f
+                                    onDismiss()
+                                } else {
+                                    dragOffsetY = 0f
+                                }
+                            },
+                            onDragCancel = { dragOffsetY = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                val next = dragOffsetY + dragAmount
+                                if (next <= 0f) {
+                                    dragOffsetY = next
+                                }
+                            },
+                        )
+                    }
+                    .clickable { onDismiss() },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    InterlockingCirclesGlyph(width = 18.dp, strokeColor = colors.ink)
+                    Text(
+                        text = currentEvent.message,
+                        style = LuminousTypography.caption,
+                        color = colors.ink,
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
 }

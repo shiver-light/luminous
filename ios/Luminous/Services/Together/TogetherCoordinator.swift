@@ -280,6 +280,13 @@ final class TogetherCoordinator: ObservableObject {
     @Published var togetherInspirationMode: TogetherInspirationMode = .chooseOneOfThree
     @Published var selectionMode: TogetherSelectionMode = .threeChoice
     @Published var statusBanner: String?
+    @Published private(set) var activePartnerBanner: PartnerEvent? = nil
+    private var partnerBannerQueue: [PartnerEvent] = []
+    private var bannerAutoDismissTask: Task<Void, Never>? = nil
+    private let eventTracker = PartnerEventTracker()
+    private var hasHydratedPairingState = false
+    private var hasHydratedSessionState = false
+    private var lastPairingStatusCheckAt: Date = .distantPast
     @Published var displayName: String = "L."
     @Published private(set) var userProfile: UserProfile = UserProfile()
     @Published private(set) var partnerProfile: PartnerProfile? = nil
@@ -336,6 +343,12 @@ final class TogetherCoordinator: ObservableObject {
         self.albumService = SharedAlbumService(client: client, identity: identityStore)
         self.syncQueue = PhotoSyncQueue()
         loadCachedState()
+        if pairingStatus != nil {
+            hasHydratedPairingState = true
+        }
+        if togetherSession != nil {
+            hasHydratedSessionState = true
+        }
         startNetworkMonitor()
     }
 
@@ -362,6 +375,50 @@ final class TogetherCoordinator: ObservableObject {
             await retryPendingResetIfNeeded()
             await retryPendingShootIfNeeded()
             await refreshAll()
+        } else if relationshipState == .invitationPending {
+            await refreshAll()
+        }
+    }
+
+    func enqueuePartnerEvents(_ events: [PartnerEvent]) {
+        guard !events.isEmpty else { return }
+        for event in events {
+            if case .artworkReady = event.type {
+                partnerBannerQueue.removeAll {
+                    if case .partnerCaptured = $0.type { return true }
+                    return false
+                }
+                if let active = activePartnerBanner, case .partnerCaptured = active.type {
+                    bannerAutoDismissTask?.cancel()
+                    activePartnerBanner = nil
+                }
+            }
+            if activePartnerBanner?.dedupeKey == event.dedupeKey { continue }
+            if partnerBannerQueue.contains(where: { $0.dedupeKey == event.dedupeKey }) { continue }
+            partnerBannerQueue.append(event)
+        }
+        presentNextBannerIfIdle()
+    }
+
+    func dismissActivePartnerBanner() {
+        bannerAutoDismissTask?.cancel()
+        bannerAutoDismissTask = nil
+        activePartnerBanner = nil
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            self?.presentNextBannerIfIdle()
+        }
+    }
+
+    private func presentNextBannerIfIdle() {
+        guard activePartnerBanner == nil, !partnerBannerQueue.isEmpty else { return }
+        let next = partnerBannerQueue.removeFirst()
+        activePartnerBanner = next
+        bannerAutoDismissTask?.cancel()
+        bannerAutoDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.dismissActivePartnerBanner()
         }
     }
 
@@ -400,13 +457,20 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     func recommendedPollIntervalSeconds(now: Date = Date()) -> TimeInterval {
+        if relationshipState == .invitationPending {
+            if consecutiveNetworkFailures > 0 {
+                let steps: [TimeInterval] = [10, 20, 40, 60, 120]
+                return steps[min(consecutiveNetworkFailures - 1, steps.count - 1)]
+            }
+            return 4
+        }
         guard isPaired else { return 0 }
         if consecutiveNetworkFailures > 0 {
             let steps: [TimeInterval] = [10, 20, 40, 60, 120]
             let idx = min(consecutiveNetworkFailures - 1, steps.count - 1)
             return steps[idx]
         }
-        guard let ts = togetherSession else { return 15 }
+        guard let ts = togetherSession else { return 8 }
         if ts.selectionLockedAt == nil && ts.selectionMode == "chooseOneOfThree" {
             return 4
         }
@@ -417,7 +481,7 @@ final class TogetherCoordinator: ObservableObject {
             $0.sessionId == ts.sessionId && ($0.state == .pending || $0.state == .uploading || $0.state == .retryScheduled)
         }
         if ts.revealStatus?.ready == true && composedManifest?.dayKey == ts.sessionDate && !hasActiveUpload {
-            return 60
+            return 30
         }
         if myShot && partnerShot && hasActiveUpload {
             return 10
@@ -425,7 +489,7 @@ final class TogetherCoordinator: ObservableObject {
         if myShot || partnerShot {
             return 8
         }
-        return 15
+        return 8
     }
 
     func refreshTogetherProgress() async {
@@ -436,9 +500,33 @@ final class TogetherCoordinator: ObservableObject {
         let task = Task<Void, Never> { @MainActor [weak self] in
             guard let self else { return }
             defer { self.inFlightProgressTask = nil }
-            guard self.isPaired else { return }
+            let isPending = (self.relationshipState == .invitationPending)
+            guard self.isPaired || isPending else { return }
             do {
                 _ = try await self.identityManager.validAccessToken()
+                if isPending {
+                    let status = try await self.pairingService.fetchStatus()
+                    self.lastPairingStatusCheckAt = Date()
+                    self.consecutiveNetworkFailures = 0
+                    self.lastSyncFailed = false
+                    self.applyPairingStatus(status)
+                    if status.status == "active" {
+                        await self.refreshAll()
+                    }
+                    return
+                }
+
+                if Date().timeIntervalSince(self.lastPairingStatusCheckAt) >= 10 {
+                    let latestPairing = try await self.pairingService.fetchStatus()
+                    self.lastPairingStatusCheckAt = Date()
+                    self.applyPairingStatus(latestPairing)
+                    if !self.isPaired {
+                        self.consecutiveNetworkFailures = 0
+                        self.lastSyncFailed = false
+                        return
+                    }
+                }
+
                 await self.retryPendingResetIfNeeded()
                 await self.retryPendingShootIfNeeded()
                 let today = Self.todayDayKey()
@@ -458,11 +546,14 @@ final class TogetherCoordinator: ObservableObject {
                         await self.syncTogetherSessionPhotos(ts)
                     }
                 } else {
+                    self.consecutiveNetworkFailures = 0
+                    self.lastSyncFailed = false
                     await self.loadOrCreateDayContext()
                 }
             } catch let apiError as APIError {
                 if case .httpStatus(let code, _, _, _) = apiError, code == 409 {
                     if let latestPairing = try? await self.pairingService.fetchStatus() {
+                        self.lastPairingStatusCheckAt = Date()
                         self.applyPairingStatus(latestPairing)
                     }
                 }
@@ -787,6 +878,9 @@ final class TogetherCoordinator: ObservableObject {
             let auth = try await identityManager.ensureAuthenticated()
             self.cachedUserId = auth.userId
             let joined = try await pairingService.join(inviteCodeOrQR: codeOrQR)
+            if let pid = joined.pairingId {
+                eventTracker.markLocalPairingEstablished(pairingId: pid)
+            }
             applyPairingStatus(joined)
             await refreshAll()
             return joined.status == "active"
@@ -803,7 +897,11 @@ final class TogetherCoordinator: ObservableObject {
         defer { isBusy = false }
         do {
             _ = try await identityManager.validAccessToken()
+            let prevPid = pairingStatus?.pairingId
             let dissolved = try await pairingService.dissolve()
+            if let pid = dissolved.pairingId ?? prevPid {
+                eventTracker.markLocalPairingDissolved(pairingId: pid)
+            }
             await syncQueue.cancelActiveTasks()
             self.syncTasks = await syncQueue.allTasks()
             self.currentSession = nil
@@ -1478,6 +1576,14 @@ final class TogetherCoordinator: ObservableObject {
                 }
             }
             self.composedManifest = manifest
+        if let ev = eventTracker.evaluateArtworkReady(
+            sessionId: ts.sessionId,
+            dayKey: ts.sessionDate,
+            mode: Self.modeFromWire(ts.confirmedCaptureFormat ?? ts.captureFormat),
+            isInitialHydration: !hasHydratedSessionState
+        ) {
+            enqueuePartnerEvents([ev])
+        }
         } catch {
             NSLog("[TogetherComposer] compose failed: %@", error.localizedDescription)
         }
@@ -1558,6 +1664,16 @@ final class TogetherCoordinator: ObservableObject {
                        let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {
                         self.partnerPhotoData = downloaded
                         self.downloadedPartnerPhotoId = partnerPhoto.photoId
+                        if ts.revealStatus?.ready == true,
+                           Self.modeFromWire(ts.confirmedCaptureFormat ?? ts.captureFormat) == .samePrompt,
+                           let ev = eventTracker.evaluateArtworkReady(
+                               sessionId: ts.sessionId,
+                               dayKey: ts.sessionDate,
+                               mode: .samePrompt,
+                               isInitialHydration: !hasHydratedSessionState
+                           ) {
+                            enqueuePartnerEvents([ev])
+                        }
                     }
                 } else {
                     self.partnerPhotoData = nil
@@ -1737,6 +1853,7 @@ final class TogetherCoordinator: ObservableObject {
         self.composedManifest = nil
         self.statusBanner = nil
         let updated = try await sessionService.resetTogetherPrompt(sessionId: ts.sessionId)
+        eventTracker.markLocalPromptReset(sessionId: updated.sessionId, revision: updated.revision)
         applyTogetherSessionIfNewer(updated)
     }
 
@@ -1756,15 +1873,8 @@ final class TogetherCoordinator: ObservableObject {
                 expectedRevision: session.revision,
                 idempotencyKey: "confirm-\(session.sessionId)-\(choiceId ?? "auto")"
             )
-            if updated.alreadyConfirmed == true {
-                let lockedMode = Self.modeFromWire(updated.confirmedCaptureFormat ?? updated.captureFormat)
-                if let title = updated.myResolvedPrompt?.promptTitle, !title.isEmpty {
-                    statusBanner = "对方选定了「\(title)」· \(lockedMode == .samePrompt ? "单幅" : lockedMode.title)"
-                } else {
-                    statusBanner = "今日灵感与摄影形式已确定。"
-                }
-            } else {
-                statusBanner = nil
+            if updated.alreadyConfirmed != true {
+                eventTracker.markLocalPromptConfirm(sessionId: updated.sessionId, revision: updated.revision)
             }
             applyTogetherSessionIfNewer(updated)
         } catch {
@@ -1862,24 +1972,19 @@ final class TogetherCoordinator: ObservableObject {
         } else if persistedPartnerShot {
             UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
         }
-        if lockedFormatBefore && !lockedFormatNow {
-            UserDefaults.standard.removeObject(forKey: lastPartnerShotKey)
-            statusBanner = "今日共同主题已重置，请重新选择。"
-        } else if partnerShotNow && !partnerShotBefore {
-            statusBanner = "对方已完成今日拍摄"
-        } else if !partnerShotNow && hadPartnerShot {
-            statusBanner = "对方已撤回今日拍摄"
-        } else if (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
-                    (incoming.selectedByUserId != nil &&
-                     incoming.selectedByUserId != myId &&
-                     current?.selectedByUserId != incoming.selectedByUserId) {
-            let lockedMode = Self.modeFromWire(incoming.confirmedCaptureFormat ?? incoming.captureFormat)
-            let modeLabel = lockedMode == .samePrompt ? "单幅" : lockedMode.title
-            if let title = incoming.myResolvedPrompt?.promptTitle, !title.isEmpty {
-                statusBanner = "对方选定了「\(title)」· \(modeLabel)"
-            } else {
-                statusBanner = "今日灵感与摄影形式已确定。"
-            }
+        let events = eventTracker.evaluateSessionTransition(
+            previous: current,
+            incoming: incoming,
+            myUserId: myId ?? "",
+            persistedPartnerShot: persistedPartnerShot,
+            isInitialHydration: !hasHydratedSessionState
+        )
+        hasHydratedSessionState = true
+        if !events.isEmpty {
+            enqueuePartnerEvents(events)
+            statusBanner = events.last?.message
+        } else if lockedFormatBefore && !lockedFormatNow {
+            statusBanner = nil
         }
         togetherSession = incoming
         if let encoded = try? JSONEncoder().encode(incoming) {
@@ -1986,10 +2091,26 @@ final class TogetherCoordinator: ObservableObject {
     }
 
     private func applyPairingStatus(_ payload: PairingStatusPayload) {
+        let prevState = self.relationshipState
+        let prevPairingId = self.pairingStatus?.pairingId
         self.pairingStatus = payload
         if let data = try? JSONEncoder().encode(payload) {
             UserDefaults.standard.set(data, forKey: pairingCacheKey)
         }
+        let nextState: BetweenUsRelationshipState = switch payload.status {
+        case "active": .paired
+        case "pending": .invitationPending
+        default: .unpaired
+        }
+        if let ev = eventTracker.evaluatePairingTransition(
+            previousState: prevState,
+            nextState: nextState,
+            pairingId: payload.pairingId ?? prevPairingId,
+            isInitialHydration: !hasHydratedPairingState
+        ) {
+            enqueuePartnerEvents([ev])
+        }
+        hasHydratedPairingState = true
         switch payload.status {
         case "active":
             self.relationshipState = .paired
@@ -2010,8 +2131,13 @@ final class TogetherCoordinator: ObservableObject {
             self.relationshipState = .unpaired
             self.isTogetherScope = false
             self.togetherSession = nil
+            self.togetherPreferences = nil
+            self.hasHydratedSessionState = false
+            self.selectedMode = .samePrompt
+            self.composedManifest = nil
             self.partnerProfile = nil
             UserDefaults.standard.removeObject(forKey: partnerProfileCacheKey)
+            UserDefaults.standard.removeObject(forKey: togetherSessionCacheKey)
             if self.userProfile.shareBirthday {
                 self.userProfile.shareBirthday = false
                 if let data = try? JSONEncoder().encode(self.userProfile) {
@@ -2022,6 +2148,10 @@ final class TogetherCoordinator: ObservableObject {
             self.downloadedPartnerPhotoId = nil
             self.sessionPhotos = []
             self.statusBanner = nil
+            if let oldPid = prevPairingId {
+                let remaining = loadPendingOps().filter { $0.pairingId != oldPid }
+                savePendingOps(remaining)
+            }
         default:
             self.relationshipState = .unpaired
             self.isTogetherScope = false

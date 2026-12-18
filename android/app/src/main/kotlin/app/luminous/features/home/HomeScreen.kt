@@ -374,13 +374,6 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        if (!togetherState.statusBanner.isNullOrBlank()) {
-                            Text(
-                                text = togetherState.statusBanner,
-                                style = LuminousTypography.caption,
-                                color = colors.forest,
-                            )
-                        }
                         if (assignment != null && ts != null) {
                             val resolvedPromptObj = ts.myResolvedPrompt
                             val resolvedPaired = resolvedPromptObj?.let {
@@ -1219,13 +1212,6 @@ private fun TogetherPostCaptureSection(
             .padding(top = LuminousSpacing.medium),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!togetherState.statusBanner.isNullOrBlank()) {
-            Text(
-                text = togetherState.statusBanner,
-                style = LuminousTypography.supporting,
-                color = colors.forest,
-            )
-        }
         Text(
             text = "BETWEEN US · 彼此协作",
             style = LuminousTypography.eyebrow,

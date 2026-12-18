@@ -31,7 +31,17 @@
 - 服务端 `ApplyMutualRevealStatus`（`ListSessionPhotos`、`GetPhotoForUser`、`DownloadPhoto`）统一拦截未达到共同显影条件的 Partner 照片，返回 `409 developing_not_ready` 并隐藏 `renderMeta`、`encryptionNonce` 与 `contentSha256`。
 - 上传接口支持 `X-Reveal-At` / `X-Captured-At`（服务端校验在合理时间窗内），离线补传不偏移原定显影时间。
 
-## 5. 自适应轮询与网络恢复
+## 5. 自适应轮询、事件识别与全局通知
 
 - 双端均由 `TogetherCoordinator.refreshTogetherProgress()` 统一调度，使用单飞合并（iOS `inFlightProgressTask` / Android `progressMutex`），仅在 `revision`、`photoUploaded` 或 `revealStatus.ready` 变化时触发完整照片下载与合成。
-- 轮询策略：未锁定主题 `4s`；双方未拍 `15s`；单方已拍 `8s`；双方已拍等待上传 `10s`；已完成 `60s`/低频；网络异常指数退避 `10s → 20s → 40s → 60s → 120s`，网络恢复（`NWPathMonitor` / `ConnectivityManager.NetworkCallback`）后立即重试。
+- 轮询策略（后台停止轮询，回到前台及网络恢复后立即刷新，Debug 与 Release 行为一致）：
+  - 未注册 / 未绑定且无有效邀请：不轮询；
+  - 等待对方接受邀请（`invitationPending`）：`4s`（独立查询 `pairing/status`）；
+  - 已绑定等待选择主题：`4s`；
+  - 已绑定双方均未拍 / 单方已拍：`8s`；
+  - 双方已拍等待上传或共同显影：`10s`；
+  - 双方完成且照片同步完成：`30s`；
+  - 已绑定期间至少每 `10s` 校验一次 `pairing/status`，网络异常指数退避 `10s → 20s → 40s → 60s → 120s`（网络错误绝不误判为解除关系）。
+- 服务端 `GET /api/v1/sessions/together/current` 在启用 PostgreSQL 时统一从数据库只读查询最新有效会话，与写入路径保持强一致。
+- 双端通过 `PartnerEventTracker` 对比前后有效状态识别 `PartnerEvent`（`pairingEstablished`、`pairingDissolved`、`promptSelected`、`promptReset`、`partnerCaptured`、`partnerShutterReset`、`artworkReady`），按事件键去重并屏蔽本人操作与首次历史水合，由根级全局浮层 Banner（iOS `PassthroughPartnerBannerHost` / Android `GlobalPartnerBannerOverlay`）在顶部安全区下方顺序展示。
+- 限制说明：本阶段通过状态差异识别事件，若两次轮询之间发生多次操作且最终状态完全回退到原状态，将留待第二阶段服务端事件流与 APNs/FCM 远程推送补偿。

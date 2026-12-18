@@ -118,11 +118,9 @@ struct ContentView: View {
 
     @MainActor private func refreshStatus() async {
         calendarNavigation.syncWithClock()
-        if TogetherCoordinator.shared.isPaired {
+        if TogetherCoordinator.shared.isPaired || TogetherCoordinator.shared.relationshipState == .invitationPending {
             lastAdaptivePollAt = Date()
-            await TogetherCoordinator.shared.refreshTogetherProgress()
-        } else if TogetherCoordinator.shared.relationshipState == .invitationPending {
-            await TogetherCoordinator.shared.refreshAll()
+            await TogetherCoordinator.shared.refreshOnForeground()
         }
         await libraryViewModel?.refresh(visibleMonth: calendarNavigation.selectedDate)
         await viewModel?.refresh()
@@ -549,13 +547,6 @@ private struct InspirationScreen: View {
             .font(LuminousTypography.supporting)
             .foregroundStyle(LuminousTheme.muted)
 
-        if let banner = togetherCoordinator.statusBanner, togetherCoordinator.isPaired {
-            Text(banner)
-                .font(.caption)
-                .foregroundStyle(LuminousTheme.forest)
-                .padding(.top, 4)
-        }
-
         togetherPostCaptureCard
     }
 
@@ -749,11 +740,6 @@ private struct InspirationScreen: View {
 
         if isTogetherActive {
             VStack(alignment: .leading, spacing: LuminousSpacing.small) {
-                if let banner = togetherCoordinator.statusBanner {
-                    Text(banner)
-                        .font(.caption)
-                        .foregroundStyle(LuminousTheme.forest)
-                }
                 if let ts = togetherCoordinator.togetherSession,
                    let assignment = togetherCoordinator.currentAssignment() {
                     if let resolved = ts.myResolvedPrompt {

@@ -685,3 +685,136 @@ private extension Color {
         self.init(red: r, green: g, blue: b)
     }
 }
+
+/// 全局 Partner 应用内通知悬浮条（使用透传 UIWindow，保证在所有页面、Sheet、CameraView 之上展示且不阻塞底层交互）
+struct PassthroughPartnerBannerHost: UIViewRepresentable {
+    @ObservedObject var coordinator: TogetherCoordinator
+    var appearanceStore: AppearanceStore
+
+    func makeCoordinator() -> WindowManager {
+        WindowManager()
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let anchor = UIView(frame: .zero)
+        anchor.isHidden = true
+        anchor.isUserInteractionEnabled = false
+        return anchor
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        DispatchQueue.main.async {
+            guard let scene = uiView.window?.windowScene else { return }
+            context.coordinator.attachIfNeeded(
+                to: scene,
+                coordinator: coordinator,
+                appearanceStore: appearanceStore
+            )
+        }
+    }
+
+    @MainActor
+    final class WindowManager {
+        private var overlayWindow: PassthroughBannerWindow?
+
+        func attachIfNeeded(
+            to scene: UIWindowScene,
+            coordinator: TogetherCoordinator,
+            appearanceStore: AppearanceStore
+        ) {
+            if overlayWindow?.windowScene !== scene {
+                let win = PassthroughBannerWindow(windowScene: scene)
+                win.windowLevel = .statusBar + 1
+                win.backgroundColor = .clear
+                let root = GlobalPartnerBannerOverlay(coordinator: coordinator)
+                    .environment(appearanceStore)
+                    .preferredColorScheme(appearanceStore.current.preferredColorScheme)
+                let host = UIHostingController(rootView: root)
+                host.view.backgroundColor = .clear
+                host.view.isOpaque = false
+                win.rootViewController = host
+                win.isHidden = false
+                self.overlayWindow = win
+            }
+        }
+    }
+
+    private final class PassthroughBannerWindow: UIWindow {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            guard let hit = super.hitTest(point, with: event),
+                  hit !== self,
+                  hit !== rootViewController?.view else {
+                return nil
+            }
+            return hit
+        }
+    }
+}
+
+struct GlobalPartnerBannerOverlay: View {
+    @ObservedObject var coordinator: TogetherCoordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dragOffsetY: CGFloat = 0
+
+    var body: some View {
+        VStack {
+            if let event = coordinator.activePartnerBanner {
+                HStack(spacing: 10) {
+                    InterlockingCirclesGlyph(width: 18)
+                    Text(event.message)
+                        .font(.system(size: 13.5, weight: .regular))
+                        .foregroundStyle(LuminousTheme.ink)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(LuminousTheme.surface.opacity(0.96), in: Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(LuminousTheme.divider, lineWidth: 0.7)
+                )
+                .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 4)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .offset(y: dragOffsetY)
+                .gesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { value in
+                            if value.translation.height < 0 {
+                                dragOffsetY = value.translation.height
+                            }
+                        }
+                        .onEnded { value in
+                            if value.translation.height < -20 || value.predictedEndTranslation.height < -40 {
+                                dragOffsetY = 0
+                                coordinator.dismissActivePartnerBanner()
+                            } else {
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    dragOffsetY = 0
+                                }
+                            }
+                        }
+                )
+                .onTapGesture {
+                    coordinator.dismissActivePartnerBanner()
+                }
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .move(edge: .top).combined(with: .opacity)
+                )
+                .onAppear {
+                    let generator = UIImpactFeedbackGenerator(style: .light)
+                    generator.impactOccurred(intensity: 0.55)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(event.message)
+                .accessibilityAddTraits(.isStaticText)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: coordinator.activePartnerBanner?.id)
+    }
+}

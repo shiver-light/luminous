@@ -587,3 +587,11 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 核对当前 iOS 页面和 Apple 截图尺寸；建立 `marketing/app-store/` 双语 1320 × 2868 视觉预览与可重复渲染脚本。
 - [x] 检查预览 PNG 尺寸与无透明通道。
 - [ ] 待视觉方向确认后，在隔离模拟器中采集六个功能的完整真实页面，加入授权摄影素材和独立测试数据，完成正式上传文件与逐张审核。
+
+## 35. BETWEEN US · 第一阶段 Partner 前台事件同步与全局通知
+
+- [x] 修复 Go 服务端 `GET /api/v1/sessions/together/current` 在 PostgreSQL 模式下直接读取数据库（只读不建新会话），补充 `together_consistency_test.go` 验证 `revision` 递增与幂等保护。
+- [x] 统一双端 `TogetherCoordinator` 轮询策略（`invitationPending` `4s`、等待选题 `4s`、拍摄中 `8s`、上传同步 `10s`、完成后 `30s`、已绑定周期校验 `pairing/status`、后台暂停、回前台及断网恢复立即刷新）。
+- [x] 实现跨平台 `PartnerEventTracker` 状态差异事件识别、去重、本人操作屏蔽与 `PartnerEventTrackerTest` 单元测试。
+- [x] 实现全局应用内通知 Banner（iOS 透传 `UIWindow` `PassthroughPartnerBannerHost` / Android 根级 `GlobalPartnerBannerOverlay`），覆盖首页、相机、日历、设置与 Partner 面板，支持 3s 自动消失与上滑关闭。
+- [ ] 第二阶段：接入 APNs（iOS）与 FCM/厂商推送（Android）以及服务端持久化事件补偿。

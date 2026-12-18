@@ -83,6 +83,13 @@ struct LuminousApp: App {
                         .modelContainer(sharedModelContainer)
                         .environment(appearanceStore)
 
+                    PassthroughPartnerBannerHost(
+                        coordinator: TogetherCoordinator.shared,
+                        appearanceStore: appearanceStore
+                    )
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+
                     if prologueCoordinator.state != .hidden {
                         PrologueView(appearance: appearanceStore.current) {
                             prologueCoordinator.markDismissed()

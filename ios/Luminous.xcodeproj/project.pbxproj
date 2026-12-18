@@ -84,6 +84,7 @@
 		E0000000000000000000001B /* Features/Calendar/TimeExceptionDateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */; };
 		E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */; };
 		E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000020 /* Features/Prologue/PrologueView.swift */; };
+		E00000000000000000000021 /* Services/Together/PartnerEventTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000022 /* Services/Together/PartnerEventTracker.swift */; };
 		F10000000000000000000001 /* Services/AcrossTime/AcrossTimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */; };
 		F10000000000000000000003 /* Services/AcrossTime/PairedPromptRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */; };
 		F10000000000000000000005 /* Services/AcrossTime/AcrossTimeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */; };
@@ -165,6 +166,7 @@
 		4D5B237130C7F5AE00AC1325 /* LuminousUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LuminousUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D5B237530C7F5AE00AC1325 /* LuminousUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuminousUITests.swift; sourceTree = "<group>"; };
 		4D5B237730C7F5AE00AC1325 /* LuminousUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuminousUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		4DE1196130D5121200A59F08 /* Luminous.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Luminous.entitlements; sourceTree = "<group>"; };
 		A10000000000000000000002 /* Services/PromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PromptService.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* Resources/prompts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/prompts.json; sourceTree = "<group>"; };
 		A10000000000000000000006 /* Services/ShutterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ShutterService.swift; sourceTree = "<group>"; };
@@ -234,6 +236,7 @@
 		E0000000000000000000001C /* Features/Calendar/TimeExceptionDateResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Calendar/TimeExceptionDateResolver.swift; sourceTree = "<group>"; };
 		E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueCoordinator.swift; sourceTree = "<group>"; };
 		E00000000000000000000020 /* Features/Prologue/PrologueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueView.swift; sourceTree = "<group>"; };
+		E00000000000000000000022 /* Services/Together/PartnerEventTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/PartnerEventTracker.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeModels.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/PairedPromptRepository.swift; sourceTree = "<group>"; };
 		F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeCoordinator.swift; sourceTree = "<group>"; };
@@ -334,6 +337,7 @@
 		4D5B235730C7F5AD00AC1325 /* Luminous */ = {
 			isa = PBXGroup;
 			children = (
+				4DE1196130D5121200A59F08 /* Luminous.entitlements */,
 				4D5B235830C7F5AD00AC1325 /* App/LuminousApp.swift */,
 				4D5B235A30C7F5AD00AC1325 /* App/ContentView.swift */,
 				E00000000000000000000002 /* Features/Calendar/TimeExceptionPresentation.swift */,
@@ -375,6 +379,7 @@
 				F3000000000000000000002C /* Services/Together/PhotoSyncQueue.swift */,
 				F3000000000000000000002E /* Services/Together/TogetherCoordinator.swift */,
 				F30000000000000000000030 /* Features/Together/BetweenUsComponents.swift */,
+				E00000000000000000000022 /* Services/Together/PartnerEventTracker.swift */,
 				F30000000000000000000032 /* Features/Together/BetweenUsViews.swift */,
 				F30000000000000000000034 /* Services/Together/TwoHalvesRenderer.swift */,
 				F30000000000000000000042 /* Services/Together/TogetherArtworkComposer.swift */,
@@ -645,6 +650,7 @@
 				E0000000000000000000001B /* Features/Calendar/TimeExceptionDateResolver.swift in Sources */,
 				E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */,
 				E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */,
+				E00000000000000000000021 /* Services/Together/PartnerEventTracker.swift in Sources */,
 				4D5B235D30C7F5AD00AC1325 /* Models/Item.swift in Sources */,
 				4D5B235930C7F5AD00AC1325 /* App/LuminousApp.swift in Sources */,
 				A10000000000000000000001 /* Services/PromptService.swift in Sources */,
@@ -899,6 +905,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Luminous/Luminous.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Luminous/Preview Content\"";
@@ -933,6 +940,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Luminous/Luminous.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Luminous/Preview Content\"";

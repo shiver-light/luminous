@@ -411,6 +411,46 @@ func (s *TogetherService) getOrCreateDayContextDB(
 	return out, pref, err
 }
 
+func (s *TogetherService) getCurrentTogetherDB(
+	ctx context.Context,
+	pairingID, date string,
+	now time.Time,
+) (*togetherSessionRecord, TogetherPreferences, error) {
+	if s.db == nil {
+		return nil, TogetherPreferences{}, nil
+	}
+	var row sharedSessionFullDB
+	q := s.db.WithContext(ctx).
+		Where("pairing_id = ? AND status <> ? AND status <> ?", pairingID, StatusCancelled, StatusExpired).
+		Where("(expires_at > ? OR (capture_schedule = ? AND (user_a_shot_at IS NOT NULL OR user_b_shot_at IS NOT NULL)))", now, ScheduleAcrossDays)
+	if date != "" {
+		q = q.Where("session_date = ?", date)
+	}
+	err := q.Order("session_date DESC, updated_at DESC").First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, TogetherPreferences{}, nil
+	}
+	if err != nil {
+		return nil, TogetherPreferences{}, err
+	}
+	var pRow togetherPreferencesDB
+	pref := TogetherPreferences{
+		InspirationMode: row.SelectionMode,
+		CaptureFormat:   row.CaptureFormat,
+		RoleTurn:        row.RoleTurn,
+		NextRoleTurn:    row.RoleTurn,
+	}
+	if pErr := s.db.WithContext(ctx).Where("pairing_id = ?", pairingID).First(&pRow).Error; pErr == nil {
+		pref.InspirationMode = pRow.InspirationMode
+		pref.CaptureFormat = pRow.CaptureFormat
+		pref.PendingInspirationMode = pRow.PendingInspirationMode
+		pref.PendingCaptureFormat = pRow.PendingCaptureFormat
+		pref.PendingEffectiveDate = pRow.PendingEffectiveDate
+		pref.NextRoleTurn = pRow.NextRoleTurn
+	}
+	return row.toRecord(), pref, nil
+}
+
 func (s *TogetherService) resolveSessionAccessDB(ctx context.Context, sessionID, userID string) (string, bool, bool) {
 	if s.db == nil {
 		return "", false, false

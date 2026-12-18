@@ -208,6 +208,22 @@ func (h *TogetherHandler) GetCurrentTogether(c *gin.Context) {
 	}
 	date := strings.TrimSpace(c.Query("date"))
 	now := h.svc.now().UTC()
+	if h.svc.db != nil {
+		rec, pref, err := h.svc.getCurrentTogetherDB(c.Request.Context(), pairingID, date, now)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "query_failed", "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		if rec == nil {
+			c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil, "requestId": middleware.GetRequestID(c)})
+			return
+		}
+		view := rec.viewForUser(userID, pref.RoleTurn)
+		view.RoleTurn = pref.RoleTurn
+		h.enrichViewProgress(c.Request.Context(), &view, userID, now)
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
+		return
+	}
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
 	cadence := h.svc.ensureCadenceLocked(pairingID)

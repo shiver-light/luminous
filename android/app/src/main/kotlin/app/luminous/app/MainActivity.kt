@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,11 +25,22 @@ import app.luminous.designsystem.LuminousAppearance
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.features.prologue.PrologueDisplayState
 import app.luminous.features.prologue.PrologueScreen
+import app.luminous.features.together.GlobalPartnerBannerOverlay
 import app.luminous.navigation.LuminousNavHost
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { LuminousAppContainer(applicationContext) }
     private var isCameraRoute by mutableStateOf(false)
+
+    override fun onStart() {
+        super.onStart()
+        container.togetherCoordinator.setAppForeground(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        container.togetherCoordinator.setAppForeground(false)
+    }
 
     override fun onResume() {
         super.onResume()
@@ -69,6 +81,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val prologueState by container.prologueCoordinator.displayState.collectAsStateWithLifecycle()
+            val togetherState by container.togetherCoordinator.uiState.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) {
                 val isSpecialIntent = intent?.data != null ||
                     intent?.action == "app.luminous.ACTION_CAMERA"
@@ -86,6 +99,11 @@ class MainActivity : ComponentActivity() {
                     LuminousNavHost(
                         container = container,
                         onCameraRouteChanged = { isCamera -> isCameraRoute = isCamera },
+                    )
+                    GlobalPartnerBannerOverlay(
+                        event = togetherState.activePartnerBanner,
+                        onDismiss = { container.togetherCoordinator.dismissActivePartnerBanner() },
+                        modifier = Modifier.zIndex(900f),
                     )
                     if (prologueState != PrologueDisplayState.HIDDEN) {
                         PrologueScreen(

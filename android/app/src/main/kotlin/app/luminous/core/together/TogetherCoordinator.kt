@@ -261,6 +261,7 @@ data class TogetherUiState(
     val togetherPreferences: TogetherPreferencesPayload? = null,
     val cadenceState: TogetherCadencePayload? = null,
     val statusBanner: String? = null,
+    val activePartnerBanner: PartnerEvent? = null,
     val displayName: String = "L.",
     val userProfile: app.luminous.core.auth.UserProfile = app.luminous.core.auth.UserProfile(),
     val partnerProfile: app.luminous.core.auth.PartnerProfile? = null,
@@ -299,6 +300,17 @@ class TogetherCoordinator(
     private val prefs = appContext.getSharedPreferences("between_us_state", Context.MODE_PRIVATE)
     private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val progressMutex = Mutex()
+    private val eventTracker by lazy { PartnerEventTracker(prefs) }
+    private val bannerQueue = ArrayDeque<PartnerEvent>()
+    private var bannerDismissJob: kotlinx.coroutines.Job? = null
+    @Volatile
+    private var isAppInForeground = true
+    @Volatile
+    private var hasHydratedPairingState = false
+    @Volatile
+    private var hasHydratedSessionState = false
+    @Volatile
+    private var lastPairingStatusCheckAtMs = 0L
     @Volatile
     private var consecutiveNetworkFailures = 0
     @Volatile
@@ -331,8 +343,69 @@ class TogetherCoordinator(
     val albumService = SharedAlbumService(apiClient, identityStore)
     val syncQueue = PhotoSyncQueue(appContext.filesDir, json)
 
-    private val _uiState = MutableStateFlow(loadInitialState())
+    private val _uiState = MutableStateFlow(loadInitialState().also { initial ->
+        if (initial.pairingStatus != null) hasHydratedPairingState = true
+        if (initial.togetherSession != null) hasHydratedSessionState = true
+    })
     val uiState: StateFlow<TogetherUiState> = _uiState.asStateFlow()
+
+    fun setAppForeground(inForeground: Boolean) {
+        val wasForeground = isAppInForeground
+        isAppInForeground = inForeground
+        if (inForeground && !wasForeground) {
+            val st = _uiState.value
+            if (st.isPaired || st.relationshipState == BetweenUsRelationshipState.INVITATION_PENDING) {
+                coordinatorScope.launch {
+                    refreshOnForeground()
+                }
+            }
+        }
+    }
+
+    fun enqueuePartnerEvents(events: List<PartnerEvent>) {
+        if (events.isEmpty()) return
+        synchronized(bannerQueue) {
+            for (event in events) {
+                if (event.type is PartnerEventType.ArtworkReady) {
+                    bannerQueue.removeAll { it.type is PartnerEventType.PartnerCaptured }
+                    val active = _uiState.value.activePartnerBanner
+                    if (active != null && active.type is PartnerEventType.PartnerCaptured) {
+                        bannerDismissJob?.cancel()
+                        _uiState.update { it.copy(activePartnerBanner = null) }
+                    }
+                }
+                if (_uiState.value.activePartnerBanner?.dedupeKey == event.dedupeKey) continue
+                if (bannerQueue.any { it.dedupeKey == event.dedupeKey }) continue
+                bannerQueue.addLast(event)
+            }
+            presentNextBannerIfIdleLocked()
+        }
+    }
+
+    fun dismissActivePartnerBanner() {
+        synchronized(bannerQueue) {
+            bannerDismissJob?.cancel()
+            bannerDismissJob = null
+            _uiState.update { it.copy(activePartnerBanner = null) }
+            coordinatorScope.launch {
+                kotlinx.coroutines.delay(180L)
+                synchronized(bannerQueue) {
+                    presentNextBannerIfIdleLocked()
+                }
+            }
+        }
+    }
+
+    private fun presentNextBannerIfIdleLocked() {
+        if (_uiState.value.activePartnerBanner != null || bannerQueue.isEmpty()) return
+        val next = bannerQueue.removeFirst()
+        _uiState.update { it.copy(activePartnerBanner = next) }
+        bannerDismissJob?.cancel()
+        bannerDismissJob = coordinatorScope.launch {
+            kotlinx.coroutines.delay(3_000L)
+            dismissActivePartnerBanner()
+        }
+    }
 
     init {
         registerNetworkCallback()
@@ -347,10 +420,19 @@ class TogetherCoordinator(
         }
         coordinatorScope.launch {
             while (true) {
+                if (!isAppInForeground) {
+                    kotlinx.coroutines.delay(1_000L)
+                    continue
+                }
                 val delayMs = recommendedPollIntervalMillis()
-                kotlinx.coroutines.delay(delayMs.coerceAtLeast(4_000L))
+                if (delayMs <= 0L) {
+                    kotlinx.coroutines.delay(2_000L)
+                    continue
+                }
+                kotlinx.coroutines.delay(delayMs)
+                if (!isAppInForeground) continue
                 val st = _uiState.value
-                if (st.isPaired && !st.isBusy) {
+                if ((st.isPaired || st.relationshipState == BetweenUsRelationshipState.INVITATION_PENDING) && !st.isBusy) {
                     runCatching { refreshTogetherProgress() }
                 }
             }
@@ -371,9 +453,12 @@ class TogetherCoordinator(
                     if (hadNetworkLoss || hasPending) {
                         hadNetworkLoss = false
                         coordinatorScope.launch {
-                            if (_uiState.value.isPaired) {
+                            val st = _uiState.value
+                            if (st.isPaired) {
                                 retryPendingResetIfNeeded()
                                 retryPendingShootIfNeeded()
+                                refreshAll()
+                            } else if (st.relationshipState == BetweenUsRelationshipState.INVITATION_PENDING) {
                                 refreshAll()
                             }
                         }
@@ -410,12 +495,19 @@ class TogetherCoordinator(
 
     fun recommendedPollIntervalMillis(): Long {
         val st = _uiState.value
-        if (!st.isPaired) return 15_000L
+        if (st.relationshipState == BetweenUsRelationshipState.INVITATION_PENDING) {
+            if (consecutiveNetworkFailures > 0) {
+                val steps = longArrayOf(10_000L, 20_000L, 40_000L, 60_000L, 120_000L)
+                return steps[(consecutiveNetworkFailures - 1).coerceIn(0, steps.lastIndex)]
+            }
+            return 4_000L
+        }
+        if (!st.isPaired) return 0L
         if (consecutiveNetworkFailures > 0) {
             val steps = longArrayOf(10_000L, 20_000L, 40_000L, 60_000L, 120_000L)
             return steps[(consecutiveNetworkFailures - 1).coerceIn(0, steps.lastIndex)]
         }
-        val ts = st.togetherSession ?: return 15_000L
+        val ts = st.togetherSession ?: return 8_000L
         if (ts.selectionLockedAt == null && ts.selectionMode == "chooseOneOfThree") return 4_000L
         val myIsA = ts.userAId == st.currentUserId
         val myShot = if (myIsA) ts.userAShotAt != null else ts.userBShotAt != null
@@ -426,19 +518,44 @@ class TogetherCoordinator(
                 it.state != PhotoSyncTaskState.CANCELLED
         }
         if (ts.revealStatus?.ready == true && st.composedManifest?.dayKey == ts.sessionDate && !hasActiveUpload) {
-            return 60_000L
+            return 30_000L
         }
         if (myShot && partnerShot && hasActiveUpload) return 10_000L
         if (myShot || partnerShot) return 8_000L
-        return 15_000L
+        return 8_000L
     }
 
     suspend fun refreshTogetherProgress() {
         progressMutex.withLock {
             val st = _uiState.value
-            if (!st.isPaired) return
+            val isPending = st.relationshipState == BetweenUsRelationshipState.INVITATION_PENDING
+            if (!st.isPaired && !isPending) return
             try {
                 identityManager.validAccessToken()
+                if (isPending) {
+                    val status = pairingService.fetchStatus()
+                    lastPairingStatusCheckAtMs = System.currentTimeMillis()
+                    consecutiveNetworkFailures = 0
+                    _uiState.update { it.copy(lastSyncFailed = false) }
+                    applyPairingStatus(status, _uiState.value.currentUserId)
+                    if (status.status == "active") {
+                        refreshAll()
+                    }
+                    return
+                }
+
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - lastPairingStatusCheckAtMs >= 10_000L) {
+                    val latestPairing = pairingService.fetchStatus()
+                    lastPairingStatusCheckAtMs = nowMs
+                    applyPairingStatus(latestPairing, _uiState.value.currentUserId)
+                    if (!_uiState.value.isPaired) {
+                        consecutiveNetworkFailures = 0
+                        _uiState.update { it.copy(lastSyncFailed = false) }
+                        return
+                    }
+                }
+
                 retryPendingResetIfNeeded()
                 retryPendingShootIfNeeded()
                 val today = LocalDate.now().toString()
@@ -464,11 +581,14 @@ class TogetherCoordinator(
                         syncTogetherSessionPhotos(ts)
                     }
                 } else {
+                    consecutiveNetworkFailures = 0
+                    _uiState.update { it.copy(lastSyncFailed = false) }
                     loadOrCreateDayContext()
                 }
             } catch (ex: ApiException.HttpStatus) {
                 if (ex.statusCode == 409) {
                     runCatching { pairingService.fetchStatus() }.getOrNull()?.let { latest ->
+                        lastPairingStatusCheckAtMs = System.currentTimeMillis()
                         applyPairingStatus(latest, _uiState.value.currentUserId)
                     }
                 }
@@ -719,6 +839,7 @@ class TogetherCoordinator(
             throw IllegalStateException("需双方快门均重置后，才可重置今日共同主题。")
         }
         val updated = sessionService.resetTogetherPrompt(session.sessionId)
+        eventTracker.markLocalPromptReset(updated.sessionId, updated.revision)
         TogetherArtworkComposer.clearManifest(appContext, session.sessionId, dayKey)
         _uiState.update { it.copy(composedManifest = null, statusBanner = null) }
         applyTogetherSessionIfNewer(updated)
@@ -739,15 +860,9 @@ class TogetherCoordinator(
                 expectedRevision = session.revision,
                 idempotencyKey = "confirm-${session.sessionId}-${choiceId ?: "auto"}",
             )
-            val lockedMode = modeFromWire(updated.confirmedCaptureFormat ?: updated.captureFormat)
-            val modeLabel = if (lockedMode == TogetherCaptureMode.SAME_PROMPT) "单幅" else lockedMode.title
-            val banner = if (updated.alreadyConfirmed) {
-                val title = updated.myResolvedPrompt?.promptTitle
-                if (!title.isNullOrBlank()) "对方选定了「$title」· $modeLabel" else "今日灵感与摄影形式已确定。"
-            } else {
-                null
+            if (!updated.alreadyConfirmed) {
+                eventTracker.markLocalPromptConfirm(updated.sessionId, updated.revision)
             }
-            _uiState.update { it.copy(statusBanner = banner) }
             applyTogetherSessionIfNewer(updated)
         } catch (ex: Exception) {
             _uiState.update { it.copy(errorMessage = ex.message) }
@@ -848,19 +963,18 @@ class TogetherCoordinator(
             downloadedPartnerPhotoId = null
             TogetherArtworkComposer.clearManifest(appContext, incoming.sessionId, incoming.sessionDate)
         }
-        val newBanner = when {
-            promptResetNow -> "今日共同主题已重置，请重新选择。"
-            partnerShotNow && !partnerShotBefore -> "对方已完成今日拍摄"
-            !partnerShotNow && partnerShotBefore -> "对方已撤回今日拍摄"
-            (lockedFormatNow && !lockedFormatBefore && incoming.selectedByUserId != myId) ||
-                (incoming.selectedByUserId != null &&
-                    incoming.selectedByUserId != myId &&
-                    current?.selectedByUserId != incoming.selectedByUserId) -> {
-                val title = incoming.myResolvedPrompt?.promptTitle
-                if (!title.isNullOrBlank()) "对方选定了「$title」· $modeLabel" else "今日灵感与摄影形式已确定。"
-            }
-            else -> state.statusBanner
+        val events = eventTracker.evaluateSessionTransition(
+            previous = current,
+            incoming = incoming,
+            myUserId = myId.orEmpty(),
+            persistedPartnerShot = false,
+            isInitialHydration = !hasHydratedSessionState,
+        )
+        hasHydratedSessionState = true
+        if (events.isNotEmpty()) {
+            enqueuePartnerEvents(events)
         }
+        val newBanner = events.lastOrNull()?.message ?: if (promptResetNow) null else state.statusBanner
         prefs.edit().putString("cached_together_session_json", json.encodeToString(incoming)).apply()
         _uiState.update {
             it.copy(
@@ -1230,6 +1344,7 @@ class TogetherCoordinator(
         return try {
             val auth = identityManager.ensureAuthenticated()
             val joined = pairingService.join(codeOrQr)
+            joined.pairingId?.let { eventTracker.markLocalPairingEstablished(it) }
             applyPairingStatus(joined, auth.userId)
             refreshAll()
             joined.status == "active"
@@ -1247,7 +1362,9 @@ class TogetherCoordinator(
         }
         return try {
             identityManager.validAccessToken()
+            val prevPid = _uiState.value.pairingStatus?.pairingId
             val dissolved = pairingService.dissolve()
+            (dissolved.pairingId ?: prevPid)?.let { eventTracker.markLocalPairingDissolved(it) }
             syncQueue.cancelActiveTasks()
             downloadedPartnerPhotoId = null
             applyPairingStatus(dissolved, _uiState.value.currentUserId)
@@ -1800,6 +1917,16 @@ class TogetherCoordinator(
                 composedManifest = manifest,
             )
         }
+        val mode = modeFromWire(ts.confirmedCaptureFormat ?: ts.captureFormat)
+        val isReady = manifest != null || (mode == TogetherCaptureMode.SAME_PROMPT && ts.revealStatus?.ready == true && partnerBytes != null)
+        if (isReady) {
+            eventTracker.evaluateArtworkReady(
+                sessionId = ts.sessionId,
+                dayKey = ts.sessionDate,
+                mode = mode,
+                isInitialHydration = !hasHydratedSessionState,
+            )?.let { enqueuePartnerEvents(listOf(it)) }
+        }
     }
 
     fun isRevealAllowed(session: SharedSessionPayload, photos: List<SharedPhotoPayload>, now: Instant = Instant.now()): Boolean {
@@ -1839,6 +1966,8 @@ class TogetherCoordinator(
     }
 
     private fun applyPairingStatus(payload: PairingStatusPayload, userId: String?) {
+        val prevState = _uiState.value.relationshipState
+        val prevPairingId = _uiState.value.pairingStatus?.pairingId
         prefs.edit().putString("cached_pairing_json", json.encodeToString(payload)).apply()
         val relState = when (payload.status) {
             "active" -> BetweenUsRelationshipState.PAIRED
@@ -1846,12 +1975,21 @@ class TogetherCoordinator(
             "none", "dissolved" -> BetweenUsRelationshipState.UNPAIRED
             else -> BetweenUsRelationshipState.UNPAIRED
         }
+        eventTracker.evaluatePairingTransition(
+            previousState = prevState,
+            nextState = relState,
+            pairingId = payload.pairingId ?: prevPairingId,
+            isInitialHydration = !hasHydratedPairingState,
+        )?.let { enqueuePartnerEvents(listOf(it)) }
+        hasHydratedPairingState = true
         val isPairedNow = relState == BetweenUsRelationshipState.PAIRED
         if (!isPairedNow) {
+            hasHydratedSessionState = false
             downloadedPartnerPhotoId = null
             prefs.edit()
                 .remove("pending_shoot_session_id")
                 .remove("partner_profile_json")
+                .remove("cached_together_session_json")
                 .apply()
         } else if (payload.partnerProfile != null) {
             prefs.edit().putString("partner_profile_json", json.encodeToString(payload.partnerProfile)).apply()
