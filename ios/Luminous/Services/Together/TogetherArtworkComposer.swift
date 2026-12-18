@@ -290,6 +290,26 @@ enum TogetherArtworkComposer {
         return upright
     }
 
+    private static func resolveFilmAndAdjustments(from meta: TogetherPhotoRenderMeta?) -> (FilmProfile?, ImageAdjustments?) {
+        guard let meta else { return (nil, nil) }
+        let filmId = meta.filmPresetId
+        if let filmId, !filmId.isEmpty, filmId != "original",
+           let profile = FilmProfileCatalog.profile(id: filmId) {
+            let adj = meta.adjustments?.toImageAdjustments(
+                filmPresetId: filmId,
+                filmProfileVersion: meta.filmProfileVersion ?? profile.version
+            )
+            return (profile, adj)
+        }
+        if let explicit = meta.adjustments {
+            return (nil, explicit.toImageAdjustments(filmPresetId: filmId, filmProfileVersion: meta.filmProfileVersion))
+        }
+        if let filmId, let preset = CameraFilmPreset(rawValue: filmId), preset != .original {
+            return (nil, preset.adjustments)
+        }
+        return (nil, nil)
+    }
+
     static func composeIfReady(
         session: TogetherSessionPayload,
         myUserId: String,
@@ -381,6 +401,14 @@ enum TogetherArtworkComposer {
         let role01Meta = incoming01
         let role02Meta = incoming02
 
+        let meta01 = TogetherPhotoRenderMeta.decode(from: role01Meta)
+        let meta02 = TogetherPhotoRenderMeta.decode(from: role02Meta)
+        let (profile01, adj01) = resolveFilmAndAdjustments(from: meta01)
+        let (profile02, adj02) = resolveFilmAndAdjustments(from: meta02)
+        let effectiveCompositionMeta = TogetherPhotoRenderMeta.decode(from: compositionRenderMeta) ?? meta01 ?? meta02
+        let (compositionProfile, compositionAdj) = resolveFilmAndAdjustments(from: effectiveCompositionMeta)
+        let resolvedCompositionMetaJSON = compositionRenderMeta ?? effectiveCompositionMeta?.encodeCompactJSON()
+
         let (role01Data, role02Data, composedData): (Data, Data, Data?) = try await Task.detached(priority: .userInitiated) {
             let upright01 = normalizeUprightJPEG(rawRole01)
             let upright02 = normalizeUprightJPEG(rawRole02)
@@ -390,9 +418,14 @@ enum TogetherArtworkComposer {
                 composed = try HalfFrameRenderer.render(
                     firstData: upright01,
                     secondData: upright02,
-                    profile: nil,
-                    firstSeed: 0,
-                    secondSeed: 0,
+                    profile: profile01,
+                    secondProfile: profile02,
+                    firstSeed: meta01?.renderSeed ?? UInt64(bitPattern: session.sharedSeed),
+                    secondSeed: meta02?.renderSeed ?? (UInt64(bitPattern: session.sharedSeed) ^ 0x9E3779B9),
+                    firstAdjustments: adj01,
+                    secondAdjustments: adj02,
+                    firstSeasonalParams: meta01?.seasonalParams,
+                    secondSeasonalParams: meta02?.seasonalParams,
                     firstDateLabel: shortDate,
                     secondDateLabel: shortDate,
                     isFullResolution: true
@@ -401,9 +434,11 @@ enum TogetherArtworkComposer {
                 composed = try DoubleExposureRenderer.render(
                     firstData: upright01,
                     secondData: upright02,
-                    profile: nil,
-                    seed: UInt64(bitPattern: session.sharedSeed),
+                    profile: compositionProfile,
+                    seed: effectiveCompositionMeta?.renderSeed ?? UInt64(bitPattern: session.sharedSeed),
+                    adjustments: compositionAdj,
                     blendMode: .screen,
+                    seasonalParams: effectiveCompositionMeta?.seasonalParams,
                     isFullResolution: true
                 )
             } else {
@@ -450,7 +485,7 @@ enum TogetherArtworkComposer {
             role02PhotoId: role02PhotoId,
             role01ShotAt: role01ShotAt,
             role02ShotAt: role02ShotAt,
-            compositionRenderMeta: compositionRenderMeta
+            compositionRenderMeta: resolvedCompositionMetaJSON
         )
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601

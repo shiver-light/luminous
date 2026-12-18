@@ -212,6 +212,24 @@ object TogetherArtworkComposer {
         else -> null
     }
 
+    private fun resolveFilmAndAdjustments(
+        meta: TogetherPhotoRenderMeta?,
+        filmPresets: List<FilmProfile>,
+    ): Pair<FilmProfile?, ImageAdjustments> {
+        if (meta == null) return null to ImageAdjustments()
+        val rawFilmId = meta.filmPresetId
+        val normalizedFilmId = if (rawFilmId == "classic-600") "polaroid_600" else rawFilmId
+        val profile = if (!normalizedFilmId.isNullOrBlank() && normalizedFilmId != SharedAssetLoader.ORIGINAL_FILM_ID) {
+            filmPresets.firstOrNull { it.id == normalizedFilmId }
+        } else {
+            null
+        }
+        val adj = meta.adjustments?.toImageAdjustments()
+            ?: presetAdjustmentsFallback(normalizedFilmId)
+            ?: ImageAdjustments()
+        return profile to adj
+    }
+
     suspend fun composeIfReady(
         context: Context,
         session: TogetherSessionPayload,
@@ -309,6 +327,19 @@ object TogetherArtworkComposer {
         val role01Meta = if (role01Id == myUserId) myRenderMeta else partnerRenderMeta
         val role02Meta = if (role02Id == myUserId) myRenderMeta else partnerRenderMeta
 
+        val meta01 = TogetherPhotoRenderMeta.decode(role01Meta)
+        val meta02 = TogetherPhotoRenderMeta.decode(role02Meta)
+        val effectiveCompositionMeta = TogetherPhotoRenderMeta.decode(compositionRenderMeta) ?: meta01 ?: meta02
+        val resolvedCompositionMetaJson = compositionRenderMeta ?: effectiveCompositionMeta?.encodeCompactJson()
+        val filmPresets = if (isComposedFormat) {
+            runCatching { SharedAssetLoader(context).loadSnapshot().filmPresets }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val (profile01, adj01) = resolveFilmAndAdjustments(meta01, filmPresets)
+        val (profile02, adj02) = resolveFilmAndAdjustments(meta02, filmPresets)
+        val (compositionProfile, compositionAdj) = resolveFilmAndAdjustments(effectiveCompositionMeta, filmPresets)
+
         val (upright01, upright02, composedBytes) = withContext(Dispatchers.Default) {
             val u1 = normalizeUprightJpeg(rawRole01Bytes)
             val u2 = normalizeUprightJpeg(rawRole02Bytes)
@@ -316,9 +347,14 @@ object TogetherArtworkComposer {
                 "halfFrame" -> HalfFrameRenderer.renderJpeg(
                     firstBytes = u1,
                     secondBytes = u2,
-                    profile = null,
-                    firstSeed = session.sharedSeed,
-                    secondSeed = session.sharedSeed xor 0x9E3779B9L,
+                    profile = profile01,
+                    secondProfile = profile02,
+                    firstSeed = meta01?.renderSeed ?: session.sharedSeed,
+                    secondSeed = meta02?.renderSeed ?: (session.sharedSeed xor 0x9E3779B9L),
+                    firstAdjustments = adj01,
+                    secondAdjustments = adj02,
+                    firstSeasonalParams = meta01?.seasonalParams,
+                    secondSeasonalParams = meta02?.seasonalParams,
                     firstDateLabel = dayKey,
                     secondDateLabel = dayKey,
                     isFullResolution = true,
@@ -326,8 +362,10 @@ object TogetherArtworkComposer {
                 "doubleExposure" -> DoubleExposureRenderer.renderJpeg(
                     firstBytes = u1,
                     secondBytes = u2,
-                    profile = null,
-                    seed = session.sharedSeed,
+                    profile = compositionProfile,
+                    seed = effectiveCompositionMeta?.renderSeed ?: session.sharedSeed,
+                    adjustments = compositionAdj,
+                    seasonalParams = effectiveCompositionMeta?.seasonalParams,
                     isFullResolution = true,
                 )
                 else -> null
@@ -366,7 +404,7 @@ object TogetherArtworkComposer {
                 role02PhotoId = incoming02PhotoId,
                 role01ShotAt = role01ShotAt,
                 role02ShotAt = role02ShotAt,
-                compositionRenderMeta = compositionRenderMeta,
+                compositionRenderMeta = resolvedCompositionMetaJson,
             )
             File(sessionDir, "manifest.json").writeText(json.encodeToString(m))
             val byDayDir = File(rootDir, "by_day").apply { mkdirs() }

@@ -97,6 +97,7 @@ void main() {
         secondBytes: ByteArray,
         profile: FilmProfile?,
         seed: Long,
+        adjustments: app.luminous.core.imaging.ImageAdjustments = app.luminous.core.imaging.ImageAdjustments(),
         blendMode: DoubleExposureBlendMode = DoubleExposureBlendMode.SCREEN,
         seasonalParams: ResolvedSeasonalRenderParameters? = null,
         isFullResolution: Boolean,
@@ -117,7 +118,11 @@ void main() {
         alignedFirst.recycle()
         alignedSecond.recycle()
 
-        if (profile == null) return@withContext blended
+        val effectiveProfile = profile ?: if (!adjustments.isIdentity) {
+            app.luminous.core.storage.SharedAssetLoader.createOriginalFilmProfile()
+        } else {
+            return@withContext blended
+        }
 
         val blendedBytes = ByteArrayOutputStream().use { out ->
             blended.compress(Bitmap.CompressFormat.JPEG, 96, out)
@@ -133,8 +138,9 @@ void main() {
 
         FilmEngine.renderBitmap(
             imageBytes = blendedBytes,
-            profile = profile,
+            profile = effectiveProfile,
             seed = seed,
+            adjustments = adjustments,
             quality = quality,
             seasonalParams = seasonalParams,
         )
@@ -145,6 +151,7 @@ void main() {
         secondBytes: ByteArray,
         profile: FilmProfile?,
         seed: Long,
+        adjustments: app.luminous.core.imaging.ImageAdjustments = app.luminous.core.imaging.ImageAdjustments(),
         blendMode: DoubleExposureBlendMode = DoubleExposureBlendMode.SCREEN,
         seasonalParams: ResolvedSeasonalRenderParameters? = null,
         isFullResolution: Boolean,
@@ -154,6 +161,7 @@ void main() {
             secondBytes = secondBytes,
             profile = profile,
             seed = seed,
+            adjustments = adjustments,
             blendMode = blendMode,
             seasonalParams = seasonalParams,
             isFullResolution = isFullResolution,

@@ -11,6 +11,7 @@ enum DoubleExposureRenderer {
         secondData: Data,
         profile: FilmProfile?,
         seed: UInt64,
+        adjustments: ImageAdjustments? = nil,
         blendMode: DoubleExposureBlendMode = .screen,
         seasonalParams: ResolvedSeasonalRenderParameters? = nil,
         isFullResolution: Bool
@@ -70,6 +71,7 @@ enum DoubleExposureRenderer {
                 protected,
                 profile: profile,
                 seed: seed,
+                extraAdjustments: adjustments ?? ImageAdjustments(),
                 quality: quality,
                 seasonalParams: seasonalParams
             ),
@@ -78,8 +80,30 @@ enum DoubleExposureRenderer {
             }
         }
 
+        var outputImage = protected
+        if let adj = adjustments, adj != ImageAdjustments() {
+            if adj.film {
+                outputImage = outputImage.applyingFilter("CIPhotoEffectTransfer")
+            }
+            outputImage = outputImage
+                .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: adj.exposure])
+                .applyingFilter("CIColorControls", parameters: [
+                    kCIInputContrastKey: adj.contrast,
+                    kCIInputSaturationKey: adj.saturation
+                ])
+                .applyingFilter("CITemperatureAndTint", parameters: [
+                    "inputNeutral": CIVector(x: 6500, y: 0),
+                    "inputTargetNeutral": CIVector(x: 6500 + adj.warmth * 1000, y: 0)
+                ])
+                .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: adj.sharpness])
+                .applyingFilter("CIHighlightShadowAdjust", parameters: [
+                    "inputHighlightAmount": adj.highlights,
+                    "inputShadowAmount": adj.shadows
+                ])
+        }
+
         let context = CIContext()
-        guard let cg = context.createCGImage(protected, from: protected.extent),
+        guard let cg = context.createCGImage(outputImage, from: outputImage.extent),
               let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.92) else {
             throw FilmEngineError.renderingFailed
         }

@@ -25,14 +25,18 @@ object HalfFrameRenderer {
         firstBytes: ByteArray,
         secondBytes: ByteArray?,
         profile: FilmProfile?,
+        secondProfile: FilmProfile? = null,
         firstSeed: Long,
         secondSeed: Long,
+        firstAdjustments: app.luminous.core.imaging.ImageAdjustments = app.luminous.core.imaging.ImageAdjustments(),
+        secondAdjustments: app.luminous.core.imaging.ImageAdjustments = app.luminous.core.imaging.ImageAdjustments(),
         firstSeasonalParams: ResolvedSeasonalRenderParameters? = null,
         secondSeasonalParams: ResolvedSeasonalRenderParameters? = null,
         firstDateLabel: String,
         secondDateLabel: String?,
         isFullResolution: Boolean,
     ): Bitmap? = withContext(Dispatchers.Default) {
+        val resolvedSecondProfile = secondProfile ?: profile
         val frameW = if (isFullResolution) 1500 else 540
         val frameH = (frameW * 4f / 3f).roundToInt()
         val gap = (frameW * 0.008f).roundToInt().coerceAtLeast(2)
@@ -48,6 +52,7 @@ object HalfFrameRenderer {
             targetW = frameW,
             targetH = frameH,
             profile = profile,
+            adjustments = firstAdjustments,
             seed = firstSeed,
             seasonalParams = firstSeasonalParams,
             isFullResolution = isFullResolution,
@@ -58,7 +63,8 @@ object HalfFrameRenderer {
                 bytes = it,
                 targetW = frameW,
                 targetH = frameH,
-                profile = profile,
+                profile = resolvedSecondProfile,
+                adjustments = secondAdjustments,
                 seed = secondSeed,
                 seasonalParams = secondSeasonalParams,
                 isFullResolution = isFullResolution,
@@ -122,8 +128,11 @@ object HalfFrameRenderer {
         firstBytes: ByteArray,
         secondBytes: ByteArray?,
         profile: FilmProfile?,
+        secondProfile: FilmProfile? = null,
         firstSeed: Long,
         secondSeed: Long,
+        firstAdjustments: app.luminous.core.imaging.ImageAdjustments = app.luminous.core.imaging.ImageAdjustments(),
+        secondAdjustments: app.luminous.core.imaging.ImageAdjustments = app.luminous.core.imaging.ImageAdjustments(),
         firstSeasonalParams: ResolvedSeasonalRenderParameters? = null,
         secondSeasonalParams: ResolvedSeasonalRenderParameters? = null,
         firstDateLabel: String,
@@ -134,8 +143,11 @@ object HalfFrameRenderer {
             firstBytes = firstBytes,
             secondBytes = secondBytes,
             profile = profile,
+            secondProfile = secondProfile,
             firstSeed = firstSeed,
             secondSeed = secondSeed,
+            firstAdjustments = firstAdjustments,
+            secondAdjustments = secondAdjustments,
             firstSeasonalParams = firstSeasonalParams,
             secondSeasonalParams = secondSeasonalParams,
             firstDateLabel = firstDateLabel,
@@ -157,12 +169,18 @@ object HalfFrameRenderer {
         targetW: Int,
         targetH: Int,
         profile: FilmProfile?,
+        adjustments: app.luminous.core.imaging.ImageAdjustments,
         seed: Long,
         seasonalParams: ResolvedSeasonalRenderParameters?,
         isFullResolution: Boolean,
     ): Bitmap? {
-        if (profile != null) {
-            val borderless = profile.copy(paperTemplate = null)
+        val effectiveProfile = profile ?: if (!adjustments.isIdentity) {
+            app.luminous.core.storage.SharedAssetLoader.createOriginalFilmProfile()
+        } else {
+            null
+        }
+        if (effectiveProfile != null) {
+            val borderless = effectiveProfile.copy(paperTemplate = null)
             val quality = if (isFullResolution) {
                 FilmRenderQuality.FullResolution(includePaper = false)
             } else {
@@ -172,6 +190,7 @@ object HalfFrameRenderer {
                 imageBytes = bytes,
                 profile = borderless,
                 seed = seed,
+                adjustments = adjustments,
                 quality = quality,
                 seasonalParams = seasonalParams,
             )?.let { return it }

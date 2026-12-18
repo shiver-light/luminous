@@ -7,14 +7,18 @@ enum HalfFrameRenderer {
         firstData: Data,
         secondData: Data?,
         profile: FilmProfile?,
+        secondProfile: FilmProfile? = nil,
         firstSeed: UInt64,
         secondSeed: UInt64,
+        firstAdjustments: ImageAdjustments? = nil,
+        secondAdjustments: ImageAdjustments? = nil,
         firstSeasonalParams: ResolvedSeasonalRenderParameters? = nil,
         secondSeasonalParams: ResolvedSeasonalRenderParameters? = nil,
         firstDateLabel: String,
         secondDateLabel: String?,
         isFullResolution: Bool
     ) throws -> Data {
+        let resolvedSecondProfile = secondProfile ?? profile
         let frameWidth: CGFloat = isFullResolution ? 1500 : 540
         let frameHeight: CGFloat = (frameWidth * 4.0 / 3.0).rounded()
         let gap: CGFloat = (frameWidth * 0.008).rounded()
@@ -29,6 +33,7 @@ enum HalfFrameRenderer {
             data: firstData,
             targetSize: CGSize(width: frameWidth, height: frameHeight),
             profile: profile,
+            adjustments: firstAdjustments,
             seed: firstSeed,
             seasonalParams: firstSeasonalParams,
             isFullResolution: isFullResolution
@@ -37,7 +42,8 @@ enum HalfFrameRenderer {
             try renderSingleHalf(
                 data: $0,
                 targetSize: CGSize(width: frameWidth, height: frameHeight),
-                profile: profile,
+                profile: resolvedSecondProfile,
+                adjustments: secondAdjustments,
                 seed: secondSeed,
                 seasonalParams: secondSeasonalParams,
                 isFullResolution: isFullResolution
@@ -112,11 +118,12 @@ enum HalfFrameRenderer {
         data: Data,
         targetSize: CGSize,
         profile: FilmProfile?,
+        adjustments: ImageAdjustments?,
         seed: UInt64,
         seasonalParams: ResolvedSeasonalRenderParameters?,
         isFullResolution: Bool
     ) throws -> UIImage {
-        guard let oriented = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
+        guard var oriented = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw FilmEngineError.invalidInput
         }
         if let profile {
@@ -130,9 +137,33 @@ enum HalfFrameRenderer {
                 oriented,
                 profile: borderlessProfile,
                 seed: seed,
+                extraAdjustments: adjustments ?? ImageAdjustments(),
                 quality: quality,
                 seasonalParams: seasonalParams
             ) {
+                return UIImage(cgImage: cg)
+            }
+        } else if let adj = adjustments, adj != ImageAdjustments() {
+            if adj.film {
+                oriented = oriented.applyingFilter("CIPhotoEffectTransfer")
+            }
+            oriented = oriented
+                .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: adj.exposure])
+                .applyingFilter("CIColorControls", parameters: [
+                    kCIInputContrastKey: adj.contrast,
+                    kCIInputSaturationKey: adj.saturation
+                ])
+                .applyingFilter("CITemperatureAndTint", parameters: [
+                    "inputNeutral": CIVector(x: 6500, y: 0),
+                    "inputTargetNeutral": CIVector(x: 6500 + adj.warmth * 1000, y: 0)
+                ])
+                .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: adj.sharpness])
+                .applyingFilter("CIHighlightShadowAdjust", parameters: [
+                    "inputHighlightAmount": adj.highlights,
+                    "inputShadowAmount": adj.shadows
+                ])
+            let ciContext = CIContext()
+            if let cg = ciContext.createCGImage(oriented, from: oriented.extent) {
                 return UIImage(cgImage: cg)
             }
         }
