@@ -8,12 +8,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
+	"github.com/luminous-photo/luminous/server/internal/push"
 )
 
 type Handler struct {
-	store     Store
-	inviteTTL time.Duration
-	now       func() time.Time
+	store      Store
+	inviteTTL  time.Duration
+	now        func() time.Time
+	dispatcher push.PartnerEventDispatcher
 }
 
 func NewHandler(store Store, inviteTTL time.Duration, now func() time.Time) *Handler {
@@ -24,10 +26,19 @@ func NewHandler(store Store, inviteTTL time.Duration, now func() time.Time) *Han
 		inviteTTL = 24 * time.Hour
 	}
 	return &Handler{
-		store:     store,
-		inviteTTL: inviteTTL,
-		now:       now,
+		store:      store,
+		inviteTTL:  inviteTTL,
+		now:        now,
+		dispatcher: push.NoopDispatcher{},
 	}
+}
+
+func (h *Handler) SetDispatcher(d push.PartnerEventDispatcher) {
+	if d == nil {
+		h.dispatcher = push.NoopDispatcher{}
+		return
+	}
+	h.dispatcher = d
 }
 
 func (h *Handler) Status(c *gin.Context) {
@@ -95,7 +106,8 @@ func (h *Handler) Join(c *gin.Context) {
 	}
 
 	userID := middleware.GetAuthUserID(c)
-	rec, err := h.store.JoinInvite(c.Request.Context(), userID, req.InviteCode, h.now().UTC())
+	now := h.now().UTC()
+	rec, err := h.store.JoinInvite(c.Request.Context(), userID, req.InviteCode, now)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrAlreadyPaired):
@@ -109,6 +121,10 @@ func (h *Handler) Join(c *gin.Context) {
 		}
 		return
 	}
+	if partnerID := partnerOf(rec, userID); partnerID != "" && h.dispatcher != nil {
+		ev := push.NewPartnerEvent(push.EventPairingEstablished, rec.ID, "", 0, now.Format("2006-01-02"), "", "", now)
+		_ = h.dispatcher.EmitPartnerEvent(c.Request.Context(), partnerID, ev)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":      0,
 		"data":      serializePairing(rec, userID),
@@ -118,7 +134,8 @@ func (h *Handler) Join(c *gin.Context) {
 
 func (h *Handler) Dissolve(c *gin.Context) {
 	userID := middleware.GetAuthUserID(c)
-	rec, err := h.store.DissolveForUser(c.Request.Context(), userID, h.now().UTC())
+	now := h.now().UTC()
+	rec, err := h.store.DissolveForUser(c.Request.Context(), userID, now)
 	if err != nil {
 		if errors.Is(err, ErrNoActivePairing) {
 			c.JSON(http.StatusNotFound, gin.H{"code": 10404, "message": "no_active_pairing", "requestId": middleware.GetRequestID(c)})
@@ -127,11 +144,25 @@ func (h *Handler) Dissolve(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 10500, "message": "pairing_dissolve_failed", "requestId": middleware.GetRequestID(c)})
 		return
 	}
+	if partnerID := partnerOf(rec, userID); partnerID != "" && h.dispatcher != nil {
+		ev := push.NewPartnerEvent(push.EventPairingDissolved, rec.ID, "", 0, now.Format("2006-01-02"), "", "", now)
+		_ = h.dispatcher.EmitPartnerEvent(c.Request.Context(), partnerID, ev)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":      0,
 		"data":      serializePairing(rec, userID),
 		"requestId": middleware.GetRequestID(c),
 	})
+}
+
+func partnerOf(rec PairingRecord, currentUserID string) string {
+	if rec.UserAID == currentUserID && rec.UserBID != nil {
+		return *rec.UserBID
+	}
+	if rec.UserBID != nil && *rec.UserBID == currentUserID {
+		return rec.UserAID
+	}
+	return ""
 }
 
 func serializePairing(rec PairingRecord, currentUserID string) gin.H {

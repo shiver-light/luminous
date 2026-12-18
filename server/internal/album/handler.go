@@ -150,10 +150,17 @@ func (h *Handler) AddLetter(c *gin.Context) {
 		return
 	}
 	if partnerID != "" {
-		_ = h.dispatcher.NotifyUser(c.Request.Context(), partnerID, "灵光摄影", "收到一封新的摄影回信", map[string]string{
-			"artworkId": rec.ArtworkID,
-			"letterId":  rec.ID,
-		})
+		now := h.now().UTC()
+		if pd, ok := h.dispatcher.(push.PartnerEventDispatcher); ok {
+			ev := push.NewPartnerEvent(push.EventReplyReceived, rec.PairingID, "", 0, now.Format("2006-01-02"), "", rec.ArtworkID, now)
+			_ = pd.EmitPartnerEvent(c.Request.Context(), partnerID, ev)
+		} else {
+			_ = h.dispatcher.NotifyUser(c.Request.Context(), partnerID, push.DefaultNotificationTitle, "收到一封新的摄影回信。", map[string]string{
+				"eventType": push.EventReplyReceived,
+				"artworkId": rec.ArtworkID,
+				"letterId":  rec.ID,
+			})
+		}
 	}
 	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": serializeLetter(rec), "requestId": middleware.GetRequestID(c)})
 }

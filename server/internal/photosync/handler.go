@@ -2,6 +2,7 @@ package photosync
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -13,15 +14,20 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
+	"github.com/luminous-photo/luminous/server/internal/push"
 	"github.com/luminous-photo/luminous/server/internal/storage"
 )
 
+type SessionMetaLookup func(ctx context.Context, sessionID string) (captureFormat, sessionDate string, revision int64, ok bool)
+
 type Handler struct {
-	store       Store
-	blobStore   storage.Storage
-	maxFileSize int64
-	photoTTL    time.Duration
-	now         func() time.Time
+	store         Store
+	blobStore     storage.Storage
+	maxFileSize   int64
+	photoTTL      time.Duration
+	now           func() time.Time
+	dispatcher    push.PartnerEventDispatcher
+	sessionLookup SessionMetaLookup
 }
 
 func NewHandler(store Store, blobStore storage.Storage, maxFileSize int64, now func() time.Time) *Handler {
@@ -37,7 +43,17 @@ func NewHandler(store Store, blobStore storage.Storage, maxFileSize int64, now f
 		maxFileSize: maxFileSize,
 		photoTTL:    30 * 24 * time.Hour,
 		now:         now,
+		dispatcher:  push.NoopDispatcher{},
 	}
+}
+
+func (h *Handler) SetDispatcher(d push.PartnerEventDispatcher, lookup SessionMetaLookup) {
+	if d == nil {
+		h.dispatcher = push.NoopDispatcher{}
+	} else {
+		h.dispatcher = d
+	}
+	h.sessionLookup = lookup
 }
 
 type ticketRequest struct {
@@ -184,7 +200,46 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 10409, "message": err.Error(), "requestId": middleware.GetRequestID(c)})
 		return
 	}
+	h.notifyIfMutualArtworkReady(c.Request.Context(), rec, userID, now)
 	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": serializePhoto(rec, userID, now), "requestId": middleware.GetRequestID(c)})
+}
+
+func (h *Handler) notifyIfMutualArtworkReady(ctx context.Context, uploaded SharedPhotoRecord, uploaderUserID string, now time.Time) {
+	if h.dispatcher == nil || h.sessionLookup == nil {
+		return
+	}
+	rows, err := h.store.ListSessionPhotos(ctx, uploaded.SessionID, uploaderUserID, now)
+	if err != nil || len(rows) < 2 {
+		return
+	}
+	partnerID := ""
+	hasUploader := false
+	for _, r := range rows {
+		if r.Status == "developing" {
+			return
+		}
+		if r.UploaderUserID == uploaderUserID {
+			hasUploader = true
+		} else if r.UploaderUserID != "" {
+			partnerID = r.UploaderUserID
+		}
+	}
+	if !hasUploader || partnerID == "" {
+		return
+	}
+	captureFormat, sessionDate, revision, ok := h.sessionLookup(ctx, uploaded.SessionID)
+	if !ok {
+		return
+	}
+	eventType := push.EventArtworkReady
+	switch captureFormat {
+	case "halfFrame":
+		eventType = push.EventHalfFrameReady
+	case "doubleExposure":
+		eventType = push.EventDoubleExposureReady
+	}
+	ev := push.NewPartnerEvent(eventType, uploaded.PairingID, uploaded.SessionID, revision, sessionDate, "", "", now)
+	_ = h.dispatcher.EmitPartnerEvent(ctx, partnerID, ev)
 }
 
 func (h *Handler) ListSessionPhotos(c *gin.Context) {

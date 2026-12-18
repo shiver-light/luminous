@@ -4,6 +4,9 @@ WORKDIR /src
 
 RUN apk add --no-cache git ca-certificates tzdata
 
+ARG GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
+
 COPY go.mod go.sum ./
 RUN go mod download
 

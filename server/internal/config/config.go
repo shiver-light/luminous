@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+	"github.com/luminous-photo/luminous/server/internal/push"
 )
 
 type DatabaseConfig struct {
@@ -78,6 +79,7 @@ type AppConfig struct {
 	Storage               StorageConfig  `yaml:"storage"`
 	Logging               LoggingConfig  `yaml:"logging"`
 	Auth                  AuthConfig     `yaml:"auth"`
+	Push                  push.Config    `yaml:"push"`
 }
 
 func Default() AppConfig {
@@ -121,6 +123,7 @@ func Default() AppConfig {
 			ChallengeTTL:    5 * time.Minute,
 			InviteTTL:       24 * time.Hour,
 		},
+		Push: push.DefaultConfig(),
 	}
 }
 
@@ -253,6 +256,30 @@ func applyEnvOverrides(c *AppConfig) {
 	overrideDur(&c.Auth.RefreshTokenTTL, "AUTH_REFRESH_TOKEN_TTL")
 	overrideDur(&c.Auth.ChallengeTTL, "AUTH_CHALLENGE_TTL")
 	overrideDur(&c.Auth.InviteTTL, "AUTH_INVITE_TTL")
+
+	overrideBool(&c.Push.Enabled, "PUSH_ENABLED")
+	overrideBool(&c.Push.WorkerEnabled, "PUSH_WORKER_ENABLED")
+	overrideDur(&c.Push.WorkerInterval, "PUSH_WORKER_INTERVAL")
+	overrideInt(&c.Push.MaxRetries, "PUSH_MAX_RETRIES")
+
+	overrideBool(&c.Push.APNs.Enabled, "APNS_ENABLED")
+	overrideStr(&c.Push.APNs.KeyID, "APNS_KEY_ID")
+	overrideStr(&c.Push.APNs.TeamID, "APNS_TEAM_ID")
+	overrideStr(&c.Push.APNs.BundleID, "APNS_BUNDLE_ID")
+	overrideStr(&c.Push.APNs.PrivateKeyPath, "APNS_PRIVATE_KEY_PATH")
+	overrideStr(&c.Push.APNs.SandboxURL, "APNS_SANDBOX_URL")
+	overrideStr(&c.Push.APNs.ProductionURL, "APNS_PRODUCTION_URL")
+
+	overrideBool(&c.Push.JPush.Enabled, "JPUSH_ENABLED")
+	overrideStr(&c.Push.JPush.AppKey, "JPUSH_APP_KEY")
+	overrideStr(&c.Push.JPush.MasterSecret, "JPUSH_MASTER_SECRET")
+	overrideStr(&c.Push.JPush.Endpoint, "JPUSH_ENDPOINT")
+}
+
+func overrideBool(target *bool, key string) {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		*target = strings.EqualFold(v, "true") || v == "1"
+	}
 }
 
 func overrideStr(target *string, key string) {

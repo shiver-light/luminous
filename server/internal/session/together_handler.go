@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/luminous-photo/luminous/server/internal/auth"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
+	"github.com/luminous-photo/luminous/server/internal/push"
 	"gorm.io/gorm"
 )
 
@@ -161,6 +163,31 @@ func NewTogetherService(now func() time.Time) *TogetherService {
 	}
 }
 
+func (s *TogetherService) LookupSessionMeta(ctx context.Context, sessionID string) (string, string, int64, bool) {
+	if s.db != nil {
+		var row struct {
+			CaptureFormat string `gorm:"column:capture_format"`
+			SessionDate   string `gorm:"column:session_date"`
+			Revision      int64  `gorm:"column:revision"`
+		}
+		err := s.db.WithContext(ctx).Table("shared_sessions").
+			Select("capture_format, session_date, revision").
+			Where("id = ?", sessionID).
+			Take(&row).Error
+		if err != nil {
+			return "", "", 0, false
+		}
+		return row.CaptureFormat, row.SessionDate, row.Revision, true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.sessions[sessionID]
+	if !ok {
+		return "", "", 0, false
+	}
+	return rec.CaptureFormat, rec.SessionDate, rec.Revision, true
+}
+
 func (s *TogetherService) ResolveSessionAccess(sessionID, userID string) (string, bool, bool) {
 	if s.db != nil {
 		return s.resolveSessionAccessDB(context.Background(), sessionID, userID)
@@ -178,12 +205,42 @@ func (s *TogetherService) ResolveSessionAccess(sessionID, userID string) (string
 type PairingResolver func(ctx context.Context, userID string) (pairingID string, userA string, userB string, ok bool)
 
 type TogetherHandler struct {
-	svc     *TogetherService
-	resolve PairingResolver
+	svc        *TogetherService
+	resolve    PairingResolver
+	dispatcher push.PartnerEventDispatcher
 }
 
 func NewTogetherHandler(svc *TogetherService, resolve PairingResolver) *TogetherHandler {
-	return &TogetherHandler{svc: svc, resolve: resolve}
+	return &TogetherHandler{
+		svc:        svc,
+		resolve:    resolve,
+		dispatcher: push.NoopDispatcher{},
+	}
+}
+
+func (h *TogetherHandler) SetDispatcher(d push.PartnerEventDispatcher) {
+	if d == nil {
+		h.dispatcher = push.NoopDispatcher{}
+		return
+	}
+	h.dispatcher = d
+}
+
+func (h *TogetherHandler) emitPartnerEvent(ctx context.Context, actorUserID string, rec *togetherSessionRecord, eventType, promptTitle string, now time.Time) {
+	if h.dispatcher == nil || rec == nil {
+		return
+	}
+	partnerID := rec.UserBID
+	if actorUserID == rec.UserBID {
+		partnerID = rec.UserAID
+	}
+	if partnerID == "" || partnerID == actorUserID {
+		return
+	}
+	ev := push.NewPartnerEvent(eventType, rec.PairingID, rec.SessionID, rec.Revision, rec.SessionDate, promptTitle, "", now)
+	if err := h.dispatcher.EmitPartnerEvent(ctx, partnerID, ev); err != nil {
+		slog.Warn("emit_partner_event_failed", slog.String("event_type", eventType), slog.String("error", err.Error()))
+	}
 }
 
 func (h *TogetherHandler) GetCadence(c *gin.Context) {
@@ -650,6 +707,7 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
 		h.enrichViewProgress(c.Request.Context(), &view, userID, now)
+		h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPartnerCaptured, "", now)
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -737,6 +795,7 @@ func (h *TogetherHandler) ShootTogether(c *gin.Context) {
 	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
 	view := rec.viewForUser(userID, cadence.DeciderTurn)
 	view.RoleTurn = pref.RoleTurn
+	h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPartnerCaptured, "", now)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 }
 
@@ -761,6 +820,7 @@ func (h *TogetherHandler) ResetTogetherShutter(c *gin.Context) {
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
 		h.enrichViewProgress(c.Request.Context(), &view, userID, now)
+		h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPartnerShutterReset, "", now)
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -807,6 +867,7 @@ func (h *TogetherHandler) ResetTogetherShutter(c *gin.Context) {
 	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
 	view := rec.viewForUser(userID, pref.RoleTurn)
 	view.RoleTurn = pref.RoleTurn
+	h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPartnerShutterReset, "", now)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 }
 
@@ -825,6 +886,7 @@ func (h *TogetherHandler) ResetTogetherPrompt(c *gin.Context) {
 		}
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
+		h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPromptReset, "", now)
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -859,6 +921,7 @@ func (h *TogetherHandler) ResetTogetherPrompt(c *gin.Context) {
 	pref := h.svc.ensurePreferencesLocked(rec.PairingID)
 	view := rec.viewForUser(userID, pref.RoleTurn)
 	view.RoleTurn = pref.RoleTurn
+	h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPromptReset, "", now)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 }
 
@@ -1122,6 +1185,13 @@ func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
 		view := rec.viewForUser(userID, pref.RoleTurn)
 		view.RoleTurn = pref.RoleTurn
 		view.AlreadyConfirmed = alreadyConfirmed
+		if !alreadyConfirmed {
+			promptTitle := ""
+			if view.MyResolvedPrompt != nil {
+				promptTitle = view.MyResolvedPrompt.PromptTitle
+			}
+			h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPromptSelected, promptTitle, now)
+		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -1190,6 +1260,11 @@ func (h *TogetherHandler) ConfirmSelectionFirstWins(c *gin.Context) {
 	rec.Revision++
 	view := rec.viewForUser(userID, cadence.DeciderTurn)
 	view.RoleTurn = pref.RoleTurn
+	promptTitle := ""
+	if chosen != nil {
+		promptTitle = chosen.PromptTitle
+	}
+	h.emitPartnerEvent(c.Request.Context(), userID, rec, push.EventPromptSelected, promptTitle, now)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": view, "requestId": middleware.GetRequestID(c)})
 }
 

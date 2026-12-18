@@ -24,11 +24,13 @@ import (
 )
 
 type Application struct {
-	Config config.AppConfig
-	Logger *slog.Logger
-	DB     *database.DB
-	Store  storage.Storage
-	Server *http.Server
+	Config      config.AppConfig
+	Logger      *slog.Logger
+	DB          *database.DB
+	Store       storage.Storage
+	Server      *http.Server
+	PushService *push.Service
+	PushWorker  *push.Worker
 }
 
 func NewLogger(cfg config.LoggingConfig) *slog.Logger {
@@ -113,10 +115,17 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 
 	pushStore := push.NewGormStore(db.Gorm)
 	pushHandler := push.NewHandler(pushStore, httpserver.NowUTC)
+	pushService := push.NewService(cfg.Push, pushStore, logger, httpserver.NowUTC)
+	pushWorker := push.NewWorker(pushService)
+	pushWorker.Start(ctx)
+
+	pairingHandler.SetDispatcher(pushService)
+	sessionHandler.Together.SetDispatcher(pushService)
+	photoSyncHandler.SetDispatcher(pushService, togetherSvc.LookupSessionMeta)
 
 	albumStore := album.NewGormStore(db.Gorm)
 	albumStore.SetTogetherResolver(togetherSvc.ResolveSessionAccess)
-	albumHandler := album.NewHandler(albumStore, push.NoopDispatcher{}, httpserver.NowUTC)
+	albumHandler := album.NewHandler(albumStore, pushService, httpserver.NowUTC)
 
 	playStore := extendedplay.NewGormStore(db.Gorm)
 	playHandler := extendedplay.NewHandler(playStore, httpserver.NowUTC)
@@ -125,15 +134,20 @@ func Build(ctx context.Context, cfg config.AppConfig) (*Application, error) {
 	srv := httpserver.NewHTTPServer(cfg, router)
 
 	return &Application{
-		Config: cfg,
-		Logger: logger,
-		DB:     db,
-		Store:  store,
-		Server: srv,
+		Config:      cfg,
+		Logger:      logger,
+		DB:          db,
+		Store:       store,
+		Server:      srv,
+		PushService: pushService,
+		PushWorker:  pushWorker,
 	}, nil
 }
 
 func (a *Application) Close() {
+	if a.PushWorker != nil {
+		a.PushWorker.Stop()
+	}
 	if a.DB != nil {
 		_ = a.DB.Close()
 	}

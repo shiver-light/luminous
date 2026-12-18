@@ -74,9 +74,22 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8}
       LOG_LEVEL: ${LUMINOUS_LOG_LEVEL:-info}
       LOG_FORMAT: json
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      PUSH_WORKER_ENABLED: ${PUSH_WORKER_ENABLED:-true}
+      PUSH_WORKER_INTERVAL: ${PUSH_WORKER_INTERVAL:-2s}
+      PUSH_MAX_RETRIES: ${PUSH_MAX_RETRIES:-4}
+      APNS_ENABLED: ${APNS_ENABLED:-false}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-com.ray.Luminous}
+      APNS_PRIVATE_KEY_PATH: ${APNS_PRIVATE_KEY_PATH:-/run/secrets/apns.p8}
+      JPUSH_ENABLED: ${JPUSH_ENABLED:-false}
+      JPUSH_APP_KEY: ${JPUSH_APP_KEY:-}
+      JPUSH_MASTER_SECRET: ${JPUSH_MASTER_SECRET:-}
     volumes:
       - ${DATA_ROOT:-/srv/luminous}/photos:/data/photos
       - ${DATA_ROOT:-/srv/luminous}/logs:/data/logs
+      - ${DATA_ROOT:-/srv/luminous}/secrets:/run/secrets:ro
     networks:
       - frontend
       - backend

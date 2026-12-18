@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,11 +14,16 @@ import (
 
 	"github.com/luminous-photo/luminous/server/internal/app"
 	"github.com/luminous-photo/luminous/server/internal/config"
+	"github.com/luminous-photo/luminous/server/internal/database"
+	"github.com/luminous-photo/luminous/server/internal/push"
 )
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(runHealthcheck())
+	}
+	if len(os.Args) > 2 && os.Args[1] == "push" && os.Args[2] == "test" {
+		os.Exit(runPushTest(os.Args[3:]))
 	}
 
 	cfg, err := config.Load(os.Getenv("APP_CONFIG_PATH"))
@@ -79,5 +85,43 @@ func runHealthcheck() int {
 	if resp.StatusCode != http.StatusOK {
 		return 1
 	}
+	return 0
+}
+
+func runPushTest(args []string) int {
+	fs := flag.NewFlagSet("push test", flag.ContinueOnError)
+	userID := fs.String("user-id", "", "recipient user UUID")
+	platform := fs.String("platform", "", "optional platform filter: ios or android")
+	eventType := fs.String("event", push.EventPartnerCaptured, "event type")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *userID == "" {
+		fmt.Fprintln(os.Stderr, "--user-id is required")
+		return 2
+	}
+	cfg, err := config.Load(os.Getenv("APP_CONFIG_PATH"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to load config: %v\n", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	db, err := database.Connect(ctx, cfg.Database)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to connect database: %v\n", err)
+		return 1
+	}
+	defer db.Close()
+
+	logger := app.NewLogger(cfg.Logging)
+	store := push.NewGormStore(db.Gorm)
+	svc := push.NewService(cfg.Push, store, logger, nil)
+	if err := svc.SendDirectTest(ctx, *userID, *platform, *eventType); err != nil {
+		fmt.Fprintf(os.Stderr, "push test failed: %v\n", err)
+		return 1
+	}
+	fmt.Println("push test dispatched successfully")
 	return 0
 }

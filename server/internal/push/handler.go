@@ -8,19 +8,21 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/luminous-photo/luminous/server/internal/middleware"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 type DevicePushTokenRecord struct {
-	DeviceID    string    `gorm:"column:device_id;type:uuid;primaryKey"`
-	UserID      string    `gorm:"column:user_id;type:uuid"`
-	Platform    string    `gorm:"column:platform"`
-	Provider    string    `gorm:"column:provider"`
-	PushToken   string    `gorm:"column:push_token"`
-	Environment string    `gorm:"column:environment"`
-	Enabled     bool      `gorm:"column:enabled"`
-	UpdatedAt   time.Time `gorm:"column:updated_at"`
+	DeviceID      string     `gorm:"column:device_id;type:uuid;primaryKey"`
+	UserID        string     `gorm:"column:user_id;type:uuid"`
+	Platform      string     `gorm:"column:platform"`
+	Provider      string     `gorm:"column:provider"`
+	PushToken     string     `gorm:"column:push_token"`
+	Environment   string     `gorm:"column:environment"`
+	Enabled       bool       `gorm:"column:enabled"`
+	CreatedAt     time.Time  `gorm:"column:created_at"`
+	UpdatedAt     time.Time  `gorm:"column:updated_at"`
+	LastSuccessAt *time.Time `gorm:"column:last_success_at"`
+	LastFailureAt *time.Time `gorm:"column:last_failure_at"`
+	LastError     string     `gorm:"column:last_error"`
 }
 
 func (DevicePushTokenRecord) TableName() string { return "device_push_tokens" }
@@ -29,45 +31,27 @@ type Dispatcher interface {
 	NotifyUser(ctx context.Context, userID, title, body string, data map[string]string) error
 }
 
+type PartnerEventDispatcher interface {
+	Dispatcher
+	EmitPartnerEvent(ctx context.Context, recipientUserID string, event PartnerPushEvent) error
+}
+
 type NoopDispatcher struct{}
 
 func (NoopDispatcher) NotifyUser(context.Context, string, string, string, map[string]string) error {
 	return nil
 }
 
-type Store interface {
-	UpsertToken(ctx context.Context, rec DevicePushTokenRecord) error
-	DisableToken(ctx context.Context, deviceID, userID string, now time.Time) error
-}
-
-type GormStore struct {
-	db *gorm.DB
-}
-
-func NewGormStore(db *gorm.DB) *GormStore {
-	return &GormStore{db: db}
-}
-
-func (s *GormStore) UpsertToken(ctx context.Context, rec DevicePushTokenRecord) error {
-	return s.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "device_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"user_id", "platform", "provider", "push_token", "environment", "enabled", "updated_at"}),
-	}).Create(&rec).Error
-}
-
-func (s *GormStore) DisableToken(ctx context.Context, deviceID, userID string, now time.Time) error {
-	return s.db.WithContext(ctx).
-		Model(&DevicePushTokenRecord{}).
-		Where("device_id = ? AND user_id = ?", deviceID, userID).
-		Updates(map[string]any{"enabled": false, "updated_at": now}).Error
+func (NoopDispatcher) EmitPartnerEvent(context.Context, string, PartnerPushEvent) error {
+	return nil
 }
 
 type Handler struct {
-	store Store
+	store TokenStore
 	now   func() time.Time
 }
 
-func NewHandler(store Store, now func() time.Time) *Handler {
+func NewHandler(store TokenStore, now func() time.Time) *Handler {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
@@ -91,10 +75,20 @@ func (h *Handler) RegisterToken(c *gin.Context) {
 	provider := strings.ToLower(strings.TrimSpace(req.Provider))
 	token := strings.TrimSpace(req.PushToken)
 	env := strings.ToLower(strings.TrimSpace(req.Environment))
-	if env == "" {
+
+	if platform == "android" && (provider == "fcm" || provider == "") {
+		provider = "jpush"
+	}
+	if platform == "ios" && env == "" {
 		env = "sandbox"
 	}
-	if (platform != "ios" && platform != "android") || (provider != "apns" && provider != "fcm") || token == "" {
+	if platform == "android" && env == "" {
+		env = "production"
+	}
+
+	validPlatformProvider := (platform == "ios" && provider == "apns") ||
+		(platform == "android" && (provider == "jpush" || provider == "fcm"))
+	if !validPlatformProvider || token == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "invalid_push_token_payload", "requestId": middleware.GetRequestID(c)})
 		return
 	}
@@ -112,6 +106,7 @@ func (h *Handler) RegisterToken(c *gin.Context) {
 		PushToken:   token,
 		Environment: env,
 		Enabled:     true,
+		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
 	if err := h.store.UpsertToken(c.Request.Context(), rec); err != nil {
