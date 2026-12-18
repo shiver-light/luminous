@@ -98,8 +98,14 @@ fun SettingsScreen(
             style = LuminousTypography.pageTitle,
             color = colors.ink,
         )
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(
+            text = "让灵光以你喜欢的方式出现。",
+            style = LuminousTypography.supporting,
+            color = colors.muted,
+        )
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        Spacer(modifier = Modifier.height(34.dp))
 
         // 01 / PERSONAL
         LuminousSectionHeader(number = "01", englishTitle = "PERSONAL", accessibilityTitle = "个人设置")
@@ -107,15 +113,16 @@ fun SettingsScreen(
             val sanitizedNick = app.luminous.core.auth.DisplayNameResolver.sanitizeNickname(userProfile.nickname)
             LuminousSettingsRow(
                 title = "个人资料",
-                trailingValue = sanitizedNick ?: "未设置",
-                trailingValueIsSecondary = sanitizedNick == null,
+                subtitle = sanitizedNick ?: "未设置",
+                navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
                 onClick = onOpenProfile,
             )
             LuminousDivider(subtle = true)
         }
         LuminousSettingsRow(
             title = "外观",
-            trailingValue = state.settings.appearance.chineseName,
+            subtitle = "${state.settings.appearance.chineseName} · ${state.settings.appearance.englishName}",
+            navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
             onClick = onOpenAppearance,
         )
         if (prologueCoordinator != null) {
@@ -123,13 +130,13 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .padding(vertical = LuminousSpacing.unit),
+                    .heightIn(min = 54.dp)
+                    .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "序言",
-                    style = LuminousTypography.control,
+                    style = LuminousTypography.control.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
                     color = colors.ink,
                     modifier = Modifier
                         .weight(1f)
@@ -148,19 +155,19 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        Spacer(modifier = Modifier.height(34.dp))
 
         // 02 / PHOTOGRAPHY
         LuminousSectionHeader(number = "02", englishTitle = "PHOTOGRAPHY", accessibilityTitle = "摄影设置")
-        val inspirationNotice = if (state.todayMode != state.settings.inspirationMode) {
-            "今日仍为${state.todayMode.title}，明日起生效。"
+        val inspirationSummary = if (state.todayMode != state.settings.inspirationMode) {
+            "${state.settings.inspirationMode.title}（今日仍为${state.todayMode.title}，明日起生效）"
         } else {
-            null
+            state.settings.inspirationMode.title
         }
         LuminousSettingsRow(
             title = "灵感模式",
-            subtitle = inspirationNotice,
-            trailingValue = state.settings.inspirationMode.title,
+            subtitle = inspirationSummary,
+            navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
             onClick = onOpenInspirationMode,
         )
         LuminousDivider(subtle = true)
@@ -176,52 +183,51 @@ fun SettingsScreen(
         LuminousDivider(subtle = true)
         val isDelayed = state.settings.developmentMode == DevelopmentMode.DELAYED
         val devSummary = if (isDelayed) {
-            String.format("%02d:%02d", state.settings.revealHour, state.settings.revealMinute)
+            val formatted = String.format("%02d:%02d", state.settings.revealHour, state.settings.revealMinute)
+            "每日 $formatted 揭晓"
         } else {
-            "即时"
+            "即刻显影"
         }
         LuminousSettingsRow(
             title = "显影",
-            trailingValue = devSummary,
+            subtitle = devSummary,
+            navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
             onClick = onOpenDevelopment,
         )
         LuminousDivider(subtle = true)
         val paperSummary = if (state.settings.autoPaperEnabled) {
-            app.luminous.core.imaging.AutoPaperTemplateId.fromId(state.settings.autoPaperTemplateId).title
+            val tpl = app.luminous.core.imaging.AutoPaperTemplateId.fromId(state.settings.autoPaperTemplateId)
+            "${tpl.title} · ${tpl.subtitle}"
         } else {
-            "仅原生"
+            "仅原生相纸"
         }
         LuminousSettingsRow(
             title = "胶片与相纸",
-            trailingValue = paperSummary,
+            subtitle = paperSummary,
+            navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
             onClick = onOpenPaper,
         )
         LuminousDivider(subtle = true)
         LuminousSettingsRow(
             title = "瞬间档案",
+            subtitle = "方向、光照、天气与天空",
+            navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
             onClick = onOpenMomentArchiveSettings,
         )
 
         if (togetherCoordinator != null && togetherState != null) {
-            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+            Spacer(modifier = Modifier.height(34.dp))
             // 03 / BETWEEN US
             LuminousSectionHeader(number = "03", englishTitle = "BETWEEN US", accessibilityTitle = "彼此")
-            val partnerSummary = when {
-                togetherState.isPaired -> togetherState.partnerDisplayInitial
-                togetherState.relationshipState == app.luminous.core.together.BetweenUsRelationshipState.INVITATION_PENDING -> "等待加入"
-                else -> "未连接"
-            }
-            val partnerSubtitle = if (!togetherState.isPaired &&
-                togetherState.relationshipState != app.luminous.core.together.BetweenUsRelationshipState.INVITATION_PENDING
-            ) {
-                "与另一个人，分享每天的一次快门。"
-            } else {
-                null
+            val partnerSubtitle = when {
+                togetherState.isPaired -> "与 ${togetherState.partnerDisplayInitial} 共同摄影"
+                togetherState.relationshipState == app.luminous.core.together.BetweenUsRelationshipState.INVITATION_PENDING -> "等待对方加入"
+                else -> "与另一个人，分享每天的一次快门"
             }
             LuminousSettingsRow(
                 title = "拍摄伙伴",
                 subtitle = partnerSubtitle,
-                trailingValue = partnerSummary,
+                navigationIcon = app.luminous.designsystem.LuminousIcons.ArrowUpRight,
                 onClick = onOpenBetweenUs,
             )
             if (togetherState.isPaired) {
@@ -240,7 +246,7 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        Spacer(modifier = Modifier.height(34.dp))
 
         // 04 / ARCHIVE
         LuminousSectionHeader(number = "04", englishTitle = "ARCHIVE", accessibilityTitle = "存档")
@@ -260,7 +266,7 @@ fun SettingsScreen(
             onClick = onOpenStorage,
         )
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+        Spacer(modifier = Modifier.height(34.dp))
 
         // 05 / INFORMATION
         LuminousSectionHeader(number = "05", englishTitle = "INFORMATION", accessibilityTitle = "信息")
@@ -276,7 +282,7 @@ fun SettingsScreen(
         )
 
         if (BuildConfig.DEBUG) {
-            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+            Spacer(modifier = Modifier.height(34.dp))
             // 06 / DEVELOPER
             LuminousSectionHeader(number = "06", englishTitle = "DEVELOPER", accessibilityTitle = "开发者工具")
             LuminousSettingsRow(
@@ -286,13 +292,29 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-        Text(
-            text = "Luminous. — One frame a day.",
-            style = LuminousTypography.caption,
-            color = colors.muted.copy(alpha = 0.75f),
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+        Spacer(modifier = Modifier.height(34.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(LuminousSpacing.unit),
+        ) {
+            Text(
+                text = "Luminous.",
+                style = LuminousTypography.section.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+                ),
+                color = colors.ink,
+            )
+            Text(
+                text = "ONE DAY. ONE FRAME.",
+                style = LuminousTypography.eyebrow.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
+                ),
+                color = colors.muted,
+            )
+        }
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
     }
 }

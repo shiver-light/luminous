@@ -29,9 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -43,8 +45,8 @@ fun LuminousDivider(
     val colors = LuminousTheme.colors
     HorizontalDivider(
         modifier = modifier,
-        thickness = 0.8.dp,
-        color = if (subtle) colors.subtleDivider else colors.divider,
+        thickness = if (subtle) 0.5.dp else 0.75.dp,
+        color = if (subtle) colors.subtleDivider.copy(alpha = 0.65f) else colors.divider.copy(alpha = 0.85f),
     )
 }
 
@@ -117,8 +119,8 @@ fun LuminousSectionHeader(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(0.8.dp)
-                .background(colors.divider),
+                .height(0.75.dp)
+                .background(colors.divider.copy(alpha = 0.85f)),
         )
     }
 }
@@ -169,21 +171,24 @@ fun LuminousSettingsRow(
     subtitle: String? = null,
     trailingValue: String? = null,
     trailingValueIsSecondary: Boolean = true,
+    navigationIcon: ImageVector = LuminousIcons.Next,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = LuminousTheme.colors
+    val minHeight = if (subtitle == null) 54.dp else 70.dp
+    val verticalPadding = if (subtitle == null) 12.dp else 14.dp
     val rowModifier = if (onClick != null) {
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = minHeight)
             .clickable(onClick = onClick)
-            .padding(vertical = LuminousSpacing.compact)
+            .padding(vertical = verticalPadding)
     } else {
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .padding(vertical = LuminousSpacing.compact)
+            .heightIn(min = minHeight)
+            .padding(vertical = verticalPadding)
     }
     Row(
         modifier = rowModifier,
@@ -194,11 +199,19 @@ fun LuminousSettingsRow(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = LuminousSpacing.medium),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(text = title, style = LuminousTypography.control, color = colors.ink)
+            Text(
+                text = title,
+                style = LuminousTypography.control.copy(fontWeight = FontWeight.Normal),
+                color = colors.ink,
+            )
             if (subtitle != null) {
-                Text(text = subtitle, style = LuminousTypography.caption, color = colors.muted)
+                Text(
+                    text = subtitle,
+                    style = LuminousTypography.caption,
+                    color = colors.muted,
+                )
             }
         }
         Row(
@@ -219,10 +232,10 @@ fun LuminousSettingsRow(
                 trailing()
             } else if (onClick != null) {
                 Icon(
-                    imageVector = LuminousIcons.Next,
+                    imageVector = navigationIcon,
                     contentDescription = null,
-                    tint = colors.muted,
-                    modifier = Modifier.size(16.dp),
+                    tint = colors.muted.copy(alpha = 0.85f),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }

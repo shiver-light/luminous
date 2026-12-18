@@ -18,10 +18,11 @@ struct SettingsScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+            VStack(alignment: .leading, spacing: 34) {
                 EditorialPageHeader(
                     eyebrow: "LUMINOUS / SETTINGS",
-                    title: "设置"
+                    title: "设置",
+                    subtitle: "让灵光以你喜欢的方式出现。"
                 )
 
                 // 01 / PERSONAL
@@ -31,9 +32,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "个人资料",
-                            trailingValue: profileSummary,
-                            symbol: "chevron.right",
-                            trailingValueIsSecondary: sanitizedNickname == nil
+                            subtitle: profileSummary,
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -45,8 +45,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "外观",
-                            trailingValue: appearanceStore.current.chineseName,
-                            symbol: "chevron.right"
+                            subtitle: appearanceSummary,
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -61,7 +61,7 @@ struct SettingsScreen: View {
                             Text("序言")
                                 .font(.body)
                                 .foregroundStyle(LuminousTheme.ink)
-                                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -72,10 +72,10 @@ struct SettingsScreen: View {
                             set: { prologueCoordinator.isEnabled = $0 }
                         ))
                         .labelsHidden()
-                        .tint(LuminousTheme.forest)
+                        .tint(LuminousTheme.toggleOn)
                         .accessibilityLabel("每日启动展示序言")
                     }
-                    .frame(minHeight: 52)
+                    .frame(minHeight: 54)
                 }
 
                 // 02 / PHOTOGRAPHY
@@ -85,9 +85,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "灵感模式",
-                            subtitle: inspirationChangeNotice,
-                            trailingValue: preferredInspirationMode.title,
-                            symbol: "chevron.right"
+                            subtitle: inspirationSummary,
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -107,8 +106,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "显影",
-                            trailingValue: delayReveal ? formattedRevealTime : "即时",
-                            symbol: "chevron.right"
+                            subtitle: delayReveal ? "每日 \(formattedRevealTime) 揭晓" : "即刻显影",
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -120,8 +119,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "胶片与相纸",
-                            trailingValue: paperSummary,
-                            symbol: "chevron.right"
+                            subtitle: paperSummary,
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -133,7 +132,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "瞬间档案",
-                            symbol: "chevron.right"
+                            subtitle: "方向、光照、天气与天空",
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -146,11 +146,8 @@ struct SettingsScreen: View {
                     } label: {
                         SettingsNavigationRow(
                             title: "拍摄伙伴",
-                            subtitle: togetherCoordinator.isPaired || togetherCoordinator.relationshipState == .invitationPending
-                                ? nil
-                                : "与另一个人，分享每天的一次快门。",
-                            trailingValue: partnerSummary,
-                            symbol: "chevron.right"
+                            subtitle: partnerSummary,
+                            symbol: "arrow.up.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -258,28 +255,35 @@ struct SettingsScreen: View {
         sanitizedNickname ?? "未设置"
     }
 
+    private var appearanceSummary: String {
+        "\(appearanceStore.current.chineseName) · \(appearanceStore.current.englishName)"
+    }
+
     private var preferredInspirationMode: InspirationMode {
         viewModel?.preferredMode ?? viewModel?.todayMode ?? .serendipity
     }
 
-    private var inspirationChangeNotice: String? {
-        guard let vm = viewModel, vm.todayMode != vm.preferredMode else { return nil }
-        return "今日仍为\(vm.todayMode.title)，明日起生效。"
+    private var inspirationSummary: String {
+        if let vm = viewModel, vm.todayMode != vm.preferredMode {
+            return "\(vm.preferredMode.title)（今日仍为\(vm.todayMode.title)，明日起生效）"
+        }
+        return preferredInspirationMode.title
     }
 
     private var paperSummary: String {
-        guard autoPaperEnabled else { return "仅原生" }
-        return AutoPaperTemplateID(rawValue: autoPaperTemplateId)?.title ?? AutoPaperTemplateID.classic.title
+        guard autoPaperEnabled else { return "仅原生相纸" }
+        let tpl = AutoPaperTemplateID(rawValue: autoPaperTemplateId) ?? .classic
+        return "\(tpl.title) · \(tpl.subtitle)"
     }
 
     private var partnerSummary: String {
         if togetherCoordinator.isPaired {
-            return togetherCoordinator.partnerDisplayInitial
+            return "与 \(togetherCoordinator.partnerDisplayInitial) 共同摄影"
         }
         if togetherCoordinator.relationshipState == .invitationPending {
-            return "等待加入"
+            return "等待对方加入"
         }
-        return "未连接"
+        return "与另一个人，分享每天的一次快门"
     }
 
     private var appVersionText: String {

@@ -136,8 +136,8 @@ struct SettingsDivider: View {
 
     var body: some View {
         Rectangle()
-            .fill(subtle ? LuminousTheme.subtleDivider : LuminousTheme.divider)
-            .frame(height: subtle ? 0.6 : 0.8)
+            .fill(subtle ? LuminousTheme.subtleDivider.opacity(0.65) : LuminousTheme.divider.opacity(0.85))
+            .frame(height: subtle ? 0.5 : 0.75)
             .accessibilityHidden(true)
     }
 }
@@ -154,7 +154,7 @@ struct SettingsNavigationRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: LuminousSpacing.medium) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4.5) {
                 Text(title)
                     .font(.body)
                     .foregroundStyle(LuminousTheme.ink)
@@ -174,20 +174,20 @@ struct SettingsNavigationRow: View {
                     Text(trailingValue)
                         .font(isMonospacedValue
                               ? .system(size: monospacedValueSize, weight: .regular).monospacedDigit()
-                              : .subheadline)
+                              : .subheadline.monospacedDigit())
                         .foregroundStyle(isMonospacedValue || !trailingValueIsSecondary ? LuminousTheme.ink : LuminousTheme.muted)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: 160, alignment: .trailing)
                 }
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(LuminousTheme.muted)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(LuminousTheme.muted.opacity(0.85))
                     .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-        .padding(.vertical, 10)
+        .padding(.vertical, subtitle == nil ? 12 : 14)
+        .frame(maxWidth: .infinity, minHeight: subtitle == nil ? 54 : 70, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -198,7 +198,7 @@ struct SettingsToggleRow: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4.5) {
             HStack(alignment: .center, spacing: LuminousSpacing.medium) {
                 Text(title)
                     .font(.body)
@@ -219,8 +219,8 @@ struct SettingsToggleRow: View {
                     .padding(.trailing, 56)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-        .padding(.vertical, 10)
+        .padding(.vertical, subtitle == nil ? 10 : 12)
+        .frame(maxWidth: .infinity, minHeight: subtitle == nil ? 54 : 70, alignment: .leading)
     }
 }
 
@@ -231,7 +231,7 @@ struct SettingsValueRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: LuminousSpacing.medium) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4.5) {
                 Text(title)
                     .font(.body)
                     .foregroundStyle(LuminousTheme.ink)
@@ -249,8 +249,8 @@ struct SettingsValueRow: View {
                 .monospacedDigit()
                 .foregroundStyle(LuminousTheme.muted)
         }
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-        .padding(.vertical, 10)
+        .padding(.vertical, subtitle == nil ? 12 : 14)
+        .frame(maxWidth: .infinity, minHeight: subtitle == nil ? 54 : 70, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -264,7 +264,7 @@ struct SettingsActionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: LuminousSpacing.medium) {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4.5) {
                     Text(title)
                         .font(.body)
                         .foregroundStyle(LuminousTheme.ink)
@@ -279,13 +279,13 @@ struct SettingsActionRow: View {
                 Spacer(minLength: LuminousSpacing.small)
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(LuminousTheme.muted)
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(LuminousTheme.muted.opacity(0.85))
                         .accessibilityHidden(true)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-            .padding(.vertical, 10)
+            .padding(.vertical, subtitle == nil ? 12 : 14)
+            .frame(maxWidth: .infinity, minHeight: subtitle == nil ? 54 : 70, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -301,7 +301,7 @@ struct SettingsSelectionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: LuminousSpacing.medium) {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4.5) {
                     Text(title)
                         .font(.body)
                         .foregroundStyle(LuminousTheme.ink)
@@ -321,8 +321,8 @@ struct SettingsSelectionRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .padding(.vertical, 10)
+            .padding(.vertical, subtitle == nil ? 12 : 14)
+            .frame(maxWidth: .infinity, minHeight: subtitle == nil ? 54 : 70, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -331,15 +331,22 @@ struct SettingsSelectionRow: View {
 }
 
 struct EditorialFooter: View {
-    @ScaledMetric(relativeTo: .caption) private var taglineSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .subheadline) private var brandSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption2) private var taglineSize: CGFloat = 10
 
     var body: some View {
-        Text("Luminous. — One frame a day.")
-            .font(.system(size: min(taglineSize, 15), weight: .regular, design: .serif))
-            .foregroundStyle(LuminousTheme.muted.opacity(0.75))
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.top, LuminousSpacing.small)
-            .padding(.bottom, LuminousSpacing.large)
-            .accessibilityLabel("Luminous. One frame a day.")
+        VStack(spacing: LuminousSpacing.unit) {
+            Text("Luminous.")
+                .font(.system(size: brandSize, weight: .regular, design: .serif))
+                .foregroundStyle(LuminousTheme.ink)
+            Text("ONE DAY. ONE FRAME.")
+                .font(.system(size: min(taglineSize, 13), weight: .medium))
+                .tracking(1.4)
+                .foregroundStyle(LuminousTheme.muted)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, LuminousSpacing.small)
+        .padding(.bottom, LuminousSpacing.large)
+        .accessibilityElement(children: .combine)
     }
 }
