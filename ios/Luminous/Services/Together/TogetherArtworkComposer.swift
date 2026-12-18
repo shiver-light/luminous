@@ -2,10 +2,125 @@ import CoreImage
 import Foundation
 import UIKit
 
+struct TogetherRenderAdjustments: Codable, Sendable, Equatable {
+    var film: Bool = false
+    var exposure: Double = 0.0
+    var contrast: Double = 1.0
+    var saturation: Double = 1.0
+    var warmth: Double = 0.0
+    var sharpness: Double = 0.0
+    var highlights: Double = 1.0
+    var shadows: Double = 0.0
+
+    init(
+        film: Bool = false,
+        exposure: Double = 0.0,
+        contrast: Double = 1.0,
+        saturation: Double = 1.0,
+        warmth: Double = 0.0,
+        sharpness: Double = 0.0,
+        highlights: Double = 1.0,
+        shadows: Double = 0.0
+    ) {
+        self.film = film
+        self.exposure = exposure
+        self.contrast = contrast
+        self.saturation = saturation
+        self.warmth = warmth
+        self.sharpness = sharpness
+        self.highlights = highlights
+        self.shadows = shadows
+    }
+
+    init(from adj: ImageAdjustments) {
+        self.film = adj.film
+        self.exposure = adj.exposure
+        self.contrast = adj.contrast
+        self.saturation = adj.saturation
+        self.warmth = adj.warmth
+        self.sharpness = adj.sharpness
+        self.highlights = adj.highlights
+        self.shadows = adj.shadows
+    }
+
+    func toImageAdjustments(filmPresetId: String?, filmProfileVersion: Int?) -> ImageAdjustments {
+        ImageAdjustments(
+            film: film,
+            exposure: exposure,
+            contrast: contrast,
+            saturation: saturation,
+            warmth: warmth,
+            sharpness: sharpness,
+            highlights: highlights,
+            shadows: shadows,
+            filmProfileID: filmPresetId,
+            filmProfileVersion: filmProfileVersion
+        )
+    }
+}
+
 struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
     let filmPresetId: String?
+    let filmProfileVersion: Int?
     let renderSeed: UInt64?
     let seasonalParams: ResolvedSeasonalRenderParameters?
+    let adjustments: TogetherRenderAdjustments?
+
+    init(
+        filmPresetId: String? = nil,
+        filmProfileVersion: Int? = nil,
+        renderSeed: UInt64? = nil,
+        seasonalParams: ResolvedSeasonalRenderParameters? = nil,
+        adjustments: TogetherRenderAdjustments? = nil
+    ) {
+        self.filmPresetId = filmPresetId
+        self.filmProfileVersion = filmProfileVersion
+        self.renderSeed = renderSeed
+        self.seasonalParams = seasonalParams
+        self.adjustments = adjustments
+    }
+
+    static func from(adjustments: ImageAdjustments?, filmPresetId: String? = nil) -> TogetherPhotoRenderMeta {
+        let resolvedId = filmPresetId ?? adjustments?.filmProfileID ?? inferPresetId(from: adjustments)
+        let compactAdj: TogetherRenderAdjustments? = {
+            guard let adj = adjustments else { return nil }
+            let base = ImageAdjustments()
+            let hasCustom = adj.film != base.film ||
+                adj.exposure != base.exposure ||
+                adj.contrast != base.contrast ||
+                adj.saturation != base.saturation ||
+                adj.warmth != base.warmth ||
+                adj.sharpness != base.sharpness ||
+                adj.highlights != base.highlights ||
+                adj.shadows != base.shadows
+            return hasCustom ? TogetherRenderAdjustments(from: adj) : nil
+        }()
+        return TogetherPhotoRenderMeta(
+            filmPresetId: resolvedId,
+            filmProfileVersion: adjustments?.filmProfileVersion,
+            renderSeed: adjustments?.filmSeed ?? 1,
+            seasonalParams: adjustments?.developmentSnapshot?.resolvedRenderParameters,
+            adjustments: compactAdj
+        )
+    }
+
+    private static func inferPresetId(from adjustments: ImageAdjustments?) -> String? {
+        guard let adj = adjustments else { return nil }
+        for preset in CameraFilmPreset.allCases where preset.filmProfile == nil && preset != .original {
+            let pAdj = preset.adjustments
+            if pAdj.film == adj.film &&
+                abs(pAdj.exposure - adj.exposure) < 0.001 &&
+                abs(pAdj.contrast - adj.contrast) < 0.001 &&
+                abs(pAdj.saturation - adj.saturation) < 0.001 &&
+                abs(pAdj.warmth - adj.warmth) < 0.001 &&
+                abs(pAdj.sharpness - adj.sharpness) < 0.001 &&
+                abs(pAdj.highlights - adj.highlights) < 0.001 &&
+                abs(pAdj.shadows - adj.shadows) < 0.001 {
+                return preset.id
+            }
+        }
+        return nil
+    }
 
     func encodeCompactJSON() -> String? {
         guard let data = try? JSONEncoder().encode(self) else { return nil }
@@ -116,25 +231,45 @@ enum TogetherArtworkComposer {
         processing: ImageProcessingService
     ) async -> Data {
         let upright = (try? await processing.previewSource(from: rawData)) ?? normalizeUprightJPEG(rawData)
-        guard let meta = TogetherPhotoRenderMeta.decode(from: metaJSON),
-              let filmId = meta.filmPresetId,
-              !filmId.isEmpty,
-              filmId != "original",
-              let profile = FilmProfileCatalog.profile(id: filmId) else {
+        guard let meta = TogetherPhotoRenderMeta.decode(from: metaJSON) else {
             return upright
         }
-        var adjustments = ImageAdjustments()
-        adjustments.film = true
-        adjustments.filmProfileID = filmId
-        adjustments.filmSeed = meta.renderSeed ?? 1
-        if let rendered = try? FilmEngine.shared.render(
-            data: upright,
-            profile: profile,
-            seed: meta.renderSeed ?? 1,
-            extraAdjustments: adjustments,
-            quality: .preview(maxDimension: 1600, includePaper: true),
-            seasonalParams: meta.seasonalParams
-        ) {
+        let filmId = meta.filmPresetId
+        if let filmId,
+           !filmId.isEmpty,
+           filmId != "original",
+           let profile = FilmProfileCatalog.profile(id: filmId) {
+            var adjustments = meta.adjustments?.toImageAdjustments(
+                filmPresetId: filmId,
+                filmProfileVersion: meta.filmProfileVersion ?? profile.version
+            ) ?? ImageAdjustments()
+            adjustments.film = true
+            adjustments.filmProfileID = filmId
+            adjustments.filmSeed = meta.renderSeed ?? 1
+            if let rendered = try? FilmEngine.shared.render(
+                data: upright,
+                profile: profile,
+                seed: meta.renderSeed ?? 1,
+                extraAdjustments: adjustments,
+                quality: .preview(maxDimension: 1600, includePaper: true),
+                seasonalParams: meta.seasonalParams
+            ) {
+                return rendered
+            }
+        }
+        // Fallback for non-Polaroid presets (warmFilm, coolFilm, monochrome, muted, vintage, highContrast)
+        // or explicit ImageAdjustments from partner.
+        let fallbackAdjustments: ImageAdjustments? = {
+            if let explicit = meta.adjustments {
+                return explicit.toImageAdjustments(filmPresetId: filmId, filmProfileVersion: meta.filmProfileVersion)
+            }
+            if let filmId, let preset = CameraFilmPreset(rawValue: filmId), preset != .original {
+                return preset.adjustments
+            }
+            return nil
+        }()
+        if let adj = fallbackAdjustments, adj != ImageAdjustments(),
+           let rendered = try? await processing.render(original: upright, adjustments: adj) {
             return rendered
         }
         return upright

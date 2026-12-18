@@ -491,22 +491,18 @@ fun HomeScreen(
                             )
                             val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
                                 togetherState.composedManifest?.dayKey == ts.sessionDate
-                            val partnerBitmap = remember(togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
+                            val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
                                 if (isComposedMode || !snapshot.isRevealed) null
-                                else togetherState.partnerPhotoBytes?.let { bytes ->
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                }
+                                else togetherState.partnerDisplayBitmap?.asImageBitmap()
+                                    ?: togetherState.partnerPhotoBytes?.let { bytes ->
+                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                    }
                             }
                             if (partnerBitmap != null) {
-                                Image(
+                                AdaptiveArtworkView(
                                     bitmap = partnerBitmap,
                                     contentDescription = "彼此合作影像",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(180.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .padding(top = 4.dp),
+                                    modifier = Modifier.padding(top = 4.dp),
                                 )
                             } else if (snapshot.statusHint != null) {
                                 Text(
@@ -1261,22 +1257,18 @@ private fun TogetherPostCaptureSection(
         )
         val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
             togetherState.composedManifest?.dayKey == ts.sessionDate
-        val partnerBitmap = remember(togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
+        val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
             if (isComposedMode || !snapshot.isRevealed) null
-            else togetherState.partnerPhotoBytes?.let { bytes ->
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            }
+            else togetherState.partnerDisplayBitmap?.asImageBitmap()
+                ?: togetherState.partnerPhotoBytes?.let { bytes ->
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                }
         }
         if (partnerBitmap != null) {
-            Image(
+            AdaptiveArtworkView(
                 bitmap = partnerBitmap,
                 contentDescription = "彼此合作影像",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
         } else if (snapshot.statusHint != null) {
             Text(
@@ -1296,6 +1288,47 @@ private fun TogetherPostCaptureSection(
                 myRoleText = ts.myResolvedPrompt?.hint,
                 onDismiss = { showSheet = false },
             )
+        }
+    }
+}
+
+@Composable
+internal fun AdaptiveArtworkView(
+    bitmap: androidx.compose.ui.graphics.ImageBitmap,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    timeMarksCount: Int = 0,
+    onClick: (() -> Unit)? = null,
+) {
+    val aspect = remember(bitmap.width, bitmap.height) {
+        if (bitmap.height > 0) (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceAtLeast(0.1f) else 1f
+    }
+    val containerModifier = modifier
+        .fillMaxWidth()
+        .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m }
+    Box(
+        modifier = containerModifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(aspect),
+        ) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (timeMarksCount > 0) {
+                app.luminous.designsystem.TimeMarks(
+                    count = timeMarksCount,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 10.dp),
+                )
+            }
         }
     }
 }

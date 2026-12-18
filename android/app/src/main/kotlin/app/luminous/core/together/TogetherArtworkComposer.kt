@@ -23,10 +23,34 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 @Serializable
+data class TogetherRenderAdjustments(
+    val film: Boolean = false,
+    val exposure: Float = 0f,
+    val contrast: Float = 1f,
+    val saturation: Float = 1f,
+    val warmth: Float = 0f,
+    val sharpness: Float = 0f,
+    val highlights: Float = 1f,
+    val shadows: Float = 0f,
+) {
+    fun toImageAdjustments(): ImageAdjustments = ImageAdjustments(
+        exposure = exposure,
+        contrast = contrast,
+        saturation = saturation,
+        warmth = warmth,
+        sharpness = sharpness,
+        highlights = highlights,
+        shadows = shadows,
+    )
+}
+
+@Serializable
 data class TogetherPhotoRenderMeta(
     val filmPresetId: String? = null,
+    val filmProfileVersion: Int? = null,
     val renderSeed: Long? = null,
     val seasonalParams: ResolvedSeasonalRenderParameters? = null,
+    val adjustments: TogetherRenderAdjustments? = null,
 ) {
     fun encodeCompactJson(): String? =
         runCatching { TogetherArtworkComposer.json.encodeToString(this) }.getOrNull()
@@ -127,18 +151,32 @@ object TogetherArtworkComposer {
         filmPresets: List<FilmProfile>,
     ): Bitmap? {
         val meta = TogetherPhotoRenderMeta.decode(metaJson)
-        val filmId = meta?.filmPresetId
-        val profile = if (!filmId.isNullOrBlank() && filmId != SharedAssetLoader.ORIGINAL_FILM_ID) {
-            filmPresets.firstOrNull { it.id == filmId }
+        val rawFilmId = meta?.filmPresetId
+        val normalizedFilmId = if (rawFilmId == "classic-600") "polaroid_600" else rawFilmId
+        val profile = if (!normalizedFilmId.isNullOrBlank() && normalizedFilmId != SharedAssetLoader.ORIGINAL_FILM_ID) {
+            filmPresets.firstOrNull { it.id == normalizedFilmId }
         } else {
             null
         }
+        val extraAdjustments = meta?.adjustments?.toImageAdjustments()
+            ?: presetAdjustmentsFallback(normalizedFilmId)
+            ?: ImageAdjustments()
         if (profile != null) {
             val rendered = FilmEngine.renderBitmap(
                 imageBytes = rawBytes,
                 profile = profile,
                 seed = meta?.renderSeed ?: 1L,
-                adjustments = ImageAdjustments(),
+                adjustments = extraAdjustments,
+                quality = FilmRenderQuality.Preview(maxDimension = 1600, includePaper = true),
+                seasonalParams = meta?.seasonalParams,
+            )
+            if (rendered != null) return rendered
+        } else if (!extraAdjustments.isIdentity) {
+            val rendered = FilmEngine.renderBitmap(
+                imageBytes = rawBytes,
+                profile = SharedAssetLoader.createOriginalFilmProfile(),
+                seed = meta?.renderSeed ?: 1L,
+                adjustments = extraAdjustments,
                 quality = FilmRenderQuality.Preview(maxDimension = 1600, includePaper = true),
                 seasonalParams = meta?.seasonalParams,
             )
@@ -147,6 +185,16 @@ object TogetherArtworkComposer {
         return withContext(Dispatchers.Default) {
             ImageOrientationHelper.decodeOrientedBitmap(rawBytes)
         }
+    }
+
+    private fun presetAdjustmentsFallback(filmPresetId: String?): ImageAdjustments? = when (filmPresetId) {
+        "warmFilm" -> ImageAdjustments(exposure = 0.05f, contrast = 1.05f, saturation = 1.08f, warmth = 0.35f, highlights = 0.92f, shadows = 0.06f)
+        "coolFilm" -> ImageAdjustments(exposure = 0.0f, contrast = 1.06f, saturation = 0.92f, warmth = -0.35f, highlights = 0.95f, shadows = 0.04f)
+        "monochrome" -> ImageAdjustments(exposure = 0.0f, contrast = 1.18f, saturation = 0.0f, warmth = 0.0f, sharpness = 0.15f, highlights = 0.95f, shadows = 0.05f)
+        "muted" -> ImageAdjustments(exposure = 0.04f, contrast = 0.94f, saturation = 0.72f, warmth = 0.05f, highlights = 0.9f, shadows = 0.1f)
+        "vintage" -> ImageAdjustments(exposure = -0.05f, contrast = 0.96f, saturation = 0.85f, warmth = 0.25f, highlights = 0.85f, shadows = 0.12f)
+        "highContrast" -> ImageAdjustments(exposure = 0.0f, contrast = 1.28f, saturation = 1.05f, warmth = 0.0f, sharpness = 0.2f, highlights = 1.0f, shadows = -0.1f)
+        else -> null
     }
 
     suspend fun composeIfReady(

@@ -622,10 +622,9 @@ final class CameraViewModel {
                let sid = tsSnap.sessionId,
                let pid = tsSnap.pairingId {
                 let delay = max(0, Int(effectiveRevealAt.timeIntervalSince(claim.consumedAt)))
-                let renderMeta = TogetherPhotoRenderMeta(
-                    filmPresetId: selectedAdjustments.filmProfileID,
-                    renderSeed: selectedAdjustments.filmSeed ?? 1,
-                    seasonalParams: selectedAdjustments.developmentSnapshot?.resolvedRenderParameters
+                let renderMeta = TogetherPhotoRenderMeta.from(
+                    adjustments: selectedAdjustments,
+                    filmPresetId: controls.filmPreset.id
                 ).encodeCompactJSON()
                 TogetherCoordinator.shared.stageLocalTogetherCapture(
                     sessionId: sid,

@@ -241,6 +241,7 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var togetherPreferences: TogetherPreferencesPayload?
     @Published private(set) var sessionPhotos: [SharedPhotoPayload] = []
     @Published private(set) var partnerPhotoData: Data?
+    @Published private(set) var partnerDisplayData: Data?
     @Published private(set) var composedManifest: TogetherComposedManifest?
     @Published private(set) var lastArtworkRestoreToken: UUID = UUID()
     private var downloadedPartnerPhotoId: String?
@@ -908,6 +909,7 @@ final class TogetherCoordinator: ObservableObject {
             self.currentSession = nil
             self.togetherSession = nil
             self.partnerPhotoData = nil
+            self.partnerDisplayData = nil
             self.downloadedPartnerPhotoId = nil
             self.sessionPhotos = []
             self.statusBanner = nil
@@ -1482,6 +1484,11 @@ final class TogetherCoordinator: ObservableObject {
             if let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerMeta, encryptionKey: fallbackKey) {
                 self.partnerPhotoData = downloaded
                 self.downloadedPartnerPhotoId = partnerMeta.photoId
+                self.partnerDisplayData = await TogetherArtworkComposer.renderStyledFrame(
+                    rawData: downloaded,
+                    metaJSON: partnerMeta.renderMeta,
+                    processing: ImageProcessingService()
+                )
             }
         }
         guard let partnerData = partnerPhotoData else { return }
@@ -1544,11 +1551,7 @@ final class TogetherCoordinator: ObservableObject {
             let repo = ArtworkRepository(context: container.mainContext)
             if let art = try? repo.record(for: ts.sessionDate) {
                 let adj = art.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }
-                myRenderMeta = TogetherPhotoRenderMeta(
-                    filmPresetId: adj?.filmProfileID,
-                    renderSeed: adj?.filmSeed ?? 1,
-                    seasonalParams: adj?.developmentSnapshot?.resolvedRenderParameters
-                ).encodeCompactJSON()
+                myRenderMeta = TogetherPhotoRenderMeta.from(adjustments: adj).encodeCompactJSON()
             }
         }
         let partnerRenderMeta = partnerMeta.renderMeta
@@ -1626,11 +1629,7 @@ final class TogetherCoordinator: ObservableObject {
                        let rawBytes = try? await storage.image(named: art.originalName, thumbnail: false) {
                         let uprightData = TogetherArtworkComposer.normalizeUprightJPEG(rawBytes)
                         let adj = art.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }
-                        let renderMeta = TogetherPhotoRenderMeta(
-                            filmPresetId: adj?.filmProfileID,
-                            renderSeed: adj?.filmSeed ?? 1,
-                            seasonalParams: adj?.developmentSnapshot?.resolvedRenderParameters
-                        ).encodeCompactJSON()
+                        let renderMeta = TogetherPhotoRenderMeta.from(adjustments: adj).encodeCompactJSON()
                         let format = ts.confirmedCaptureFormat ?? ts.captureFormat
                         let myIdx = ts.assignments?.first(where: { $0.userId == myId })?.assignmentIndex ?? (ts.userAId == myId ? 0 : 1)
                         let slot: String? = (format == "halfFrame") ? (myIdx == 0 ? "left" : "right") : nil
@@ -1661,10 +1660,15 @@ final class TogetherCoordinator: ObservableObject {
             }
             if let myId {
                 if let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }) {
-                    if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil),
+                    if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil || partnerDisplayData == nil),
                        let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {
                         self.partnerPhotoData = downloaded
                         self.downloadedPartnerPhotoId = partnerPhoto.photoId
+                        self.partnerDisplayData = await TogetherArtworkComposer.renderStyledFrame(
+                            rawData: downloaded,
+                            metaJSON: partnerPhoto.renderMeta,
+                            processing: ImageProcessingService()
+                        )
                         if ts.revealStatus?.ready == true,
                            Self.modeFromWire(ts.confirmedCaptureFormat ?? ts.captureFormat) == .samePrompt,
                            let ev = eventTracker.evaluateArtworkReady(
@@ -1678,6 +1682,7 @@ final class TogetherCoordinator: ObservableObject {
                     }
                 } else {
                     self.partnerPhotoData = nil
+                    self.partnerDisplayData = nil
                     self.downloadedPartnerPhotoId = nil
                     if let existingManifest = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
                         var restoredArtwork = false
@@ -1961,6 +1966,7 @@ final class TogetherCoordinator: ObservableObject {
             self.selectedMode = .samePrompt
             self.composedManifest = nil
             self.partnerPhotoData = nil
+            self.partnerDisplayData = nil
             self.downloadedPartnerPhotoId = nil
             self.sessionPhotos = []
             TogetherArtworkComposer.clearManifest(forSessionId: incoming.sessionId, dayKey: incoming.sessionDate)
@@ -2146,6 +2152,7 @@ final class TogetherCoordinator: ObservableObject {
                 }
             }
             self.partnerPhotoData = nil
+            self.partnerDisplayData = nil
             self.downloadedPartnerPhotoId = nil
             self.sessionPhotos = []
             self.statusBanner = nil

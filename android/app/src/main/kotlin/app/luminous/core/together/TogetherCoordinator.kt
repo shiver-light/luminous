@@ -247,6 +247,7 @@ data class TogetherUiState(
     val currentSession: SharedSessionPayload? = null,
     val sessionPhotos: List<SharedPhotoPayload> = emptyList(),
     val partnerPhotoBytes: ByteArray? = null,
+    val partnerDisplayBitmap: android.graphics.Bitmap? = null,
     val composedManifest: TogetherComposedManifest? = null,
     val sharedArtworks: List<SharedArtworkPayload> = emptyList(),
     val syncTasks: List<PhotoSyncTask> = emptyList(),
@@ -989,6 +990,7 @@ class TogetherCoordinator(
                 },
                 composedManifest = if (promptResetNow) null else it.composedManifest,
                 partnerPhotoBytes = if (promptResetNow) null else it.partnerPhotoBytes,
+                partnerDisplayBitmap = if (promptResetNow) null else it.partnerDisplayBitmap,
                 sessionPhotos = if (promptResetNow) emptyList() else it.sessionPhotos,
                 statusBanner = newBanner,
             )
@@ -1388,6 +1390,7 @@ class TogetherCoordinator(
                     currentSession = null,
                     togetherSession = null,
                     partnerPhotoBytes = null,
+                    partnerDisplayBitmap = null,
                     sessionPhotos = emptyList(),
                     statusBanner = null,
                     syncTasks = syncQueue.allTasks(),
@@ -1856,6 +1859,7 @@ class TogetherCoordinator(
             .getOrDefault(_uiState.value.sessionPhotos)
         val myId = _uiState.value.currentUserId
         var partnerBytes = _uiState.value.partnerPhotoBytes
+        var partnerBitmap = _uiState.value.partnerDisplayBitmap
         val partnerPhoto = if (myId != null) photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed } else null
         if (myId != null) {
             if (partnerPhoto != null) {
@@ -1865,10 +1869,22 @@ class TogetherCoordinator(
                     if (downloaded != null) {
                         partnerBytes = downloaded
                         downloadedPartnerPhotoId = partnerPhoto.photoId
+                        partnerBitmap = null
                     }
+                }
+                if (partnerBytes != null && partnerBitmap == null) {
+                    val filmPresets = runCatching {
+                        app.luminous.core.storage.SharedAssetLoader(appContext).loadSnapshot().filmPresets
+                    }.getOrDefault(emptyList())
+                    partnerBitmap = TogetherArtworkComposer.renderStyledBitmap(
+                        rawBytes = partnerBytes,
+                        metaJson = partnerPhoto.renderMeta,
+                        filmPresets = filmPresets,
+                    )
                 }
             } else {
                 partnerBytes = null
+                partnerBitmap = null
                 downloadedPartnerPhotoId = null
                 val existingManifest = TogetherArtworkComposer.manifestForSessionId(
                     ts.sessionId,
@@ -1929,6 +1945,7 @@ class TogetherCoordinator(
                 syncTasks = tasks,
                 sessionPhotos = photos,
                 partnerPhotoBytes = partnerBytes,
+                partnerDisplayBitmap = partnerBitmap,
                 composedManifest = manifest,
             )
         }
@@ -2029,6 +2046,7 @@ class TogetherCoordinator(
                 composedManifest = if (isPairedNow) it.composedManifest else null,
                 sharedArtworks = if (isPairedNow) it.sharedArtworks else emptyList(),
                 partnerPhotoBytes = if (isPairedNow) it.partnerPhotoBytes else null,
+                partnerDisplayBitmap = if (isPairedNow) it.partnerDisplayBitmap else null,
                 sessionPhotos = if (isPairedNow) it.sessionPhotos else emptyList(),
                 syncTasks = if (isPairedNow) it.syncTasks else emptyList(),
                 statusBanner = if (isPairedNow) it.statusBanner else null,

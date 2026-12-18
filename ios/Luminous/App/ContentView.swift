@@ -272,9 +272,9 @@ private struct InspirationScreen: View {
                     if viewModel?.isStatusKnown == true, viewModel?.shutterState == .revealed {
                         revealedContent(contentWidth: contentWidth, maxPhotoHeight: maxPhotoHeight)
                     } else if viewModel?.isStatusKnown == true, viewModel?.shutterState == .pendingReveal {
-                        pendingRevealContent(compact: compact, contentWidth: contentWidth)
+                        pendingRevealContent(compact: compact, contentWidth: contentWidth, maxPhotoHeight: maxPhotoHeight)
                     } else {
-                        preCaptureOrFallbackContent(compact: compact, contentWidth: contentWidth)
+                        preCaptureOrFallbackContent(compact: compact, contentWidth: contentWidth, maxPhotoHeight: maxPhotoHeight)
                     }
 
                     if let error = viewModel?.errorMessage {
@@ -590,11 +590,11 @@ private struct InspirationScreen: View {
             .font(LuminousTypography.supporting)
             .foregroundStyle(LuminousTheme.muted)
 
-        togetherPostCaptureCard
+        togetherPostCaptureCard(availableWidth: contentWidth, maxHeight: maxPhotoHeight)
     }
 
     @ViewBuilder
-    private func pendingRevealContent(compact: Bool, contentWidth: CGFloat) -> some View {
+    private func pendingRevealContent(compact: Bool, contentWidth: CGFloat, maxPhotoHeight: CGFloat) -> some View {
         Text("PENDING REVEAL / 等待显影")
             .font(.system(size: 11, weight: .medium))
             .tracking(1.2)
@@ -653,13 +653,13 @@ private struct InspirationScreen: View {
             .accessibilityLabel("查看摄影日历")
         }
 
-        togetherPostCaptureCard
+        togetherPostCaptureCard(availableWidth: contentWidth, maxHeight: maxPhotoHeight)
     }
 
     @State private var showTogetherDetailSheet = false
 
     @ViewBuilder
-    private var togetherPostCaptureCard: some View {
+    private func togetherPostCaptureCard(availableWidth: CGFloat, maxHeight: CGFloat) -> some View {
         if togetherCoordinator.isPaired,
            let ts = togetherCoordinator.togetherSession,
            (togetherCoordinator.isTogetherScope || ts.userAShotAt != nil || ts.userBShotAt != nil || togetherCoordinator.partnerPhotoData != nil) {
@@ -693,15 +693,15 @@ private struct InspirationScreen: View {
                     && togetherCoordinator.composedManifest?.dayKey == ts.sessionDate
                 if !isComposedMode,
                    snapshot.isRevealed,
-                   let partnerData = togetherCoordinator.partnerPhotoData,
+                   let partnerData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData,
                    let partnerImage = UIImage(data: partnerData) {
-                    Image(uiImage: partnerImage)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .padding(.top, 4)
+                    AdaptiveRevealedPhotoView(
+                        image: partnerImage,
+                        availableWidth: availableWidth,
+                        maxHeight: maxHeight,
+                        timeMarksCount: 0
+                    )
+                    .padding(.top, 4)
                 } else if let hint = snapshot.statusHint {
                     Text(hint)
                         .font(LuminousTypography.supporting)
@@ -724,7 +724,7 @@ private struct InspirationScreen: View {
     }
 
     @ViewBuilder
-    private func preCaptureOrFallbackContent(compact: Bool, contentWidth: CGFloat) -> some View {
+    private func preCaptureOrFallbackContent(compact: Bool, contentWidth: CGFloat, maxPhotoHeight: CGFloat) -> some View {
         let isBotanical = appearanceStore.current == .botanical
         let isDarkroom = appearanceStore.current == .darkroom
         let currentFormat = viewModel?.captureFormat ?? .single
@@ -854,15 +854,15 @@ private struct InspirationScreen: View {
                     )
                     .padding(.top, 4)
                     if snapshot.isRevealed,
-                       let partnerData = togetherCoordinator.partnerPhotoData,
+                       let partnerData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData,
                        let partnerImage = UIImage(data: partnerData) {
-                        Image(uiImage: partnerImage)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 180)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .padding(.top, 8)
+                        AdaptiveRevealedPhotoView(
+                            image: partnerImage,
+                            availableWidth: contentWidth,
+                            maxHeight: maxPhotoHeight,
+                            timeMarksCount: 0
+                        )
+                        .padding(.top, 8)
                     } else if let hint = snapshot.statusHint {
                         Text(hint)
                             .font(LuminousTypography.supporting)
