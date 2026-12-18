@@ -409,7 +409,12 @@ object TogetherArtworkComposer {
         }
 
         val artwork = artworkDao.getByDayKey(dayKey) ?: return null
-        val myBytes = runCatching { photoStorage.readOriginal(artwork.originalName) }.getOrNull() ?: return null
+        val myBytes = loadMySharedUpload(context, session.sessionId, rootDir) ?: run {
+            val rawLocal = runCatching { photoStorage.readOriginal(artwork.originalName) }.getOrNull() ?: return null
+            val processed = SharedPhotoUploadProcessor.process(rawLocal, format).jpegBytes
+            saveMySharedUpload(context, session.sessionId, processed, rootDir)
+            processed
+        }
         val ordered = resolveOrderedFrames(session, myUserId, myBytes, partnerBytes) ?: return null
         val (role01Id, rawRole01Bytes) = ordered.first
         val (role02Id, rawRole02Bytes) = ordered.second

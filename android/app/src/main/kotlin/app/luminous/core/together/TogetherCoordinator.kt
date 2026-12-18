@@ -317,6 +317,35 @@ class TogetherCoordinator(
     @Volatile
     private var hadNetworkLoss = false
     private var downloadedPartnerPhotoId: String? = null
+    private var downloadedPartnerContentSha256: String? = null
+    private var partnerRenderCacheKey: PartnerRenderCacheKey? = null
+
+    private data class PartnerRenderCacheKey(
+        val sessionId: String,
+        val photoId: String,
+        val contentSha256: String,
+        val renderMetaHash: String,
+        val filmProfileVersion: Int,
+        val paperTemplateVersion: Int,
+        val renderAlgorithmVersion: Int,
+    ) {
+        companion object {
+            fun make(sessionId: String, photo: SharedPhotoPayload): PartnerRenderCacheKey {
+                val meta = photo.renderMeta.orEmpty()
+                val digest = java.security.MessageDigest.getInstance("SHA-256").digest(meta.toByteArray(Charsets.UTF_8))
+                val metaHash = digest.joinToString("") { "%02x".format(it) }
+                return PartnerRenderCacheKey(
+                    sessionId = sessionId,
+                    photoId = photo.photoId,
+                    contentSha256 = photo.contentSha256.orEmpty(),
+                    renderMetaHash = metaHash,
+                    filmProfileVersion = 2,
+                    paperTemplateVersion = 2,
+                    renderAlgorithmVersion = TogetherComposedManifest.CURRENT_COMPOSER_VERSION,
+                )
+            }
+        }
+    }
     private var attachedArtworkDao: app.luminous.core.storage.db.ArtworkDao? = null
     private var attachedPhotoStorage: app.luminous.core.storage.PhotoStorageService? = null
 
@@ -1871,7 +1900,11 @@ class TogetherCoordinator(
         val partnerPhoto = if (myId != null) photos.firstOrNull { it.uploaderUserId != myId && it.downloadAllowed } else null
         if (myId != null) {
             if (partnerPhoto != null) {
-                if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerBytes == null) {
+                val expectedKey = PartnerRenderCacheKey.make(ts.sessionId, partnerPhoto)
+                val needsDownload = downloadedPartnerPhotoId != partnerPhoto.photoId ||
+                    downloadedPartnerContentSha256 != partnerPhoto.contentSha256.orEmpty() ||
+                    partnerBytes == null
+                if (needsDownload) {
                     val secretKey = javax.crypto.spec.SecretKeySpec(fallbackKey, "AES")
                     val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }
                         .onFailure { android.util.Log.w("TogetherCoordinator", "downloadAndDecryptPhoto failed for ${partnerPhoto.photoId}", it) }
@@ -1879,23 +1912,31 @@ class TogetherCoordinator(
                     if (downloaded != null) {
                         partnerBytes = downloaded
                         downloadedPartnerPhotoId = partnerPhoto.photoId
+                        downloadedPartnerContentSha256 = partnerPhoto.contentSha256.orEmpty()
                         partnerBitmap = null
+                        partnerRenderCacheKey = null
                     }
                 }
-                if (partnerBytes != null && partnerBitmap == null) {
-                    val filmPresets = runCatching {
-                        app.luminous.core.storage.SharedAssetLoader(appContext).loadSnapshot().filmPresets
-                    }.getOrDefault(emptyList())
-                    partnerBitmap = TogetherArtworkComposer.renderStyledBitmap(
-                        rawBytes = partnerBytes,
-                        metaJson = partnerPhoto.renderMeta,
-                        filmPresets = filmPresets,
-                    )
+                if (partnerBytes != null && (partnerBitmap == null || partnerRenderCacheKey != expectedKey)) {
+                    val rawBytesForRender = partnerBytes
+                    partnerBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val filmPresets = runCatching {
+                            app.luminous.core.storage.SharedAssetLoader(appContext).loadSnapshot().filmPresets
+                        }.getOrDefault(emptyList())
+                        TogetherArtworkComposer.renderStyledBitmap(
+                            rawBytes = rawBytesForRender,
+                            metaJson = partnerPhoto.renderMeta,
+                            filmPresets = filmPresets,
+                        )
+                    }
+                    partnerRenderCacheKey = expectedKey
                 }
             } else {
                 partnerBytes = null
                 partnerBitmap = null
                 downloadedPartnerPhotoId = null
+                downloadedPartnerContentSha256 = null
+                partnerRenderCacheKey = null
                 val existingManifest = TogetherArtworkComposer.manifestForSessionId(
                     ts.sessionId,
                     TogetherArtworkComposer.defaultRootDir(appContext),

@@ -245,7 +245,34 @@ final class TogetherCoordinator: ObservableObject {
     @Published private(set) var composedManifest: TogetherComposedManifest?
     @Published private(set) var lastArtworkRestoreToken: UUID = UUID()
     private var downloadedPartnerPhotoId: String?
+    private var downloadedPartnerContentSha256: String?
+    private var partnerRenderCacheKey: PartnerRenderCacheKey?
     private var isComposingSessionId: String?
+
+    private struct PartnerRenderCacheKey: Equatable {
+        let sessionId: String
+        let photoId: String
+        let contentSha256: String
+        let renderMetaHash: String
+        let filmProfileVersion: Int
+        let paperTemplateVersion: Int
+        let renderAlgorithmVersion: Int
+
+        static func make(sessionId: String, photo: SharedPhotoPayload) -> PartnerRenderCacheKey {
+            let meta = photo.renderMeta ?? ""
+            let metaDigest = SHA256.hash(data: Data(meta.utf8))
+            let metaHash = metaDigest.map { String(format: "%02x", $0) }.joined()
+            return PartnerRenderCacheKey(
+                sessionId: sessionId,
+                photoId: photo.photoId,
+                contentSha256: photo.contentSha256 ?? "",
+                renderMetaHash: metaHash,
+                filmProfileVersion: 2,
+                paperTemplateVersion: 2,
+                renderAlgorithmVersion: TogetherComposedManifest.currentComposerVersion
+            )
+        }
+    }
     private weak var attachedContainer: ModelContainer?
     private var attachedStorage: PhotoStorageService?
     @Published private(set) var sharedArtworks: [SharedArtworkPayload] = []
@@ -1537,23 +1564,31 @@ final class TogetherCoordinator: ObservableObject {
             }
         }
 
-        // Resolve my original photo bytes from pending/completed upload task, local Artwork, or server fallback.
-        var myData: Data?
-        if let myTask = syncTasks.first(where: { $0.sessionId == ts.sessionId }),
+        // Resolve shared upload bytes (A_shared) first so halfFrame/doubleExposure use identical inputs on both devices.
+        var myData: Data? = TogetherArtworkComposer.loadMySharedUpload(sessionId: ts.sessionId)
+        if myData == nil,
+           let myTask = syncTasks.first(where: { $0.sessionId == ts.sessionId }),
            let bytes = try? Data(contentsOf: URL(fileURLWithPath: myTask.localFilePath)) {
             myData = bytes
+            TogetherArtworkComposer.saveMySharedUpload(bytes, sessionId: ts.sessionId)
         }
         if myData == nil, let container = attachedContainer {
             let dayKey = ts.sessionDate
             let repo = ArtworkRepository(context: container.mainContext)
             if let art = try? repo.record(for: dayKey),
-               let bytes = try? await storage.image(named: art.originalName, thumbnail: false) {
-                myData = bytes
+               let rawBytes = try? await storage.image(named: art.originalName, thumbnail: false) {
+                let processed = SharedPhotoUploadProcessor.process(
+                    rawBytes,
+                    captureFormat: ts.confirmedCaptureFormat ?? ts.captureFormat
+                )
+                TogetherArtworkComposer.saveMySharedUpload(processed.jpegData, sessionId: ts.sessionId)
+                myData = processed.jpegData
             }
         }
         if myData == nil,
            let myMeta = sessionPhotos.first(where: { $0.uploaderUserId == myId && $0.downloadAllowed }),
            let downloadedMine = try? await photoSyncService.downloadAndDecryptPhoto(photo: myMeta, encryptionKey: fallbackKey) {
+            TogetherArtworkComposer.saveMySharedUpload(downloadedMine, sessionId: ts.sessionId)
             myData = downloadedMine
         }
         guard let myOriginalData = myData else {
@@ -1677,15 +1712,26 @@ final class TogetherCoordinator: ObservableObject {
             }
             if let myId {
                 if let partnerPhoto = photos.first(where: { $0.uploaderUserId != myId && $0.downloadAllowed }) {
-                    if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerPhotoData == nil || partnerDisplayData == nil),
+                    let expectedKey = PartnerRenderCacheKey.make(sessionId: ts.sessionId, photo: partnerPhoto)
+                    let needsDownload = downloadedPartnerPhotoId != partnerPhoto.photoId
+                        || downloadedPartnerContentSha256 != (partnerPhoto.contentSha256 ?? "")
+                        || partnerPhotoData == nil
+                    if needsDownload,
                        let downloaded = try? await photoSyncService.downloadAndDecryptPhoto(photo: partnerPhoto, encryptionKey: fallbackKey) {
                         self.partnerPhotoData = downloaded
                         self.downloadedPartnerPhotoId = partnerPhoto.photoId
-                        self.partnerDisplayData = await TogetherArtworkComposer.renderStyledFrame(
-                            rawData: downloaded,
+                        self.downloadedPartnerContentSha256 = partnerPhoto.contentSha256 ?? ""
+                        self.partnerRenderCacheKey = nil
+                    }
+                    if let rawPartner = self.partnerPhotoData,
+                       (self.partnerDisplayData == nil || self.partnerRenderCacheKey != expectedKey) {
+                        let rendered = await TogetherArtworkComposer.renderStyledFrame(
+                            rawData: rawPartner,
                             metaJSON: partnerPhoto.renderMeta,
                             processing: ImageProcessingService()
                         )
+                        self.partnerDisplayData = rendered
+                        self.partnerRenderCacheKey = expectedKey
                         if ts.revealStatus?.ready == true,
                            Self.modeFromWire(ts.confirmedCaptureFormat ?? ts.captureFormat) == .samePrompt,
                            let ev = eventTracker.evaluateArtworkReady(
@@ -1701,6 +1747,8 @@ final class TogetherCoordinator: ObservableObject {
                     self.partnerPhotoData = nil
                     self.partnerDisplayData = nil
                     self.downloadedPartnerPhotoId = nil
+                    self.downloadedPartnerContentSha256 = nil
+                    self.partnerRenderCacheKey = nil
                     if let existingManifest = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
                         var restoredArtwork = false
                         let wasComposedFormat = TogetherCaptureMode.parse(existingManifest.captureFormat)?.isComposedFormat == true

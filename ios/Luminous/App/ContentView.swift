@@ -556,7 +556,7 @@ private struct InspirationScreen: View {
             })?.downloadAllowed == true
             guard snapshot.isRevealed,
                   partnerAllowed,
-                  let pData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData else {
+                  let pData = togetherCoordinator.partnerDisplayData else {
                 return nil
             }
             return UIImage(data: pData)
@@ -1018,7 +1018,7 @@ private struct InspirationScreen: View {
                     )
                     .padding(.top, 4)
                     if snapshot.isRevealed,
-                       let partnerData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData,
+                       let partnerData = togetherCoordinator.partnerDisplayData,
                        let partnerImage = UIImage(data: partnerData) {
                         AdaptiveRevealedPhotoView(
                             image: partnerImage,

@@ -317,15 +317,11 @@ fun HomeScreen(
                 val isPartnerRevealed = progressSnapshot?.isRevealed == true && partnerAllowed
                 val partnerBitmap = remember(
                     togetherState?.partnerDisplayBitmap,
-                    togetherState?.partnerPhotoBytes,
                     isSamePromptTogether,
                     isPartnerRevealed,
                 ) {
                     if (!isSamePromptTogether || !isPartnerRevealed) null
                     else togetherState?.partnerDisplayBitmap
-                        ?: togetherState?.partnerPhotoBytes?.let { bytes ->
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        }
                 }
                 RevealedStage(
                     dailyPrompt = state.dailyPrompt,
@@ -578,12 +574,9 @@ fun HomeScreen(
                             )
                             val isComposedMode = (app.luminous.core.together.TogetherCaptureMode.resolve(ts.confirmedCaptureFormat, ts.captureFormat)?.isComposedFormat == true) &&
                                 togetherState.composedManifest?.dayKey == ts.sessionDate
-                            val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
+                            val partnerBitmap = remember(togetherState.partnerDisplayBitmap, isComposedMode, snapshot.isRevealed) {
                                 if (isComposedMode || !snapshot.isRevealed) null
                                 else togetherState.partnerDisplayBitmap?.asImageBitmap()
-                                    ?: togetherState.partnerPhotoBytes?.let { bytes ->
-                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                    }
                             }
                             if (partnerBitmap != null) {
                                 AdaptiveArtworkView(
