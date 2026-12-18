@@ -777,8 +777,7 @@ private struct AppearanceSettingsScreen: View {
             VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
                 EditorialPageHeader(
                     eyebrow: "LUMINOUS / APPEARANCE",
-                    title: "外观与布局",
-                    subtitle: "选择你喜欢的方式，观看每一天。"
+                    title: "外观"
                 )
 
                 VStack(alignment: .leading, spacing: LuminousSpacing.medium) {

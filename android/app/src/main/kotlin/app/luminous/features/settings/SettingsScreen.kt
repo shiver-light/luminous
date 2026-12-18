@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.BuildConfig
@@ -132,12 +134,17 @@ fun SettingsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { prologueCoordinator.presentPreview() }
+                        .semantics { contentDescription = "预览序言" }
                         .padding(vertical = 4.dp),
                 )
-                LuminousSwitch(
-                    checked = prologueEnabled,
-                    onCheckedChange = { prologueCoordinator.setEnabled(it) },
-                )
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.semantics { contentDescription = "每日启动展示序言" },
+                ) {
+                    LuminousSwitch(
+                        checked = prologueEnabled,
+                        onCheckedChange = { prologueCoordinator.setEnabled(it) },
+                    )
+                }
             }
         }
 

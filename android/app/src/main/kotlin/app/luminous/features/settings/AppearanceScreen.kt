@@ -66,13 +66,7 @@ fun AppearanceScreen(
         Spacer(modifier = Modifier.height(LuminousSpacing.small))
         Text(text = "LUMINOUS / APPEARANCE", style = LuminousTypography.eyebrow, color = colors.muted)
         Spacer(modifier = Modifier.height(LuminousSpacing.unit))
-        Text(text = "外观与布局", style = LuminousTypography.pageTitle, color = colors.ink)
-        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
-        Text(
-            text = "选择你喜欢的方式，观看每一天。",
-            style = LuminousTypography.supporting,
-            color = colors.muted,
-        )
+        Text(text = "外观", style = LuminousTypography.pageTitle, color = colors.ink)
 
         Spacer(modifier = Modifier.height(LuminousSpacing.large))
 
