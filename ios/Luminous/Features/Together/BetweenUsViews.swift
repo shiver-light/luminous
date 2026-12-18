@@ -210,35 +210,33 @@ struct BetweenUsEntryView: View {
             }
             .frame(maxWidth: .infinity)
 
-            Divider()
-
-            HStack {
-                Text("共同作品")
-                Spacer()
-                Text("\(coordinator.sharedArtworks.count) 幅")
-                    .foregroundStyle(.secondary)
-            }
-
-            if let session = coordinator.currentSession {
-                HStack {
-                    Text("今日共同命题")
-                    Spacer()
-                    Text(session.promptTitle)
-                        .foregroundStyle(.secondary)
+            EditorialSettingsSection(number: "01", englishTitle: "PARTNER", accessibilityTitle: "拍摄伙伴") {
+                SettingsValueRow(title: "伙伴", value: coordinator.partnerDisplayInitial)
+                if let pairedAt = coordinator.pairingStatus?.pairedAt {
+                    SettingsDivider()
+                    SettingsValueRow(title: "建立关系", value: String(pairedAt.prefix(10)))
                 }
             }
 
-            Divider()
+            EditorialSettingsSection(number: "02", englishTitle: "TOGETHER", accessibilityTitle: "共同摄影") {
+                SettingsValueRow(title: "共同作品", value: "\(coordinator.sharedArtworks.count) 幅")
+                if let session = coordinator.currentSession {
+                    SettingsDivider()
+                    SettingsValueRow(title: "今日共同命题", value: session.promptTitle)
+                }
+            }
 
-            VStack(alignment: .leading, spacing: 10) {
-                Toggle("摄影提醒", isOn: Binding(
-                    get: { coordinator.privacySettings.sharedReminderEnabled },
-                    set: { enabled in
-                        Task { await coordinator.toggleSharedReminder(enabled) }
-                    }
-                ))
+            EditorialSettingsSection(number: "03", englishTitle: "SHARING", accessibilityTitle: "共享信息与推送") {
+                NavigationLink {
+                    SharedPrivacySettingsView(coordinator: coordinator)
+                } label: {
+                    SettingsNavigationRow(title: "共享信息与隐私", symbol: "chevron.right")
+                }
+                .buttonStyle(.plain)
+
                 let pushManager = PushNotificationManager.shared
                 if pushManager.authorizationStatus == .denied {
+                    SettingsDivider()
                     HStack {
                         Text("系统通知权限未开启")
                             .font(.system(size: 12))
@@ -249,7 +247,9 @@ struct BetweenUsEntryView: View {
                         }
                         .font(.system(size: 12, weight: .medium))
                     }
+                    .padding(.vertical, 8)
                 } else if coordinator.privacySettings.sharedReminderEnabled {
+                    SettingsDivider()
                     HStack {
                         Text("推送状态：\(pushManager.registrationState.summaryText)")
                             .font(.system(size: 12))
@@ -262,15 +262,9 @@ struct BetweenUsEntryView: View {
                             .font(.system(size: 12, weight: .medium))
                         }
                     }
+                    .padding(.vertical, 8)
                 }
             }
-
-            Divider()
-
-            NavigationLink("共享信息与隐私") {
-                SharedPrivacySettingsView(coordinator: coordinator)
-            }
-            .frame(minHeight: 44)
 
             if let err = coordinator.errorMessage {
                 Text(err)
@@ -278,11 +272,16 @@ struct BetweenUsEntryView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Button("解除绑定", role: .destructive) {
+            Button {
                 showingUnpairConfirm = true
+            } label: {
+                Text("解除拍摄关系")
+                    .font(.body)
+                    .foregroundStyle(LuminousTheme.danger.opacity(0.85))
+                    .frame(maxWidth: .infinity, minHeight: 48)
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.top, 16)
+            .buttonStyle(.plain)
+            .padding(.top, 12)
         }
     }
 

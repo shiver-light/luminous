@@ -337,41 +337,26 @@ private fun PartnerDetailContent(
     if (!pairedAt.isNullOrBlank()) {
         Text("Since ${pairedAt.take(10)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    HorizontalDivider()
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("共同影集")
-        Text("$artworkCount 幅", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    app.luminous.designsystem.LuminousSectionHeader(number = "01", englishTitle = "PARTNER", accessibilityTitle = "拍摄伙伴")
+    app.luminous.designsystem.LuminousSettingsRow(title = "伙伴", trailingValue = partnerInitial)
+    if (!pairedAt.isNullOrBlank()) {
+        app.luminous.designsystem.LuminousDivider(subtle = true)
+        app.luminous.designsystem.LuminousSettingsRow(title = "建立关系", trailingValue = pairedAt.take(10))
     }
-    HorizontalDivider()
+
+    Spacer(Modifier.height(16.dp))
+    app.luminous.designsystem.LuminousSectionHeader(number = "02", englishTitle = "TOGETHER", accessibilityTitle = "共同摄影")
+    app.luminous.designsystem.LuminousSettingsRow(title = "共同影集", trailingValue = "$artworkCount 幅")
+
+    Spacer(Modifier.height(16.dp))
+    app.luminous.designsystem.LuminousSectionHeader(number = "03", englishTitle = "SHARING", accessibilityTitle = "共享信息与推送")
+    app.luminous.designsystem.LuminousSettingsRow(
+        title = "共享信息与隐私",
+        onClick = onOpenSharedPrivacy,
+    )
+
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { _ ->
-        onToggleReminder(true)
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("摄影提醒", fontSize = 15.sp)
-        Switch(
-            checked = reminderEnabled,
-            onCheckedChange = { enabled ->
-                if (enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(
-                        context,
-                        android.Manifest.permission.POST_NOTIFICATIONS,
-                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                ) {
-                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    onToggleReminder(enabled)
-                }
-            },
-        )
-    }
     val pushPermGranted by app.luminous.core.together.PushNotificationManager.permissionGranted.collectAsState()
     val pushRegState by app.luminous.core.together.PushNotificationManager.registrationState.collectAsState()
     if (!pushPermGranted) {
@@ -399,22 +384,15 @@ private fun PartnerDetailContent(
             }
         }
     }
-    HorizontalDivider()
-    TextButton(
-        onClick = onOpenSharedPrivacy,
-        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("共享信息与隐私")
-            Text("›")
-        }
-    }
     if (!errorMessage.isNullOrBlank()) {
         Text(errorMessage, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Spacer(Modifier.height(12.dp))
-    TextButton(onClick = onRequestUnpair, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-        Text("解除绑定", color = MaterialTheme.colorScheme.error)
+    Spacer(Modifier.height(16.dp))
+    TextButton(
+        onClick = onRequestUnpair,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+    ) {
+        Text("解除拍摄关系", color = app.luminous.designsystem.LuminousTheme.colors.danger.copy(alpha = 0.85f))
     }
 }
 
