@@ -146,12 +146,12 @@ class SharedAlbumService(
         ).value.data
     }
 
-    suspend fun registerFcmToken(pushToken: String, environment: String = "production"): PushTokenStatusPayload {
+    suspend fun registerJPushToken(pushToken: String, environment: String = "production"): PushTokenStatusPayload {
         val token = requireAccessToken()
         val body = json.encodeToString(
             RegisterPushTokenBody(
                 platform = "android",
-                provider = "fcm",
+                provider = "jpush",
                 pushToken = pushToken,
                 environment = environment,
             ),
@@ -160,6 +160,9 @@ class SharedAlbumService(
             ApiEndpoint(path = "/api/v1/push/register-token", method = HttpMethod.POST, bodyJson = body, bearerToken = token),
         ).value.data
     }
+
+    suspend fun registerFcmToken(pushToken: String, environment: String = "production"): PushTokenStatusPayload =
+        registerJPushToken(pushToken, environment)
 
     suspend fun disablePushToken(): PushTokenStatusPayload {
         val token = requireAccessToken()

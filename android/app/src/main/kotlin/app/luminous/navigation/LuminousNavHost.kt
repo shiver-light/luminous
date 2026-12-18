@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,41 @@ fun LuminousNavHost(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRouteString = backStackEntry?.destination?.route
     val isCamera = currentRouteString == LuminousRoute.Camera.route
+
+    val pendingPushRoute by app.luminous.core.together.PushNotificationManager.pendingRoute.collectAsState()
+    LaunchedEffect(pendingPushRoute) {
+        val route = pendingPushRoute ?: return@LaunchedEffect
+        val st = container.togetherCoordinator.uiState.value
+        when (route) {
+            is app.luminous.core.together.AndroidPushRoute.Partner -> {
+                if (route.pairingId == null || route.pairingId == st.pairingStatus?.pairingId) {
+                    navController.navigate(LuminousRoute.BetweenUs.route) { launchSingleTop = true }
+                } else {
+                    navController.navigate(LuminousRoute.Home.route) { launchSingleTop = true }
+                }
+            }
+            is app.luminous.core.together.AndroidPushRoute.Prompt,
+            is app.luminous.core.together.AndroidPushRoute.PromptSelect,
+            is app.luminous.core.together.AndroidPushRoute.Home, -> {
+                navController.navigate(LuminousRoute.Home.route) { launchSingleTop = true }
+            }
+            is app.luminous.core.together.AndroidPushRoute.Artwork -> {
+                if (!route.dayKey.isNullOrBlank()) {
+                    navController.navigate(LuminousRoute.PhotoDetail.routeFor(route.dayKey)) { launchSingleTop = true }
+                } else {
+                    navController.navigate(LuminousRoute.Journal.route) { launchSingleTop = true }
+                }
+            }
+            is app.luminous.core.together.AndroidPushRoute.Letter -> {
+                if (!route.dayKey.isNullOrBlank()) {
+                    navController.navigate(LuminousRoute.PhotoDetail.routeFor(route.dayKey)) { launchSingleTop = true }
+                } else {
+                    navController.navigate(LuminousRoute.Journal.route) { launchSingleTop = true }
+                }
+            }
+        }
+        app.luminous.core.together.PushNotificationManager.consumePendingRoute()
+    }
 
     LaunchedEffect(isCamera) {
         onCameraRouteChanged(isCamera)

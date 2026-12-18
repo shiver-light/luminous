@@ -8,6 +8,13 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val localProperties = Properties().apply {
+    val propFile = rootProject.file("local.properties")
+    if (propFile.isFile) {
+        propFile.inputStream().use { load(it) }
+    }
+}
+
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
     if (propFile.isFile) {
@@ -26,6 +33,29 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+
+        val jpushAppKey = localProperties.getProperty("JPUSH_APP_KEY")
+            ?: keystoreProperties.getProperty("JPUSH_APP_KEY")
+            ?: System.getenv("JPUSH_APP_KEY")
+            ?: ""
+        val jpushChannel = localProperties.getProperty("JPUSH_CHANNEL")
+            ?: keystoreProperties.getProperty("JPUSH_CHANNEL")
+            ?: System.getenv("JPUSH_CHANNEL")
+            ?: "developer-default"
+        val honorAppId = localProperties.getProperty("HONOR_APP_ID")
+            ?: keystoreProperties.getProperty("HONOR_APP_ID")
+            ?: System.getenv("HONOR_APP_ID")
+            ?: ""
+
+        manifestPlaceholders["JPUSH_PKGNAME"] = applicationId ?: "app.luminous.dev"
+        manifestPlaceholders["JPUSH_APPKEY"] = jpushAppKey
+        manifestPlaceholders["JPUSH_CHANNEL"] = jpushChannel
+        if (honorAppId.isNotBlank()) {
+            manifestPlaceholders["HONOR_APPID"] = honorAppId
+        }
+        buildConfigField("String", "JPUSH_APP_KEY", "\"$jpushAppKey\"")
+        buildConfigField("String", "JPUSH_CHANNEL", "\"$jpushChannel\"")
+        buildConfigField("String", "HONOR_APP_ID", "\"$honorAppId\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -116,6 +146,7 @@ tasks.configureEach {
 }
 
 dependencies {
+    implementation("cn.jiguang.sdk:jpush:5.9.2")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

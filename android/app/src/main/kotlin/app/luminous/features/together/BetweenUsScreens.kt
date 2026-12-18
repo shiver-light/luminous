@@ -343,13 +343,61 @@ private fun PartnerDetailContent(
         Text("$artworkCount 幅", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        onToggleReminder(true)
+    }
     Row(
         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("摄影提醒", fontSize = 15.sp)
-        Switch(checked = reminderEnabled, onCheckedChange = onToggleReminder)
+        Switch(
+            checked = reminderEnabled,
+            onCheckedChange = { enabled ->
+                if (enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        context,
+                        android.Manifest.permission.POST_NOTIFICATIONS,
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    onToggleReminder(enabled)
+                }
+            },
+        )
+    }
+    val pushPermGranted by app.luminous.core.together.PushNotificationManager.permissionGranted.collectAsState()
+    val pushRegState by app.luminous.core.together.PushNotificationManager.registrationState.collectAsState()
+    if (!pushPermGranted) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("系统通知权限未开启", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { app.luminous.core.together.PushNotificationManager.openSystemNotificationSettings(context) }) {
+                Text("去设置", fontSize = 12.sp)
+            }
+        }
+    } else if (reminderEnabled) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("推送状态：${pushRegState.summaryText()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (pushRegState is app.luminous.core.together.AndroidPushRegState.Failed) {
+                TextButton(onClick = { scope.launch { app.luminous.core.together.PushNotificationManager.syncRegistrationIfEnabled(context, force = true) } }) {
+                    Text("重试", fontSize = 12.sp)
+                }
+            }
+        }
     }
     HorizontalDivider()
     TextButton(

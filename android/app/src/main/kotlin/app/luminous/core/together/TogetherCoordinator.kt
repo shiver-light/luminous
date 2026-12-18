@@ -366,6 +366,7 @@ class TogetherCoordinator(
         if (events.isEmpty()) return
         synchronized(bannerQueue) {
             for (event in events) {
+                if (PushNotificationManager.hasConsumedEvent(appContext, event.dedupeKey)) continue
                 if (event.type is PartnerEventType.ArtworkReady) {
                     bannerQueue.removeAll { it.type is PartnerEventType.PartnerCaptured }
                     val active = _uiState.value.activePartnerBanner
@@ -376,6 +377,7 @@ class TogetherCoordinator(
                 }
                 if (_uiState.value.activePartnerBanner?.dedupeKey == event.dedupeKey) continue
                 if (bannerQueue.any { it.dedupeKey == event.dedupeKey }) continue
+                PushNotificationManager.markEventConsumed(appContext, event.dedupeKey)
                 bannerQueue.addLast(event)
             }
             presentNextBannerIfIdleLocked()
@@ -408,6 +410,7 @@ class TogetherCoordinator(
     }
 
     init {
+        PushNotificationManager.bind(this, identityManager, albumService)
         registerNetworkCallback()
         coordinatorScope.launch {
             val st = _uiState.value
@@ -1210,24 +1213,36 @@ class TogetherCoordinator(
     }
 
     suspend fun toggleSharedReminder(enabled: Boolean, fcmToken: String? = null) {
-        val next = _uiState.value.privacySettings.copy(sharedReminderEnabled = enabled)
-        savePrivacySettings(next)
-        if (identityManager.currentSession() == null) return
-        if (enabled && !fcmToken.isNullOrBlank()) {
-            runCatching {
-                identityManager.validAccessToken()
-                albumService.registerFcmToken(fcmToken)
+        if (enabled) {
+            PushNotificationManager.grantPrivacyAndInit(appContext)
+            val granted = PushNotificationManager.refreshPermissionStatus(appContext)
+            val next = _uiState.value.privacySettings.copy(sharedReminderEnabled = granted)
+            savePrivacySettings(next)
+            if (!granted) {
+                _uiState.update { it.copy(errorMessage = "系统通知权限未开启，请在系统设置中允许通知。") }
+                return
             }
-        } else if (!enabled) {
-            runCatching {
-                identityManager.validAccessToken()
-                albumService.disablePushToken()
+            if (!fcmToken.isNullOrBlank()) {
+                PushNotificationManager.onRegistrationIdReceived(appContext, fcmToken)
+            } else {
+                PushNotificationManager.syncRegistrationIfEnabled(appContext, force = true)
             }
+            val regState = PushNotificationManager.registrationState.value
+            if (regState is app.luminous.core.together.AndroidPushRegState.Failed) {
+                _uiState.update { it.copy(errorMessage = "推送注册失败：${regState.reason}") }
+            } else {
+                _uiState.update { it.copy(errorMessage = null) }
+            }
+        } else {
+            val next = _uiState.value.privacySettings.copy(sharedReminderEnabled = false)
+            savePrivacySettings(next)
+            PushNotificationManager.disableRemoteRegistration(appContext)
         }
     }
 
     suspend fun refreshOnForeground() {
         if (identityManager.currentSession() == null) return
+        PushNotificationManager.syncRegistrationIfEnabled(appContext)
         refreshAll()
     }
 

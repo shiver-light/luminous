@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -232,6 +233,46 @@ fun PairingDebugScreen(onBack: () -> Unit) {
         message?.let {
             Spacer(modifier = Modifier.height(16.dp))
             Text(text = it, style = LuminousTypography.caption, color = colors.muted)
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+        val pushPerm by app.luminous.core.together.PushNotificationManager.permissionGranted.collectAsState()
+        val pushReg by app.luminous.core.together.PushNotificationManager.registrationState.collectAsState()
+        val pushLastReg by app.luminous.core.together.PushNotificationManager.lastRegisteredAt.collectAsState()
+        val pushLastErr by app.luminous.core.together.PushNotificationManager.lastFailureReason.collectAsState()
+        val pushLastEvent by app.luminous.core.together.PushNotificationManager.lastEventType.collectAsState()
+        val pushLastEventAt by app.luminous.core.together.PushNotificationManager.lastEventAt.collectAsState()
+        val togetherState by app.luminous.app.LuminousAppContainer(context.applicationContext).togetherCoordinator.uiState.collectAsState()
+        val timeFormatter = remember { java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()) }
+
+        LuminousSectionHeader(number = "03", englishTitle = "PUSH DIAGNOSTICS")
+        Spacer(modifier = Modifier.height(LuminousSpacing.compact))
+        PairingInfoRow("Platform / Provider", "android / jpush")
+        PairingInfoRow("API Env", app.luminous.BuildConfig.API_ENV)
+        PairingInfoRow("JPush AppKey", if (app.luminous.BuildConfig.JPUSH_APP_KEY.isBlank()) "未配置" else "已配置")
+        PairingInfoRow("通知权限", if (pushPerm) "已授权" else "未授权")
+        PairingInfoRow("共同提醒", if (togetherState.privacySettings.sharedReminderEnabled) "ON" else "OFF")
+        PairingInfoRow("Reg ID", app.luminous.core.together.PushNotificationManager.maskedTokenSummary())
+        PairingInfoRow("服务端注册", pushReg.summaryText())
+        pushLastReg?.let { PairingInfoRow("最近注册", timeFormatter.format(java.util.Date(it))) }
+        pushLastErr?.let { PairingInfoRow("最近失败", it) }
+        pushLastEvent?.let { PairingInfoRow("最近事件", it) }
+        pushLastEventAt?.let { PairingInfoRow("事件时间", timeFormatter.format(java.util.Date(it))) }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DebugActionChip("重新注册设备", primary = true, enabled = !isBusy, Modifier.weight(1f)) {
+                scope.launch {
+                    app.luminous.core.together.PushNotificationManager.grantPrivacyAndInit(context)
+                    app.luminous.core.together.PushNotificationManager.syncRegistrationIfEnabled(context, force = true)
+                }
+            }
+            DebugActionChip("刷新推送状态", primary = false, enabled = !isBusy, Modifier.weight(1f)) {
+                scope.launch {
+                    app.luminous.core.together.PushNotificationManager.refreshPermissionStatus(context)
+                    app.luminous.core.together.PushNotificationManager.syncRegistrationIfEnabled(context, force = false)
+                }
+            }
         }
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
     }

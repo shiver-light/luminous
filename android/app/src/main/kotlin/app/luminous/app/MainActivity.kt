@@ -1,5 +1,6 @@
 package app.luminous.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import app.luminous.core.storage.UserSettings
+import app.luminous.core.together.PushNotificationManager
 import app.luminous.designsystem.LuminousAppearance
 import app.luminous.designsystem.LuminousTheme
 import app.luminous.features.prologue.PrologueDisplayState
@@ -34,12 +36,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        PushNotificationManager.setAppForeground(true)
         container.togetherCoordinator.setAppForeground(true)
     }
 
     override fun onStop() {
         super.onStop()
+        PushNotificationManager.setAppForeground(false)
         container.togetherCoordinator.setAppForeground(false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(PushNotificationManager.EXTRA_PUSH_EXTRAS)?.let { extras ->
+            PushNotificationManager.handleNotificationOpened(applicationContext, extras)
+        }
     }
 
     override fun onResume() {
@@ -51,6 +63,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        intent?.getStringExtra(PushNotificationManager.EXTRA_PUSH_EXTRAS)?.let { extras ->
+            PushNotificationManager.handleNotificationOpened(applicationContext, extras)
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
