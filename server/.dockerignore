@@ -2,6 +2,11 @@
 .DS_Store
 *.log
 *.tmp
+*.p8
+*.pem
+.env
+.env.*
+push_info/
 bin/
 dist/
 coverage.out

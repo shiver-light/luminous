@@ -23,8 +23,15 @@ local.properties
 *.keystore
 *.jks
 *.p12
+*.p8
+*.pem
 *.mobileprovision
 keystore.properties
+push_info/
+memory.md
+.env
+.env.*
+!.env.example
 
 # Generated shared resource copies
 android/app/src/main/assets/shared/
