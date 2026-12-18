@@ -3,7 +3,11 @@ package app.luminous.features.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -22,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -520,12 +527,118 @@ fun PaperSettingsScreen(
                 )
             },
         )
+        if (state.settings.autoPaperEnabled) {
+            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+            LuminousSectionHeader(number = "02", englishTitle = "TEMPLATE", accessibilityTitle = "相纸模板")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                app.luminous.core.imaging.AutoPaperTemplateId.entries.forEach { tpl ->
+                    val isSelected = state.settings.autoPaperTemplateId == tpl.id
+                    val zhName = when (tpl) {
+                        app.luminous.core.imaging.AutoPaperTemplateId.CLASSIC -> "经典"
+                        app.luminous.core.imaging.AutoPaperTemplateId.MINIMAL -> "极简"
+                        app.luminous.core.imaging.AutoPaperTemplateId.GALLERY -> "画廊"
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { viewModel.setAutoPaperTemplateId(tpl.id) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AutoPaperMiniPreviewCard(template = tpl, isSelected = isSelected)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = tpl.title,
+                                style = LuminousTypography.supporting,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = zhName,
+                                style = LuminousTypography.caption,
+                                color = colors.muted,
+                            )
+                        }
+                    }
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(LuminousSpacing.medium))
         Text(
             text = "拍立得与半格摄影保留原生相纸。\n已拍摄的作品不受影响。",
             style = LuminousTypography.caption,
             color = colors.muted,
         )
+    }
+}
+
+@Composable
+private fun AutoPaperMiniPreviewCard(
+    template: app.luminous.core.imaging.AutoPaperTemplateId,
+    isSelected: Boolean,
+) {
+    val colors = LuminousTheme.colors
+    val topRatio: Float
+    val sideRatio: Float
+    val bottomRatio: Float
+    val paperColor: Color
+    when (template) {
+        app.luminous.core.imaging.AutoPaperTemplateId.CLASSIC -> {
+            topRatio = 0.04f
+            sideRatio = 0.04f
+            bottomRatio = 0.14f
+            paperColor = Color(0xFFF7F4ED)
+        }
+        app.luminous.core.imaging.AutoPaperTemplateId.MINIMAL -> {
+            topRatio = 0.025f
+            sideRatio = 0.025f
+            bottomRatio = 0.025f
+            paperColor = Color(0xFFF9F8F3)
+        }
+        app.luminous.core.imaging.AutoPaperTemplateId.GALLERY -> {
+            topRatio = 0.08f
+            sideRatio = 0.08f
+            bottomRatio = 0.10f
+            paperColor = Color(0xFFFAF9F5)
+        }
+    }
+    val baseEdge = 76f
+    val topPad = maxOf(2f, baseEdge * topRatio * 1.45f).dp
+    val sidePad = maxOf(2f, baseEdge * sideRatio * 1.45f).dp
+    val bottomPad = maxOf(2f, baseEdge * bottomRatio * 1.45f).dp
+
+    Box(
+        modifier = Modifier.height(106.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .background(paperColor)
+                .border(
+                    width = if (isSelected) 1.5.dp else 0.6.dp,
+                    color = if (isSelected) colors.forest else colors.divider.copy(alpha = 0.75f),
+                )
+                .padding(start = sidePad, end = sidePad, top = topPad, bottom = bottomPad),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(62.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFB8C4BA),
+                                Color(0xFFD9D1BF),
+                                Color(0xFF70806E),
+                            ),
+                        ),
+                    ),
+            )
+        }
     }
 }
 

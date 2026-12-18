@@ -1239,31 +1239,31 @@ struct PaperSettingsView: View {
 
                 if autoPaperEnabled {
                     EditorialSettingsSection(number: "02", englishTitle: "TEMPLATE", accessibilityTitle: "相纸模板") {
-                        HStack(spacing: 12) {
+                        HStack(alignment: .top, spacing: 12) {
                             ForEach(AutoPaperTemplateID.allCases) { tpl in
                                 let isSelected = autoPaperTemplateId == tpl.rawValue
                                 Button {
                                     autoPaperTemplateId = tpl.rawValue
                                 } label: {
-                                    VStack(spacing: 4) {
-                                        Text(tpl.title)
-                                            .font(.subheadline)
-                                            .foregroundStyle(LuminousTheme.ink)
-                                        Text(tpl.subtitle)
-                                            .font(.caption)
-                                            .foregroundStyle(LuminousTheme.muted)
+                                    VStack(spacing: 8) {
+                                        AutoPaperMiniPreview(template: tpl, isSelected: isSelected)
+                                        VStack(spacing: 2) {
+                                            Text(tpl.title)
+                                                .font(.subheadline.weight(isSelected ? .medium : .regular))
+                                                .foregroundStyle(LuminousTheme.ink)
+                                            Text(paperChineseName(tpl))
+                                                .font(.caption)
+                                                .foregroundStyle(LuminousTheme.muted)
+                                        }
                                     }
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .strokeBorder(isSelected ? LuminousTheme.forest : LuminousTheme.divider, lineWidth: isSelected ? 1.5 : 0.7)
-                                    )
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("\(tpl.title)，\(paperChineseName(tpl))")
+                                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                             }
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 8)
                     }
                 }
 
@@ -1278,6 +1278,69 @@ struct PaperSettingsView: View {
         }
         .background(LuminousTheme.paper.ignoresSafeArea())
         .editorialNavigationBarHidden()
+    }
+
+    private func paperChineseName(_ tpl: AutoPaperTemplateID) -> String {
+        switch tpl {
+        case .classic: "经典"
+        case .minimal: "极简"
+        case .gallery: "画廊"
+        }
+    }
+}
+
+private struct AutoPaperMiniPreview: View {
+    let template: AutoPaperTemplateID
+    let isSelected: Bool
+
+    private var ratios: (top: CGFloat, side: CGFloat, bottom: CGFloat, hex: String) {
+        switch template {
+        case .classic: (0.04, 0.04, 0.14, "#F7F4ED")
+        case .minimal: (0.025, 0.025, 0.025, "#F9F8F3")
+        case .gallery: (0.08, 0.08, 0.10, "#FAF9F5")
+        }
+    }
+
+    var body: some View {
+        let r = ratios
+        let baseEdge: CGFloat = 76
+        let topPad = max(2, baseEdge * r.top * 1.45)
+        let sidePad = max(2, baseEdge * r.side * 1.45)
+        let bottomPad = max(2, baseEdge * r.bottom * 1.45)
+        let paperColor = Color.themeHex(r.hex) ?? Color(red: 0.97, green: 0.96, blue: 0.93)
+
+        ZStack {
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.72, green: 0.77, blue: 0.73),
+                        Color(red: 0.85, green: 0.82, blue: 0.75),
+                        Color(red: 0.44, green: 0.50, blue: 0.43)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .aspectRatio(1.0, contentMode: .fit)
+                .overlay(alignment: .bottomLeading) {
+                    Circle()
+                        .fill(Color(red: 0.95, green: 0.91, blue: 0.80).opacity(0.65))
+                        .frame(width: 14, height: 14)
+                        .offset(x: 10, y: -22)
+                }
+            }
+            .padding(.top, topPad)
+            .padding(.horizontal, sidePad)
+            .padding(.bottom, bottomPad)
+            .background(paperColor)
+            .overlay(
+                Rectangle()
+                    .strokeBorder(
+                        isSelected ? LuminousTheme.forest : LuminousTheme.divider.opacity(0.75),
+                        lineWidth: isSelected ? 1.5 : 0.6
+                    )
+            )
+        }
+        .frame(height: 106, alignment: .center)
     }
 }
 
