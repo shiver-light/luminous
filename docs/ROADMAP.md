@@ -594,4 +594,13 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 统一双端 `TogetherCoordinator` 轮询策略（`invitationPending` `4s`、等待选题 `4s`、拍摄中 `8s`、上传同步 `10s`、完成后 `30s`、已绑定周期校验 `pairing/status`、后台暂停、回前台及断网恢复立即刷新）。
 - [x] 实现跨平台 `PartnerEventTracker` 状态差异事件识别、去重、本人操作屏蔽与 `PartnerEventTrackerTest` 单元测试。
 - [x] 实现全局应用内通知 Banner（iOS 透传 `UIWindow` `PassthroughPartnerBannerHost` / Android 根级 `GlobalPartnerBannerOverlay`），覆盖首页、相机、日历、设置与 Partner 面板，支持 3s 自动消失与上滑关闭。
-- [ ] 第二阶段：接入 APNs（iOS）与 FCM/厂商推送（Android）以及服务端持久化事件补偿。
+- [x] 第二阶段：接入 iOS 原生 APNs、Android 极光推送（JPush）及 Go 服务端 `push_outbox` 异步推送分发，详见下节。
+
+## 36. BETWEEN US · 第二阶段 iOS APNs + Android 极光推送 + Go 服务端事件通知
+
+- [x] 安全隔离 `push_info/` 与 `.p8` 私钥（加入 `.gitignore` 与 `server/.dockerignore`），扩展 `deploy/.env.prod.example` 与 `deploy/compose.prod.yaml` 只读挂载 `/run/secrets`。
+- [x] 新增迁移 `000015_push_outbox_and_tokens`，扩展 `device_push_tokens` 状态字段并建立 `push_outbox` 异步重试队列；实现 Go `APNsProvider`（HTTP/2 + ES256 JWT 缓存刷新）、`JPushProvider`（定向 `registration_id`）、`push.Service` 与 `push.Worker`（5s/15s/60s/300s 退避、无效 Token 自动禁用、解绑取消旧事件），并注入 `pairing`、`session`、`photosync`、`album` 与 `./luminous push test` CLI。
+- [x] iOS 接入 `LuminousAppDelegate` + `UNUserNotificationCenterDelegate` + `PushNotificationManager`（运行时识别 `embedded.mobileprovision` `aps-environment`、前台 `willPresent` 抑制系统通知防重复、冷/热启动跳转与设置状态反馈）。
+- [x] Android 接入极光推送 `cn.jiguang.sdk:jpush:5.9.2`（`LuminousApplication`、`LuminousJPushReceiver`、`JCollectionAuth.setAuth` 隐私合规初始化、`POST_NOTIFICATIONS` 权限、`luminous_partner` 通知渠道、ProGuard 规则、冷/热启动跳转与前台去重）。
+- [x] 补充双端 Debug Push Diagnostics、`docs/PUSH_NOTIFICATION.md` 与 `docs/PUSH_DEPLOYMENT.md`。
+- [ ] 腾讯云实库迁移部署与 iOS TestFlight / Android Release（含荣耀厂商通道）双机交叉真机推送验收待人工配置凭据后完成。
