@@ -87,6 +87,15 @@ android {
 
     buildTypes {
         debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            val jpushAppKeyDebug = localProperties.getProperty("JPUSH_APP_KEY_DEBUG")
+                ?: keystoreProperties.getProperty("JPUSH_APP_KEY_DEBUG")
+                ?: System.getenv("JPUSH_APP_KEY_DEBUG")
+                ?: ""
+            manifestPlaceholders["JPUSH_PKGNAME"] = "app.luminous.dev.debug"
+            manifestPlaceholders["JPUSH_APPKEY"] = jpushAppKeyDebug
+            buildConfigField("String", "JPUSH_APP_KEY", "\"$jpushAppKeyDebug\"")
             buildConfigField("String", "API_ENV", "\"staging\"")
         }
         create("staging") {
