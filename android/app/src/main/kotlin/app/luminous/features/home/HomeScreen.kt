@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -444,6 +446,16 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (assignment != null && ts != null) {
+                            val promptPresentation = app.luminous.core.together.CapturePromptResolver.resolve(
+                                togetherSession = ts,
+                                isPaired = true,
+                                isTogetherScope = true,
+                                myUserId = togetherState.currentUserId,
+                                personalMode = null,
+                                personalPrompt = null,
+                                acrossTimeWork = null,
+                                dayKey = ts.sessionDate,
+                            )
                             val resolvedPromptObj = ts.myResolvedPrompt
                             val resolvedPaired = resolvedPromptObj?.let {
                                 resolveTogetherPairedPrompt(
@@ -472,13 +484,14 @@ fun HomeScreen(
                                     style = LuminousTypography.prompt,
                                     color = colors.ink,
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text("01 · ${resolvedPaired.firstPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 0) colors.ink else colors.muted)
-                                    Text("02 · ${resolvedPaired.secondPrompt}", style = LuminousTypography.supporting, color = if (assignment.emphasizedHalf == 1) colors.ink else colors.muted)
-                                }
+                                TogetherDualAssignmentRow(
+                                    assignmentIndex = promptPresentation.assignmentIndex,
+                                    firstText = resolvedPaired.firstPrompt,
+                                    secondText = resolvedPaired.secondPrompt,
+                                    firstColorHex = null,
+                                    secondColorHex = null,
+                                    isColorPair = false,
+                                )
                             } else if (resolvedPromptObj != null) {
                                 val resolvedTheme = resolveTogetherPhotoPrompt(
                                     candidate = resolvedPromptObj,
@@ -496,6 +509,27 @@ fun HomeScreen(
                                     }
                                 } else {
                                     InspirationThemeFullView(theme = resolvedTheme)
+                                }
+                                if (promptPresentation.isDualPrompt || promptPresentation.isColorPair) {
+                                    val idx = promptPresentation.assignmentIndex
+                                    val firstText = (if (idx == 0) promptPresentation.myPrompt else promptPresentation.partnerPrompt)
+                                        ?: resolvedPromptObj.firstPrompt
+                                        ?: ""
+                                    val secondText = (if (idx == 1) promptPresentation.myPrompt else promptPresentation.partnerPrompt)
+                                        ?: resolvedPromptObj.secondPrompt
+                                        ?: ""
+                                    val firstColor = (if (idx == 0) promptPresentation.myColorHex else promptPresentation.partnerColorHex)
+                                        ?: resolvedTheme.visual?.colors?.getOrNull(0)
+                                    val secondColor = (if (idx == 1) promptPresentation.myColorHex else promptPresentation.partnerColorHex)
+                                        ?: resolvedTheme.visual?.colors?.getOrNull(1)
+                                    TogetherDualAssignmentRow(
+                                        assignmentIndex = idx,
+                                        firstText = firstText,
+                                        secondText = secondText,
+                                        firstColorHex = firstColor,
+                                        secondColorHex = secondColor,
+                                        isColorPair = promptPresentation.isColorPair,
+                                    )
                                 }
                             } else {
                                 if (assignment.englishTitle.isNotBlank()) {
@@ -1589,6 +1623,89 @@ private fun RevealedStage(
                 color = colors.muted,
             )
             ChromaMicroSwatch(signature = chromaSignature)
+        }
+    }
+}
+
+@Composable
+private fun TogetherDualAssignmentRow(
+    assignmentIndex: Int,
+    firstText: String,
+    secondText: String,
+    firstColorHex: String?,
+    secondColorHex: String?,
+    isColorPair: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TogetherAssignmentColumn(
+            slotLabel = if (assignmentIndex == 0) "01 / ME" else "01 / YOU",
+            text = firstText,
+            colorHex = if (isColorPair) firstColorHex else null,
+            isMe = assignmentIndex == 0,
+            modifier = Modifier.weight(1f),
+        )
+        TogetherAssignmentColumn(
+            slotLabel = if (assignmentIndex == 1) "02 / ME" else "02 / YOU",
+            text = secondText,
+            colorHex = if (isColorPair) secondColorHex else null,
+            isMe = assignmentIndex == 1,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun TogetherAssignmentColumn(
+    slotLabel: String,
+    text: String,
+    colorHex: String?,
+    isMe: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LuminousTheme.colors
+    val textColor = if (isMe) colors.ink else colors.muted
+    val swatchColor = colorHex?.let { hex ->
+        runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
+    }
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (swatchColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(11.dp)
+                        .clip(CircleShape)
+                        .background(swatchColor)
+                        .border(
+                            width = if (isMe) 1.5.dp else 0.7.dp,
+                            color = if (isMe) colors.ink else colors.divider,
+                            shape = CircleShape,
+                        ),
+                )
+            }
+            Text(
+                text = slotLabel,
+                style = LuminousTypography.eyebrow,
+                color = textColor,
+            )
+        }
+        if (text.isNotBlank()) {
+            Text(
+                text = text,
+                style = LuminousTypography.supporting,
+                color = textColor,
+                maxLines = 2,
+            )
         }
     }
 }

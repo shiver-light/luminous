@@ -911,6 +911,16 @@ private struct InspirationScreen: View {
             VStack(alignment: .leading, spacing: LuminousSpacing.small) {
                 if let ts = togetherCoordinator.togetherSession,
                    let assignment = togetherCoordinator.currentAssignment() {
+                    let promptPresentation = CapturePromptResolver.resolve(
+                        togetherSession: ts,
+                        isPaired: true,
+                        isTogetherScope: true,
+                        myUserId: togetherCoordinator.cachedUserId,
+                        personalMode: nil,
+                        personalPrompt: nil,
+                        acrossTimeWork: nil,
+                        dayKey: ts.sessionDate
+                    )
                     if let resolved = ts.myResolvedPrompt {
                         if let paired = Self.resolvePairedPrompt(from: resolved, format: togetherCoordinator.effectiveCaptureFormat) {
                             PairedPromptArtwork(prompt: paired, size: .full)
@@ -923,14 +933,14 @@ private struct InspirationScreen: View {
                             Text(paired.title)
                                 .font(.system(size: promptSize, weight: .regular, design: .serif))
                                 .foregroundStyle(LuminousTheme.ink)
-                            HStack {
-                                Text("01 · \(paired.firstPrompt)")
-                                    .foregroundStyle(assignment.emphasizedHalf == 0 ? LuminousTheme.ink : LuminousTheme.muted)
-                                Spacer()
-                                Text("02 · \(paired.secondPrompt)")
-                                    .foregroundStyle(assignment.emphasizedHalf == 1 ? LuminousTheme.ink : LuminousTheme.muted)
-                            }
-                            .font(LuminousTypography.supporting)
+                            togetherDualAssignmentRow(
+                                assignmentIndex: promptPresentation.assignmentIndex,
+                                firstText: paired.firstPrompt,
+                                secondText: paired.secondPrompt,
+                                firstColorHex: nil,
+                                secondColorHex: nil,
+                                isColorPair: false
+                            )
                         } else {
                             let theme = Self.resolvePhotoPrompt(from: resolved)
                             if isBotanical {
@@ -940,6 +950,27 @@ private struct InspirationScreen: View {
                                     .background(LuminousTheme.moss, in: RoundedRectangle(cornerRadius: 20))
                             } else {
                                 InspirationThemeView(theme: theme, size: .full)
+                            }
+                            if promptPresentation.isDualPrompt || promptPresentation.isColorPair {
+                                let idx = promptPresentation.assignmentIndex
+                                let firstText = (idx == 0 ? promptPresentation.myPrompt : promptPresentation.partnerPrompt)
+                                    ?? resolved.firstPrompt
+                                    ?? ""
+                                let secondText = (idx == 1 ? promptPresentation.myPrompt : promptPresentation.partnerPrompt)
+                                    ?? resolved.secondPrompt
+                                    ?? ""
+                                let firstColor = (idx == 0 ? promptPresentation.myColorHex : promptPresentation.partnerColorHex)
+                                    ?? theme.visual?.colors?.first
+                                let secondColor = (idx == 1 ? promptPresentation.myColorHex : promptPresentation.partnerColorHex)
+                                    ?? theme.visual?.colors?.dropFirst().first
+                                togetherDualAssignmentRow(
+                                    assignmentIndex: idx,
+                                    firstText: firstText,
+                                    secondText: secondText,
+                                    firstColorHex: firstColor,
+                                    secondColorHex: secondColor,
+                                    isColorPair: promptPresentation.isColorPair
+                                )
                             }
                         }
                     } else {
@@ -1469,6 +1500,67 @@ private extension InspirationScreen {
             englishTitle: candidate.englishTitle,
             visual: visual
         )
+    }
+
+    @ViewBuilder
+    private func togetherDualAssignmentRow(
+        assignmentIndex: Int,
+        firstText: String,
+        secondText: String,
+        firstColorHex: String?,
+        secondColorHex: String?,
+        isColorPair: Bool
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            togetherAssignmentColumn(
+                slotLabel: assignmentIndex == 0 ? "01 / ME" : "01 / YOU",
+                text: firstText,
+                colorHex: isColorPair ? firstColorHex : nil,
+                isMe: assignmentIndex == 0
+            )
+            togetherAssignmentColumn(
+                slotLabel: assignmentIndex == 1 ? "02 / ME" : "02 / YOU",
+                text: secondText,
+                colorHex: isColorPair ? secondColorHex : nil,
+                isMe: assignmentIndex == 1
+            )
+        }
+        .padding(.top, 2)
+    }
+
+    @ViewBuilder
+    private func togetherAssignmentColumn(
+        slotLabel: String,
+        text: String,
+        colorHex: String?,
+        isMe: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                if let hex = colorHex, let swatch = Color.themeHex(hex) {
+                    Circle()
+                        .fill(swatch)
+                        .frame(width: 11, height: 11)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    isMe ? LuminousTheme.ink : LuminousTheme.divider,
+                                    lineWidth: isMe ? 1.5 : 0.7
+                                )
+                        )
+                }
+                Text(slotLabel)
+                    .font(LuminousTypography.eyebrow)
+                    .foregroundStyle(isMe ? LuminousTheme.ink : LuminousTheme.muted)
+            }
+            if !text.isEmpty {
+                Text(text)
+                    .font(LuminousTypography.supporting)
+                    .foregroundStyle(isMe ? LuminousTheme.ink : LuminousTheme.muted)
+                    .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static func resolvePairedPrompt(from candidate: TogetherPromptCandidate, format: TogetherCaptureMode) -> PairedPrompt? {
