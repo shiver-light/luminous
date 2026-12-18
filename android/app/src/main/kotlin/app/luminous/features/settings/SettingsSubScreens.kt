@@ -75,13 +75,14 @@ fun MomentArchiveSettingsScreen(
         )
         Spacer(modifier = Modifier.height(LuminousSpacing.unit))
         Text(
-            text = "记录按下快门的那一刻：\n方向、光照、天气与天空的状态。",
+            text = "记录按下快门那一刻的环境与设备状态。",
             style = LuminousTypography.supporting,
             color = colors.muted,
         )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
+        LuminousSectionHeader(number = "01", englishTitle = "CAMERA", accessibilityTitle = "相机与姿态")
         LuminousSettingsRow(
             title = "记录拍摄方向与姿态",
             subtitle = "使用设备传感器记录镜头朝向、仰俯角与横滚姿态（仅采集，不开启后台定位）。",
@@ -92,7 +93,10 @@ fun MomentArchiveSettingsScreen(
                 )
             },
         )
-        LuminousDivider(subtle = true)
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "02", englishTitle = "LIGHT & SKY", accessibilityTitle = "光照与天空")
         LuminousSettingsRow(
             title = "记录自然光照",
             subtitle = "有位置权限时本地计算太阳位置与光照时段，无权限时使用本地时间。",
@@ -114,7 +118,10 @@ fun MomentArchiveSettingsScreen(
                 )
             },
         )
-        LuminousDivider(subtle = true)
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "03", englishTitle = "LOCATION", accessibilityTitle = "位置")
         LuminousSettingsRow(
             title = "保存精确位置",
             subtitle = "开启后将经纬度保存在本机瞬间档案中；默认关闭。",
@@ -128,10 +135,10 @@ fun MomentArchiveSettingsScreen(
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-        LuminousSectionHeader(number = "PRIVACY", englishTitle = "权限与隐私")
+        LuminousSectionHeader(number = "04", englishTitle = "MANAGEMENT", accessibilityTitle = "档案管理")
         LuminousSettingsRow(
             title = "位置权限",
-            subtitle = state.locationPermissionStatus,
+            trailingValue = state.locationPermissionStatus,
             onClick = onOpenPrivacy,
         )
         LuminousDivider(subtle = true)

@@ -627,10 +627,10 @@ struct MomentArchiveSettingsScreen: View {
                 EditorialPageHeader(
                     eyebrow: "MOMENT ARCHIVE / 瞬间档案",
                     title: "瞬间档案",
-                    subtitle: "记录按下快门的那一刻：\n方向、光照、天气与天空的状态。"
+                    subtitle: "记录按下快门那一刻的环境与设备状态。"
                 )
 
-                VStack(alignment: .leading, spacing: 0) {
+                EditorialSettingsSection(number: "01", englishTitle: "CAMERA", accessibilityTitle: "相机与姿态") {
                     SettingsToggleRow(
                         title: "记录拍摄方向",
                         subtitle: "使用设备传感器记录镜头朝向（仅采集，不开启后台定位）。",
@@ -644,9 +644,9 @@ struct MomentArchiveSettingsScreen: View {
                         subtitle: "记录镜头仰俯角与横滚姿态。",
                         isOn: $recordPerspective
                     )
+                }
 
-                    SettingsDivider()
-
+                EditorialSettingsSection(number: "02", englishTitle: "LIGHT & SKY", accessibilityTitle: "光照与天空") {
                     SettingsToggleRow(
                         title: "记录自然光照",
                         subtitle: "需要位置权限，用于本地计算太阳位置与光照时段。",
@@ -668,9 +668,9 @@ struct MomentArchiveSettingsScreen: View {
                         subtitle: "需要位置权限与网络连接（Apple WeatherKit）。",
                         isOn: $recordWeather
                     )
+                }
 
-                    SettingsDivider()
-
+                EditorialSettingsSection(number: "03", englishTitle: "LOCATION", accessibilityTitle: "位置") {
                     SettingsToggleRow(
                         title: "记录拍摄城市",
                         subtitle: "需要位置权限，仅保存地理编码后的城市名称。",
@@ -686,13 +686,14 @@ struct MomentArchiveSettingsScreen: View {
                     )
                 }
 
-                EditorialSettingsSection(number: "PRIVACY", englishTitle: "权限与隐私", accessibilityTitle: "权限与隐私") {
+                EditorialSettingsSection(number: "04", englishTitle: "MANAGEMENT", accessibilityTitle: "档案管理") {
                     NavigationLink {
                         PrivacyAndPermissionsScreen(viewModel: viewModel)
                     } label: {
                         SettingsNavigationRow(
                             title: "位置权限",
-                            subtitle: viewModel?.locationPermissionStatus ?? "检查中…"
+                            trailingValue: viewModel?.locationPermissionStatus ?? "检查中…",
+                            symbol: "chevron.right"
                         )
                     }
                     .buttonStyle(.plain)

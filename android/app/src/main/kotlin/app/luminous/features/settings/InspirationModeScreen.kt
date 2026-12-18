@@ -68,8 +68,13 @@ fun InspirationModeScreen(
             shape = RoundedCornerShape(metrics.cornerMedium),
             modifier = Modifier.fillMaxWidth(),
         ) {
+            val notice = if (state.todayMode == state.settings.inspirationMode) {
+                "明日继续保持 · ${state.settings.inspirationMode.title}（修改后将于次日生效）"
+            } else {
+                "明日生效 · ${state.settings.inspirationMode.title}（今日仍为${state.todayMode.title}）"
+            }
             Text(
-                text = "今日实际生效：${state.todayMode.title}（新选择将于下一个自然日生效）",
+                text = notice,
                 style = LuminousTypography.caption,
                 color = colors.muted,
                 modifier = Modifier.padding(LuminousSpacing.medium),
