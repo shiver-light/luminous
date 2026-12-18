@@ -1464,7 +1464,8 @@ final class TogetherCoordinator: ObservableObject {
 
     func composeTogetherArtworkIfReady() async {
         guard isPaired, let ts = togetherSession else { return }
-        let format = ts.confirmedCaptureFormat ?? ts.captureFormat
+        let rawFormat = ts.confirmedCaptureFormat ?? ts.captureFormat
+        let format = (rawFormat == "single") ? "samePrompt" : rawFormat
         guard format == "samePrompt" || format == "halfFrame" || format == "doubleExposure" else { return }
         let isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
         var myId = cachedUserId

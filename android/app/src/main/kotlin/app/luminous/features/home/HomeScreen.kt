@@ -284,9 +284,10 @@ fun HomeScreen(
                     }?.takeIf { it.isNotBlank() }
                 }
                 val ts = togetherState?.togetherSession
+                val effectiveFmt = ts?.confirmedCaptureFormat ?: ts?.captureFormat
                 val isSamePromptTogether = togetherState?.isPaired == true &&
                     ts != null &&
-                    (ts.confirmedCaptureFormat ?: ts.captureFormat) == "samePrompt"
+                    (effectiveFmt == "samePrompt" || effectiveFmt == "single")
                 val myUserId = togetherState?.currentUserId
                 val partnerHasShot = ts != null && myUserId != null &&
                     (if (ts.userAId == myUserId) ts.userBShotAt != null else ts.userAShotAt != null)

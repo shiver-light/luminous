@@ -169,14 +169,21 @@ object TogetherArtworkComposer {
         return (role01Id to firstBytes) to (role02Id to secondBytes)
     }
 
+    private fun normalizeFilmPresetId(raw: String?): String? = when (raw) {
+        "polaroidSX70" -> "polaroid_sx70"
+        "polaroid600", "classic-600" -> "polaroid_600"
+        "polaroidSpectra" -> "polaroid_spectra"
+        "polaroidType669" -> "polaroid_type669"
+        else -> raw
+    }
+
     suspend fun renderStyledBitmap(
         rawBytes: ByteArray,
         metaJson: String?,
         filmPresets: List<FilmProfile>,
     ): Bitmap? {
         val meta = TogetherPhotoRenderMeta.decode(metaJson)
-        val rawFilmId = meta?.filmPresetId
-        val normalizedFilmId = if (rawFilmId == "classic-600") "polaroid_600" else rawFilmId
+        val normalizedFilmId = normalizeFilmPresetId(meta?.filmPresetId)
         val profile = if (!normalizedFilmId.isNullOrBlank() && normalizedFilmId != SharedAssetLoader.ORIGINAL_FILM_ID) {
             filmPresets.firstOrNull { it.id == normalizedFilmId }
         } else {
@@ -235,8 +242,7 @@ object TogetherArtworkComposer {
         filmPresets: List<FilmProfile>,
     ): Pair<FilmProfile?, ImageAdjustments> {
         if (meta == null) return null to ImageAdjustments()
-        val rawFilmId = meta.filmPresetId
-        val normalizedFilmId = if (rawFilmId == "classic-600") "polaroid_600" else rawFilmId
+        val normalizedFilmId = normalizeFilmPresetId(meta.filmPresetId)
         val profile = if (!normalizedFilmId.isNullOrBlank() && normalizedFilmId != SharedAssetLoader.ORIGINAL_FILM_ID) {
             filmPresets.firstOrNull { it.id == normalizedFilmId }
         } else {
@@ -271,7 +277,8 @@ object TogetherArtworkComposer {
         compositionRenderMeta: String? = null,
         rootDir: File = defaultRootDir(context),
     ): TogetherComposedManifest? {
-        val format = session.confirmedCaptureFormat ?: session.captureFormat
+        val rawFormat = session.confirmedCaptureFormat ?: session.captureFormat
+        val format = if (rawFormat == "single") "samePrompt" else rawFormat
         if (format != "samePrompt" && format != "halfFrame" && format != "doubleExposure") return null
         val isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
         val dayKey = session.sessionDate

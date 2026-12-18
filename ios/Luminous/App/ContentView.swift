@@ -522,8 +522,11 @@ private struct InspirationScreen: View {
         let todayTimeMarksCount = self.todayTimeMarksCount
         let samePromptTogetherSession: TogetherSessionPayload? = {
             guard togetherCoordinator.isPaired,
-                  let ts = togetherCoordinator.togetherSession,
-                  (ts.confirmedCaptureFormat ?? ts.captureFormat) == "samePrompt" else {
+                  let ts = togetherCoordinator.togetherSession else {
+                return nil
+            }
+            let fmt = ts.confirmedCaptureFormat ?? ts.captureFormat
+            guard fmt == "samePrompt" || fmt == "single" else {
                 return nil
             }
             return ts
@@ -790,7 +793,8 @@ private struct InspirationScreen: View {
                 )
                 let isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure")
                     && togetherCoordinator.composedManifest?.dayKey == ts.sessionDate
-                let isSamePromptRevealedHome = (ts.confirmedCaptureFormat ?? ts.captureFormat) == "samePrompt"
+                let fmt = ts.confirmedCaptureFormat ?? ts.captureFormat
+                let isSamePromptRevealedHome = (fmt == "samePrompt" || fmt == "single")
                     && viewModel?.shutterState == .revealed
                 if !isComposedMode,
                    !isSamePromptRevealedHome,

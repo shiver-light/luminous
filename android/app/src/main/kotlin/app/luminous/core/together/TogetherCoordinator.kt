@@ -1865,7 +1865,9 @@ class TogetherCoordinator(
             if (partnerPhoto != null) {
                 if (downloadedPartnerPhotoId != partnerPhoto.photoId || partnerBytes == null) {
                     val secretKey = javax.crypto.spec.SecretKeySpec(fallbackKey, "AES")
-                    val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }.getOrNull()
+                    val downloaded = runCatching { photoSyncService.downloadAndDecryptPhoto(partnerPhoto, secretKey) }
+                        .onFailure { android.util.Log.w("TogetherCoordinator", "downloadAndDecryptPhoto failed for ${partnerPhoto.photoId}", it) }
+                        .getOrNull()
                     if (downloaded != null) {
                         partnerBytes = downloaded
                         downloadedPartnerPhotoId = partnerPhoto.photoId

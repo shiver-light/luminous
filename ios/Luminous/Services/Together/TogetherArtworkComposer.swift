@@ -271,31 +271,31 @@ enum TogetherArtworkComposer {
         guard let meta = TogetherPhotoRenderMeta.decode(from: metaJSON) else {
             return upright
         }
-        let filmId = meta.filmPresetId
-        if let filmId,
-           !filmId.isEmpty,
-           filmId != "original",
-           let profile = FilmProfileCatalog.profile(id: filmId) {
-            var adjustments = meta.adjustments?.toImageAdjustments(
-                filmPresetId: filmId,
-                filmProfileVersion: meta.filmProfileVersion ?? profile.version
-            ) ?? ImageAdjustments()
-            adjustments.film = true
-            adjustments.filmProfileID = filmId
-            adjustments.filmSeed = meta.renderSeed ?? 1
-            if let rendered = try? FilmEngine.shared.render(
-                data: upright,
-                profile: profile,
-                seed: meta.renderSeed ?? 1,
-                extraAdjustments: adjustments,
-                quality: .preview(maxDimension: 1600, includePaper: true),
-                seasonalParams: meta.seasonalParams
-            ) {
-                return rendered
+        if let filmId = meta.filmPresetId, !filmId.isEmpty, filmId != "original" {
+            let normalizedFilmId = Self.normalizeFilmPresetId(filmId)
+            if let profile = FilmProfileCatalog.profile(id: normalizedFilmId) {
+                var adjustments = meta.adjustments?.toImageAdjustments(
+                    filmPresetId: normalizedFilmId,
+                    filmProfileVersion: meta.filmProfileVersion ?? profile.version
+                ) ?? ImageAdjustments()
+                adjustments.film = true
+                adjustments.filmProfileID = normalizedFilmId
+                adjustments.filmSeed = meta.renderSeed ?? 1
+                if let rendered = try? FilmEngine.shared.render(
+                    data: upright,
+                    profile: profile,
+                    seed: meta.renderSeed ?? 1,
+                    extraAdjustments: adjustments,
+                    quality: .preview(maxDimension: 1600, includePaper: true),
+                    seasonalParams: meta.seasonalParams
+                ) {
+                    return rendered
+                }
             }
         }
         // Fallback for non-Polaroid presets (warmFilm, coolFilm, monochrome, muted, vintage, highContrast)
         // or explicit ImageAdjustments / auto-paper from partner.
+        let filmId = meta.filmPresetId
         let fallbackAdjustments: ImageAdjustments? = {
             var base: ImageAdjustments?
             if let explicit = meta.adjustments {
@@ -326,9 +326,19 @@ enum TogetherArtworkComposer {
         return upright
     }
 
+    private static func normalizeFilmPresetId(_ raw: String) -> String {
+        switch raw {
+        case "polaroidSX70": return "polaroid_sx70"
+        case "polaroid600", "classic-600": return "polaroid_600"
+        case "polaroidSpectra": return "polaroid_spectra"
+        case "polaroidType669": return "polaroid_type669"
+        default: return raw
+        }
+    }
+
     private static func resolveFilmAndAdjustments(from meta: TogetherPhotoRenderMeta?) -> (FilmProfile?, ImageAdjustments?) {
         guard let meta else { return (nil, nil) }
-        let filmId = meta.filmPresetId
+        let filmId = meta.filmPresetId.map(normalizeFilmPresetId)
         if let filmId, !filmId.isEmpty, filmId != "original",
            let profile = FilmProfileCatalog.profile(id: filmId) {
             let adj = meta.adjustments?.toImageAdjustments(
@@ -378,7 +388,8 @@ enum TogetherArtworkComposer {
         compositionRenderMeta: String? = nil,
         storage: PhotoStorageService
     ) async throws -> TogetherComposedManifest? {
-        let format = session.confirmedCaptureFormat ?? session.captureFormat
+        let rawFormat = session.confirmedCaptureFormat ?? session.captureFormat
+        let format = (rawFormat == "single") ? "samePrompt" : rawFormat
         guard format == "samePrompt" || format == "halfFrame" || format == "doubleExposure" else {
             return nil
         }
