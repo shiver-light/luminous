@@ -1275,14 +1275,15 @@ final class TogetherCoordinator: ObservableObject {
             guard let rawData = try? await fileStorage.image(named: item.originalImageName, thumbnail: false) else {
                 continue
             }
-            let uprightData = TogetherArtworkComposer.normalizeUprightJPEG(rawData)
+            let processed = SharedPhotoUploadProcessor.process(rawData, captureFormat: item.captureFormat)
+            TogetherArtworkComposer.saveMySharedUpload(processed.jpegData, sessionId: item.sessionId)
             if (try? await syncQueue.enqueue(
                 sessionId: item.sessionId,
                 pairingId: item.pairingId,
                 uploaderUserId: item.uploaderUserId,
                 assignmentIndex: item.assignmentIndex,
                 localCaptureId: item.localCaptureId,
-                sanitizedJPEG: uprightData,
+                sanitizedJPEG: processed.jpegData,
                 halfFrameSlot: item.halfFrameSlot,
                 revealDelaySeconds: item.revealDelaySeconds,
                 renderMeta: item.renderMeta
@@ -1313,14 +1314,15 @@ final class TogetherCoordinator: ObservableObject {
         } else {
             nil
         }
-        let uprightData = TogetherArtworkComposer.normalizeUprightJPEG(jpegData)
+        let processed = SharedPhotoUploadProcessor.process(jpegData, captureFormat: captureFormat)
+        TogetherArtworkComposer.saveMySharedUpload(processed.jpegData, sessionId: sessionId)
         if let _ = try? await syncQueue.enqueue(
             sessionId: sessionId,
             pairingId: pairingId,
             uploaderUserId: cachedUserId,
             assignmentIndex: assignmentIndex,
             localCaptureId: localCaptureId,
-            sanitizedJPEG: uprightData,
+            sanitizedJPEG: processed.jpegData,
             halfFrameSlot: slot,
             revealDelaySeconds: revealDelaySeconds,
             renderMeta: renderMeta

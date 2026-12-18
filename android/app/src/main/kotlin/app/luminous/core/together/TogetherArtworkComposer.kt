@@ -555,4 +555,194 @@ object TogetherArtworkComposer {
         val path = if (role01Id == myUserId) manifest.role01OriginalPath else manifest.role02OriginalPath
         return loadOriginalFrameBytes(path)
     }
+
+    fun saveMySharedUpload(
+        context: Context,
+        sessionId: String,
+        bytes: ByteArray,
+        rootDir: File = defaultRootDir(context),
+    ) {
+        if (sessionId.isBlank() || bytes.isEmpty()) return
+        runCatching {
+            val sessionDir = File(rootDir, sessionId)
+            sessionDir.mkdirs()
+            val target = File(sessionDir, "my_shared_upload.jpg")
+            val tmp = File(sessionDir, "my_shared_upload.jpg.tmp")
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(target)) {
+                target.writeBytes(bytes)
+                tmp.delete()
+            }
+        }
+    }
+
+    fun loadMySharedUpload(
+        context: Context,
+        sessionId: String,
+        rootDir: File = defaultRootDir(context),
+    ): ByteArray? {
+        if (sessionId.isBlank()) return null
+        return runCatching {
+            val f = File(File(rootDir, sessionId), "my_shared_upload.jpg")
+            f.takeIf { it.exists() }?.readBytes()
+        }.getOrNull()
+    }
+}
+
+data class SharedPhotoUploadPolicy(
+    val captureFormat: String,
+    val maxLongEdge: Int,
+    val initialQuality: Int,
+    val targetBytes: Int,
+    val minQuality: Int,
+    val hardMaxBytes: Int = 8_000_000,
+) {
+    companion object {
+        fun forFormat(captureFormat: String): SharedPhotoUploadPolicy =
+            when (TogetherCaptureMode.parse(captureFormat)) {
+                TogetherCaptureMode.TWO_HALVES -> SharedPhotoUploadPolicy(
+                    captureFormat = "halfFrame",
+                    maxLongEdge = 2560,
+                    initialQuality = 90,
+                    targetBytes = 1_500_000,
+                    minQuality = 82,
+                )
+                TogetherCaptureMode.DOUBLE_EXPOSURE -> SharedPhotoUploadPolicy(
+                    captureFormat = "doubleExposure",
+                    maxLongEdge = 2880,
+                    initialQuality = 92,
+                    targetBytes = 2_500_000,
+                    minQuality = 85,
+                )
+                TogetherCaptureMode.SAME_PROMPT, null -> SharedPhotoUploadPolicy(
+                    captureFormat = "single",
+                    maxLongEdge = 2880,
+                    initialQuality = 90,
+                    targetBytes = 2_000_000,
+                    minQuality = 82,
+                )
+            }
+    }
+}
+
+data class SharedPhotoUploadResult(
+    val jpegBytes: ByteArray,
+    val originalWidth: Int,
+    val originalHeight: Int,
+    val originalBytes: Int,
+    val uploadWidth: Int,
+    val uploadHeight: Int,
+    val uploadBytes: Int,
+    val jpegQuality: Int,
+    val encodeDurationMs: Long,
+    val compressionRatio: Double,
+    val captureFormat: String,
+)
+
+object SharedPhotoUploadProcessor {
+    fun process(rawBytes: ByteArray, captureFormat: String): SharedPhotoUploadResult {
+        val startMs = System.currentTimeMillis()
+        val policy = SharedPhotoUploadPolicy.forFormat(captureFormat)
+        val originalBytes = rawBytes.size
+
+        val uprightBmp = ImageOrientationHelper.decodeOrientedBitmap(rawBytes)
+            ?: return SharedPhotoUploadResult(
+                jpegBytes = rawBytes,
+                originalWidth = 0,
+                originalHeight = 0,
+                originalBytes = originalBytes,
+                uploadWidth = 0,
+                uploadHeight = 0,
+                uploadBytes = originalBytes,
+                jpegQuality = policy.initialQuality,
+                encodeDurationMs = 0L,
+                compressionRatio = 1.0,
+                captureFormat = policy.captureFormat,
+            )
+
+        val origW = uprightBmp.width
+        val origH = uprightBmp.height
+        val maxEdge = maxOf(origW, origH)
+        var currentScale = if (maxEdge > policy.maxLongEdge) {
+            policy.maxLongEdge.toFloat() / maxEdge.toFloat()
+        } else {
+            1.0f
+        }
+
+        var bestBytes = rawBytes
+        var bestQuality = policy.initialQuality
+        var finalW = origW
+        var finalH = origH
+
+        try {
+            for (dimPass in 0 until 3) {
+                val targetW = maxOf(1, kotlin.math.round(origW * currentScale).toInt())
+                val targetH = maxOf(1, kotlin.math.round(origH * currentScale).toInt())
+                val scaledBmp = if (targetW != origW || targetH != origH) {
+                    Bitmap.createScaledBitmap(uprightBmp, targetW, targetH, true)
+                } else {
+                    uprightBmp
+                }
+                finalW = scaledBmp.width
+                finalH = scaledBmp.height
+                try {
+                    fun encodeAt(q: Int): ByteArray {
+                        val out = ByteArrayOutputStream()
+                        scaledBmp.compress(Bitmap.CompressFormat.JPEG, q, out)
+                        return out.toByteArray()
+                    }
+
+                    var q = policy.initialQuality
+                    var encoded = encodeAt(q)
+                    bestBytes = encoded
+                    bestQuality = q
+
+                    if (encoded.size > policy.targetBytes && q > policy.minQuality) {
+                        val midQ = (q + policy.minQuality) / 2
+                        if (midQ < q && midQ > policy.minQuality) {
+                            encoded = encodeAt(midQ)
+                            bestBytes = encoded
+                            bestQuality = midQ
+                        }
+                        if (encoded.size > policy.targetBytes) {
+                            encoded = encodeAt(policy.minQuality)
+                            bestBytes = encoded
+                            bestQuality = policy.minQuality
+                        }
+                    }
+                } finally {
+                    if (scaledBmp !== uprightBmp) {
+                        scaledBmp.recycle()
+                    }
+                }
+
+                if (bestBytes.size <= policy.hardMaxBytes || dimPass == 2) {
+                    break
+                }
+                currentScale *= 0.85f
+            }
+        } finally {
+            uprightBmp.recycle()
+        }
+
+        val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+        val ratio = if (originalBytes > 0) bestBytes.size.toDouble() / originalBytes.toDouble() else 1.0
+        android.util.Log.d(
+            "SharedPhotoUpload",
+            "format=${policy.captureFormat} orig=${origW}x${origH}(${originalBytes}B) upload=${finalW}x${finalH}(${bestBytes.size}B) q=$bestQuality ratio=${"%.2f".format(ratio)} ms=$elapsedMs",
+        )
+        return SharedPhotoUploadResult(
+            jpegBytes = bestBytes,
+            originalWidth = origW,
+            originalHeight = origH,
+            originalBytes = originalBytes,
+            uploadWidth = finalW,
+            uploadHeight = finalH,
+            uploadBytes = bestBytes.size,
+            jpegQuality = bestQuality,
+            encodeDurationMs = elapsedMs,
+            compressionRatio = ratio,
+            captureFormat = policy.captureFormat,
+        )
+    }
 }

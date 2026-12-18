@@ -581,4 +581,173 @@ enum TogetherArtworkComposer {
         try session.sessionId.write(to: byDayDir.appendingPathComponent("\(session.sessionDate).txt"), atomically: true, encoding: .utf8)
         return manifest
     }
+
+    static func saveMySharedUpload(_ data: Data, sessionId: String) {
+        guard !sessionId.isEmpty, !data.isEmpty else { return }
+        let sessionDir = baseDir().appendingPathComponent(sessionId, isDirectory: true)
+        try? FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true)
+        try? data.write(to: sessionDir.appendingPathComponent("my_shared_upload.jpg"), options: .atomic)
+    }
+
+    static func loadMySharedUpload(sessionId: String) -> Data? {
+        guard !sessionId.isEmpty else { return nil }
+        let url = baseDir().appendingPathComponent(sessionId, isDirectory: true).appendingPathComponent("my_shared_upload.jpg")
+        return try? Data(contentsOf: url)
+    }
+}
+
+struct SharedPhotoUploadPolicy: Sendable, Equatable {
+    let captureFormat: String
+    let maxLongEdge: Int
+    let initialQuality: CGFloat
+    let targetBytes: Int
+    let minQuality: CGFloat
+    let hardMaxBytes: Int
+
+    static func `for`(captureFormat: String) -> SharedPhotoUploadPolicy {
+        switch TogetherCaptureMode.parse(captureFormat) {
+        case .twoHalves:
+            return SharedPhotoUploadPolicy(
+                captureFormat: "halfFrame",
+                maxLongEdge: 2560,
+                initialQuality: 0.90,
+                targetBytes: 1_500_000,
+                minQuality: 0.82,
+                hardMaxBytes: 8_000_000
+            )
+        case .doubleExposure:
+            return SharedPhotoUploadPolicy(
+                captureFormat: "doubleExposure",
+                maxLongEdge: 2880,
+                initialQuality: 0.92,
+                targetBytes: 2_500_000,
+                minQuality: 0.85,
+                hardMaxBytes: 8_000_000
+            )
+        case .samePrompt, .none:
+            return SharedPhotoUploadPolicy(
+                captureFormat: "single",
+                maxLongEdge: 2880,
+                initialQuality: 0.90,
+                targetBytes: 2_000_000,
+                minQuality: 0.82,
+                hardMaxBytes: 8_000_000
+            )
+        }
+    }
+}
+
+struct SharedPhotoUploadResult: Sendable, Equatable {
+    let jpegData: Data
+    let originalWidth: Int
+    let originalHeight: Int
+    let originalBytes: Int
+    let uploadWidth: Int
+    let uploadHeight: Int
+    let uploadBytes: Int
+    let jpegQuality: CGFloat
+    let encodeDurationMs: Int
+    let compressionRatio: Double
+    let captureFormat: String
+}
+
+enum SharedPhotoUploadProcessor {
+    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+
+    static func process(_ rawData: Data, captureFormat: String) -> SharedPhotoUploadResult {
+        let startNs = DispatchTime.now().uptimeNanoseconds
+        let policy = SharedPhotoUploadPolicy.for(captureFormat: captureFormat)
+        let originalBytes = rawData.count
+
+        guard let ci = CIImage(data: rawData, options: [.applyOrientationProperty: true]),
+              ci.extent.width > 0, ci.extent.height > 0 else {
+            return SharedPhotoUploadResult(
+                jpegData: rawData,
+                originalWidth: 0,
+                originalHeight: 0,
+                originalBytes: originalBytes,
+                uploadWidth: 0,
+                uploadHeight: 0,
+                uploadBytes: originalBytes,
+                jpegQuality: policy.initialQuality,
+                encodeDurationMs: 0,
+                compressionRatio: 1.0,
+                captureFormat: policy.captureFormat
+            )
+        }
+
+        let origW = Int(round(ci.extent.width))
+        let origH = Int(round(ci.extent.height))
+        let maxEdge = max(origW, origH)
+        let initialScale = maxEdge > policy.maxLongEdge
+            ? CGFloat(policy.maxLongEdge) / CGFloat(maxEdge)
+            : 1.0
+
+        var currentScale = initialScale
+        var bestData = rawData
+        var bestQuality = policy.initialQuality
+        var finalW = origW
+        var finalH = origH
+
+        for dimPass in 0..<3 {
+            let scaledCI: CIImage = if currentScale < 0.9999 {
+                ci.transformed(by: CGAffineTransform(scaleX: currentScale, y: currentScale))
+            } else {
+                ci
+            }
+            let normCI = scaledCI.transformed(by: CGAffineTransform(translationX: -scaledCI.extent.origin.x, y: -scaledCI.extent.origin.y))
+            finalW = max(1, Int(round(normCI.extent.width)))
+            finalH = max(1, Int(round(normCI.extent.height)))
+
+            guard let cg = ciContext.createCGImage(normCI, from: CGRect(x: 0, y: 0, width: finalW, height: finalH)) else {
+                break
+            }
+            let uprightImage = UIImage(cgImage: cg)
+
+            var q = policy.initialQuality
+            var encoded = uprightImage.jpegData(compressionQuality: q) ?? rawData
+            bestData = encoded
+            bestQuality = q
+
+            if encoded.count > policy.targetBytes && q > policy.minQuality {
+                let midQ = ((q + policy.minQuality) * 0.5 * 100).rounded() / 100
+                if midQ < q && midQ > policy.minQuality {
+                    if let midData = uprightImage.jpegData(compressionQuality: midQ) {
+                        encoded = midData
+                        bestData = midData
+                        bestQuality = midQ
+                    }
+                }
+                if encoded.count > policy.targetBytes {
+                    if let minData = uprightImage.jpegData(compressionQuality: policy.minQuality) {
+                        encoded = minData
+                        bestData = minData
+                        bestQuality = policy.minQuality
+                    }
+                }
+            }
+
+            if bestData.count <= policy.hardMaxBytes || dimPass == 2 {
+                break
+            }
+            currentScale *= 0.85
+        }
+
+        let elapsedMs = Int((DispatchTime.now().uptimeNanoseconds - startNs) / 1_000_000)
+        let ratio = originalBytes > 0 ? Double(bestData.count) / Double(originalBytes) : 1.0
+        print("[SharedPhotoUpload] format=\(policy.captureFormat) orig=\(origW)x\(origH)(\(originalBytes)B) upload=\(finalW)x\(finalH)(\(bestData.count)B) q=\(String(format: "%.2f", bestQuality)) ratio=\(String(format: "%.2f", ratio)) ms=\(elapsedMs)")
+        return SharedPhotoUploadResult(
+            jpegData: bestData,
+            originalWidth: origW,
+            originalHeight: origH,
+            originalBytes: originalBytes,
+            uploadWidth: finalW,
+            uploadHeight: finalH,
+            uploadBytes: bestData.count,
+            jpegQuality: bestQuality,
+            encodeDurationMs: elapsedMs,
+            compressionRatio: ratio,
+            captureFormat: policy.captureFormat
+        )
+    }
 }

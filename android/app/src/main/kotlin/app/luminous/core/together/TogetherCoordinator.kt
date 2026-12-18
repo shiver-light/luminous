@@ -1660,8 +1660,11 @@ class TogetherCoordinator(
             val rawBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { storage.readOriginal(item.originalImageName) }.getOrNull()
             } ?: continue
-            val uprightBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                TogetherArtworkComposer.normalizeUprightJpeg(rawBytes)
+            val processed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                app.luminous.core.together.SharedPhotoUploadProcessor.process(rawBytes, item.captureFormat)
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                TogetherArtworkComposer.saveMySharedUpload(appContext, item.sessionId, processed.jpegBytes)
             }
             syncQueue.enqueue(
                 sessionId = item.sessionId,
@@ -1669,7 +1672,7 @@ class TogetherCoordinator(
                 uploaderUserId = item.uploaderUserId,
                 assignmentIndex = item.assignmentIndex,
                 localCaptureId = item.localCaptureId,
-                sanitizedJpeg = uprightBytes,
+                sanitizedJpeg = processed.jpegBytes,
                 halfFrameSlot = item.halfFrameSlot,
                 revealDelaySeconds = item.revealDelaySeconds,
                 renderMeta = item.renderMeta,
@@ -1696,14 +1699,19 @@ class TogetherCoordinator(
         } else {
             null
         }
-        val uprightBytes = TogetherArtworkComposer.normalizeUprightJpeg(jpegBytes)
+        val processed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            app.luminous.core.together.SharedPhotoUploadProcessor.process(jpegBytes, captureFormat)
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            TogetherArtworkComposer.saveMySharedUpload(appContext, sessionId, processed.jpegBytes)
+        }
         syncQueue.enqueue(
             sessionId = sessionId,
             pairingId = pairingId,
             uploaderUserId = _uiState.value.currentUserId,
             assignmentIndex = assignmentIndex,
             localCaptureId = localCaptureId,
-            sanitizedJpeg = uprightBytes,
+            sanitizedJpeg = processed.jpegBytes,
             halfFrameSlot = slot,
             revealDelaySeconds = revealDelaySeconds,
             renderMeta = renderMeta,
