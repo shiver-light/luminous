@@ -371,3 +371,14 @@
 - **双主题与双色 `ME / YOU` 列**：双主题与 `colorPair` 固定左 `01` 右 `02` 排列，本人列使用主文字色（`ink`）及选色描边，Partner 列使用次级文字色（`muted`）。
 - **相机左上角统一命题**：`CapturePromptResolver` 统一输出 `COLOR PAIR · 01/02`、`HALF FRAME · 01/02`、`DOUBLE EXPOSURE · 01/02`、`BETWEEN US · 01/02` 或 `BETWEEN US` 及本人子任务；`colorPair` 同步显示本人分配色块。
 
+## 16. 设置页面信息架构（2026-12-19）
+
+正式版统一为 5 个连续编号分组（Debug 额外增加 `06 / DEVELOPER`），内部页面跳转统一使用 `chevron.right`（Android `LuminousIcons.Next`），外链系统设置保留外部跳转图标：
+
+- **`01 / PERSONAL`**：个人资料（进入二级页管理昵称与生日）、外观（右侧显示当前主题名）、序言（点击标题预览、右侧开关控制启用）。
+- **`02 / PHOTOGRAPHY`**：灵感模式（仅当今日实际生效模式与偏好不同时提示次日生效）、按下快门前确认、显影（独立二级页收纳显影方式、时间、提醒[iOS]、相纸显影动画[iOS]与季节显影）、胶片与相纸（独立二级页提供真实留白比例的 Classic / Minimal / Gallery 微型相纸预览）、瞬间档案（二级页分为 `01 / CAMERA`、`02 / LIGHT & SKY`、`03 / LOCATION`、`04 / MANAGEMENT`）。
+- **`03 / BETWEEN US`**：拍摄伙伴（区分 `未连接` / `等待加入` / Partner 昵称，二级页分为 `01 / PARTNER`、`02 / TOGETHER`、`03 / SHARING` 与底部解除关系）、共同摄影提醒（仅已绑定时在一级页面显示，移除二级页重复开关）。
+- **`04 / ARCHIVE`**：导出时保存到相册、存储管理（独立二级页展示真实本机占用与导出缓存，缓存为 0 时显示「无需清理」）。
+- **`05 / INFORMATION`**：隐私与权限（如实说明单人本机存储与双人加密同步、推送与气象/地理编码行为）、关于灵光（右侧显示版本号，二级页展示 Version 与 Build）。
+- **`06 / DEVELOPER`（仅 Debug）**：开发者工具汇总入口。
+

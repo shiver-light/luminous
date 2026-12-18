@@ -624,3 +624,13 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] Phase 6：新增 `SharedPhotoUploadPolicy` 与 `SharedPhotoUploadProcessor`，实现按摄影形式等比缩放、不放大、单次解码后自适应压缩及 EXIF/GPS 剥离。
 - [x] Phase 7：半格与双曝合成统一使用 `A_shared` / `B_shared` 共享副本输入；新增 `PartnerRenderCacheKey` 多维度缓存失效机制，移除首页主线程解码。
 - [x] Phase 8：更新双端真实协议回归测试与规则文档；双真机交叉实拍走查待真机安装后执行。
+
+## 39. 设置页面信息架构重构与视觉布局优化（2026-12-19）
+
+- [x] Phase 1：重构 iOS `SettingsViews.swift` 与 Android `SettingsScreen.kt` 一级目录为 `01 / PERSONAL` 至 `05 / INFORMATION`（Debug 增加 `06 / DEVELOPER`），统一 `chevron.right` 跳转箭头与单行长昵称截断。
+- [x] Phase 2：整合 `个人资料`（`ProfileSettingsView` / `ProfileSettingsScreen`）、`外观` 与 `序言`（点击标题预览与开关分离 + TalkBack 语义）。
+- [x] Phase 3：抽离独立 `显影` 二级页面（`01 / REVEAL`、`02 / FILM DEVELOPMENT`），重组 `瞬间档案` 为 `01 / CAMERA`、`02 / LIGHT & SKY`、`03 / LOCATION`、`04 / MANAGEMENT`，并统一 `灵感模式` 次日生效提示。
+- [x] Phase 4：抽离独立 `胶片与相纸` 二级页面，基于 `shared/paper/auto_paper.json` 比例实现 `Classic` / `Minimal` / `Gallery` 真实留白微型预览。
+- [x] Phase 5：移除 `BetweenUsViews.swift` / `BetweenUsScreens.kt` 内重复的「摄影提醒」开关，整理 `01 / PARTNER`、`02 / TOGETHER`、`03 / SHARING` 与低饱和警示「解除拍摄关系」。
+- [x] Phase 6：独立 `存储管理`（真实总占用与导出缓存状态、「无需清理」态）、`开发者工具`（Debug）、修订 `隐私与权限` 过期文案并补全 `关于灵光` Version + Build 展示。
+- [x] Phase 7：同步更新 `docs/UI.md`、`docs/PRD.md`、`docs/ROADMAP.md` 并完成双端构建与单元测试。
