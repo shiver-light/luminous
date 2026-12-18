@@ -520,21 +520,119 @@ private struct InspirationScreen: View {
             .padding(.bottom, LuminousSpacing.medium)
 
         let todayTimeMarksCount = self.todayTimeMarksCount
+        let samePromptTogetherSession: TogetherSessionPayload? = {
+            guard togetherCoordinator.isPaired,
+                  let ts = togetherCoordinator.togetherSession,
+                  (ts.confirmedCaptureFormat ?? ts.captureFormat) == "samePrompt" else {
+                return nil
+            }
+            return ts
+        }()
+        let partnerRenderedImage: UIImage? = {
+            guard samePromptTogetherSession != nil,
+                  samePromptTogetherSession?.revealStatus?.ready != false,
+                  let pData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData else {
+                return nil
+            }
+            return UIImage(data: pData)
+        }()
+        let partnerShotInSamePrompt: Bool = {
+            guard let ts = samePromptTogetherSession,
+                  let myId = togetherCoordinator.cachedUserId else { return false }
+            return (ts.userAId == myId) ? (ts.userBShotAt != nil) : (ts.userAShotAt != nil)
+        }()
 
         if let data = viewModel?.todayImage, let image = UIImage(data: data) {
-            Button {
-                navigateToTodayDetail = true
-            } label: {
-                AdaptiveRevealedPhotoView(
-                    image: image,
-                    availableWidth: contentWidth,
-                    maxHeight: maxPhotoHeight,
-                    timeMarksCount: todayTimeMarksCount
-                )
+            if samePromptTogetherSession != nil && (partnerRenderedImage != nil || partnerShotInSamePrompt) {
+                VStack(spacing: LuminousSpacing.small) {
+                    TabView(selection: $samePromptPage) {
+                        Button {
+                            navigateToTodayDetail = true
+                        } label: {
+                            AdaptiveRevealedPhotoView(
+                                image: image,
+                                availableWidth: contentWidth,
+                                maxHeight: maxPhotoHeight,
+                                timeMarksCount: todayTimeMarksCount
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityHint("点击进入作品详情")
+                        .tag(0)
+
+                        Group {
+                            if let partnerRenderedImage {
+                                Button {
+                                    navigateToTodayDetail = true
+                                } label: {
+                                    AdaptiveRevealedPhotoView(
+                                        image: partnerRenderedImage,
+                                        availableWidth: contentWidth,
+                                        maxHeight: maxPhotoHeight,
+                                        timeMarksCount: 0
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityHint("点击进入作品详情")
+                            } else {
+                                TodayPhotoStage(
+                                    state: .pendingReveal,
+                                    statusKnown: true,
+                                    imageData: nil,
+                                    revealAt: nil
+                                )
+                                .frame(height: min(max(contentWidth * 0.68, 200), 260))
+                            }
+                        }
+                        .tag(1)
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .frame(height: maxPhotoHeight)
+
+                    HStack(spacing: 14) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) { samePromptPage = 0 }
+                        } label: {
+                            Text("01 / ME")
+                                .font(.system(size: 11, weight: samePromptPage == 0 ? .medium : .regular, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(samePromptPage == 0 ? LuminousTheme.ink : LuminousTheme.muted)
+                        }
+                        .buttonStyle(.plain)
+
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(LuminousTheme.divider)
+
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) { samePromptPage = 1 }
+                        } label: {
+                            Text("02 / YOU")
+                                .font(.system(size: 11, weight: samePromptPage == 1 ? .medium : .regular, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(samePromptPage == 1 ? LuminousTheme.ink : LuminousTheme.muted)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 2)
+                }
+            } else {
+                Button {
+                    navigateToTodayDetail = true
+                } label: {
+                    AdaptiveRevealedPhotoView(
+                        image: image,
+                        availableWidth: contentWidth,
+                        maxHeight: maxPhotoHeight,
+                        timeMarksCount: todayTimeMarksCount
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("点击进入作品详情")
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("点击进入作品详情")
         } else {
             TodayPhotoStage(
                 state: .revealed,
@@ -657,6 +755,7 @@ private struct InspirationScreen: View {
     }
 
     @State private var showTogetherDetailSheet = false
+    @State private var samePromptPage: Int = 0
 
     @ViewBuilder
     private func togetherPostCaptureCard(availableWidth: CGFloat, maxHeight: CGFloat) -> some View {
@@ -691,7 +790,10 @@ private struct InspirationScreen: View {
                 )
                 let isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure")
                     && togetherCoordinator.composedManifest?.dayKey == ts.sessionDate
+                let isSamePromptRevealedHome = (ts.confirmedCaptureFormat ?? ts.captureFormat) == "samePrompt"
+                    && viewModel?.shutterState == .revealed
                 if !isComposedMode,
+                   !isSamePromptRevealedHome,
                    snapshot.isRevealed,
                    let partnerData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData,
                    let partnerImage = UIImage(data: partnerData) {
@@ -702,7 +804,7 @@ private struct InspirationScreen: View {
                         timeMarksCount: 0
                     )
                     .padding(.top, 4)
-                } else if let hint = snapshot.statusHint {
+                } else if !isSamePromptRevealedHome || !snapshot.isRevealed, let hint = snapshot.statusHint {
                     Text(hint)
                         .font(LuminousTypography.supporting)
                         .foregroundStyle(LuminousTheme.muted)

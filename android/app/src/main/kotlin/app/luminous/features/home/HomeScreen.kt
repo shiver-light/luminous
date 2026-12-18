@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -281,6 +283,26 @@ fun HomeScreen(
                         }.getOrNull()
                     }?.takeIf { it.isNotBlank() }
                 }
+                val ts = togetherState?.togetherSession
+                val isSamePromptTogether = togetherState?.isPaired == true &&
+                    ts != null &&
+                    (ts.confirmedCaptureFormat ?: ts.captureFormat) == "samePrompt"
+                val myUserId = togetherState?.currentUserId
+                val partnerHasShot = ts != null && myUserId != null &&
+                    (if (ts.userAId == myUserId) ts.userBShotAt != null else ts.userAShotAt != null)
+                val isPartnerRevealed = ts?.revealStatus?.ready != false
+                val partnerBitmap = remember(
+                    togetherState?.partnerDisplayBitmap,
+                    togetherState?.partnerPhotoBytes,
+                    isSamePromptTogether,
+                    isPartnerRevealed,
+                ) {
+                    if (!isSamePromptTogether || !isPartnerRevealed) null
+                    else togetherState?.partnerDisplayBitmap
+                        ?: togetherState?.partnerPhotoBytes?.let { bytes ->
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        }
+                }
                 RevealedStage(
                     dailyPrompt = state.dailyPrompt,
                     revealedBitmap = state.revealedBitmap,
@@ -288,9 +310,16 @@ fun HomeScreen(
                     chromaSignature = state.chromaSignature,
                     titleOverride = snapshotTitle,
                     timeMarksCount = timeMarksCount,
+                    isSamePromptTogether = isSamePromptTogether,
+                    partnerBitmap = partnerBitmap,
+                    partnerHasShot = partnerHasShot,
+                    isPartnerRevealed = isPartnerRevealed,
                     onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
                 )
-                TogetherPostCaptureSection(togetherState = togetherState)
+                TogetherPostCaptureSection(
+                    togetherState = togetherState,
+                    hidePartnerPhoto = isSamePromptTogether,
+                )
             }
             state.shutter?.state == ShutterState.FAILED_CONSUMED ||
                 state.shutter?.state == ShutterState.DELETED -> {
@@ -1211,6 +1240,7 @@ private fun ThemeCaptureActionButton(onOpenCamera: () -> Unit) {
 @Composable
 private fun TogetherPostCaptureSection(
     togetherState: app.luminous.core.together.TogetherUiState?,
+    hidePartnerPhoto: Boolean = false,
 ) {
     val ts = togetherState?.togetherSession ?: return
     if (!togetherState.isPaired) return
@@ -1257,8 +1287,8 @@ private fun TogetherPostCaptureSection(
         )
         val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
             togetherState.composedManifest?.dayKey == ts.sessionDate
-        val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
-            if (isComposedMode || !snapshot.isRevealed) null
+        val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, hidePartnerPhoto, snapshot.isRevealed) {
+            if (isComposedMode || hidePartnerPhoto || !snapshot.isRevealed) null
             else togetherState.partnerDisplayBitmap?.asImageBitmap()
                 ?: togetherState.partnerPhotoBytes?.let { bytes ->
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
@@ -1270,7 +1300,7 @@ private fun TogetherPostCaptureSection(
                 contentDescription = "彼此合作影像",
                 modifier = Modifier.padding(top = 4.dp),
             )
-        } else if (snapshot.statusHint != null) {
+        } else if ((!hidePartnerPhoto || !snapshot.isRevealed) && snapshot.statusHint != null) {
             Text(
                 text = snapshot.statusHint,
                 style = LuminousTypography.supporting,
@@ -1399,6 +1429,10 @@ private fun RevealedStage(
     chromaSignature: ChromaSignature?,
     titleOverride: String? = null,
     timeMarksCount: Int = 0,
+    isSamePromptTogether: Boolean = false,
+    partnerBitmap: Bitmap? = null,
+    partnerHasShot: Boolean = false,
+    isPartnerRevealed: Boolean = false,
     onOpenDetail: () -> Unit,
 ) {
     val colors = LuminousTheme.colors
@@ -1414,37 +1448,75 @@ private fun RevealedStage(
             color = colors.muted,
         )
         if (revealedBitmap != null) {
-            val bitmapAspect = remember(revealedBitmap.width, revealedBitmap.height) {
-                if (revealedBitmap.height > 0) {
-                    (revealedBitmap.width.toFloat() / revealedBitmap.height.toFloat()).coerceAtLeast(0.1f)
-                } else {
-                    1f
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenDetail),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(bitmapAspect),
+            if (isSamePromptTogether && (partnerBitmap != null || partnerHasShot)) {
+                val pagerState = rememberPagerState(pageCount = { 2 })
+                val pagerScope = rememberCoroutineScope()
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Image(
-                        bitmap = revealedBitmap.asImageBitmap(),
-                        contentDescription = title,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    app.luminous.designsystem.TimeMarks(
-                        count = timeMarksCount,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 14.dp, bottom = 10.dp),
-                    )
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { page ->
+                        if (page == 0) {
+                            AdaptiveArtworkView(
+                                bitmap = revealedBitmap.asImageBitmap(),
+                                contentDescription = title,
+                                timeMarksCount = timeMarksCount,
+                                onClick = onOpenDetail,
+                            )
+                        } else {
+                            if (partnerBitmap != null && isPartnerRevealed) {
+                                AdaptiveArtworkView(
+                                    bitmap = partnerBitmap.asImageBitmap(),
+                                    contentDescription = "彼此合作影像",
+                                    timeMarksCount = 0,
+                                    onClick = onOpenDetail,
+                                )
+                            } else {
+                                PendingRevealStage(
+                                    revealTimeLabel = null,
+                                    timeMarksCount = 0,
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "01 / ME",
+                            style = LuminousTypography.eyebrow,
+                            color = if (pagerState.currentPage == 0) colors.ink else colors.muted,
+                            modifier = Modifier
+                                .clickable { pagerScope.launch { pagerState.animateScrollToPage(0) } }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                        Text(
+                            text = "·",
+                            style = LuminousTypography.caption,
+                            color = colors.divider,
+                        )
+                        Text(
+                            text = "02 / YOU",
+                            style = LuminousTypography.eyebrow,
+                            color = if (pagerState.currentPage == 1) colors.ink else colors.muted,
+                            modifier = Modifier
+                                .clickable { pagerScope.launch { pagerState.animateScrollToPage(1) } }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
                 }
+            } else {
+                AdaptiveArtworkView(
+                    bitmap = revealedBitmap.asImageBitmap(),
+                    contentDescription = title,
+                    timeMarksCount = timeMarksCount,
+                    onClick = onOpenDetail,
+                )
             }
         }
         Row(
