@@ -613,3 +613,14 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] 单题摄影首页改用 `01 / ME` · `02 / YOU` 横向翻页（时间印记仅保留在 ME 页），并在瞬间档案新增 `BETWEEN US · 彼此` 章节（`00 / TOGETHER` 或 `00 / DOUBLE EXPOSURE`、`01` / `02` 完整作品、时间差 `01h 16m apart` 及全屏缩放翻页）。
 - [x] 新增 `shared/paper/auto_paper.json` 与 `PAPER / 相纸` 设置项（默认关闭，支持 `Classic` / `Minimal` / `Gallery` 三套基于短边比例的非裁切扩边相纸），保持历史作品与拍立得/半格原生相纸不受影响。
 - [x] 补充双端单元测试与文档记录；真机双人联调与视觉走查待真机实拍确认。
+
+## 38. 双人摄影跨平台协议、作品翻页、主题分配与上传压缩优化（2026-12-19）
+
+- [x] Phase 1：统一 `TogetherCaptureMode.parse` / `resolve` 解析 `"single"`（兼容历史 `"samePrompt"`）、`"halfFrame"`、`"doubleExposure"`，消除双端 `samePrompt` 与 `single` 混用。
+- [x] Phase 2：服务端 `X-Render-Meta` 上限提升至 8192 字节并在超限时返回 HTTP 400 `render_meta_too_large`；双端统一 `canonicalFilmId` 映射、生成/解码 `Int64` 范围及历史 `UInt64` 边界 `renderSeed`，并实现逐字段容错反序列化。
+- [x] Phase 3：单幅首页显影门控改用 `TogetherProgressResolver.isRevealed && partnerAllowed`；移除详情页固定 3 帧限制，支持点击 `ME` / `YOU` 精确跳转与 Partner 只读保护。
+- [x] Phase 4：实现跨平台 `CapturePromptResolver`，统一首页与相机左上角双人/个人命题、子任务与 `colorPair` 色块展示。
+- [x] Phase 5：首页双主题与 `colorPair` 增加固定 `01` / `02` 顺序的 `01 / ME` · `02 / YOU` 任务标识及真实色块描边。
+- [x] Phase 6：新增 `SharedPhotoUploadPolicy` 与 `SharedPhotoUploadProcessor`，实现按摄影形式等比缩放、不放大、单次解码后自适应压缩及 EXIF/GPS 剥离。
+- [x] Phase 7：半格与双曝合成统一使用 `A_shared` / `B_shared` 共享副本输入；新增 `PartnerRenderCacheKey` 多维度缓存失效机制，移除首页主线程解码。
+- [x] Phase 8：更新双端真实协议回归测试与规则文档；双真机交叉实拍走查待真机安装后执行。

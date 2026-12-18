@@ -406,4 +406,50 @@ class Phase10SimplifiedTogetherTests {
             ),
         )
     }
+
+    @Test
+    fun `protocol parsing, uint64 boundary seeds, film id normalization and upload policy`() {
+        assertEquals(TogetherCaptureMode.SAME_PROMPT, TogetherCaptureMode.parse("single"))
+        assertEquals(TogetherCaptureMode.SAME_PROMPT, TogetherCaptureMode.parse("samePrompt"))
+        assertEquals(TogetherCaptureMode.TWO_HALVES, TogetherCaptureMode.parse("halfFrame"))
+        assertEquals(TogetherCaptureMode.DOUBLE_EXPOSURE, TogetherCaptureMode.parse("doubleExposure"))
+        assertNull(TogetherCaptureMode.parse("unknownFormat"))
+        assertEquals(TogetherCaptureMode.SAME_PROMPT, TogetherCaptureMode.resolve("single", "halfFrame"))
+        assertEquals(TogetherCaptureMode.SAME_PROMPT, TogetherCaptureMode.resolve(null, "samePrompt"))
+        assertNull(TogetherCaptureMode.resolve("bad", "single"))
+
+        assertEquals("polaroid_sx70", app.luminous.core.together.TogetherPhotoRenderMeta.canonicalFilmId("polaroidSX70"))
+        assertEquals("polaroid_600", app.luminous.core.together.TogetherPhotoRenderMeta.canonicalFilmId("polaroid600"))
+        assertEquals("polaroid_600", app.luminous.core.together.TogetherPhotoRenderMeta.canonicalFilmId("classic600"))
+        assertEquals("polaroid_600", app.luminous.core.together.TogetherPhotoRenderMeta.canonicalFilmId("classic-600"))
+        assertEquals("polaroid_spectra", app.luminous.core.together.TogetherPhotoRenderMeta.canonicalFilmId("polaroidSpectra"))
+        assertEquals("polaroid_type669", app.luminous.core.together.TogetherPhotoRenderMeta.canonicalFilmId("polaroidType669"))
+
+        val seeds = listOf("1", "42", "9223372036854775807", "9223372036854775808", "18446744073709551615")
+        for (seed in seeds) {
+            val raw = """{"filmPresetId":"polaroid600","renderSeed":$seed,"paperMode":"auto","autoPaperEnabled":true,"autoPaperTemplateId":"minimal","unexpected":"ignored"}"""
+            val decoded = app.luminous.core.together.TogetherPhotoRenderMeta.decode(raw)
+            assertTrue("Expected non-null for seed $seed", decoded != null)
+            assertEquals("polaroid_600", decoded?.filmPresetId)
+            assertEquals("auto", decoded?.paperMode)
+            assertEquals(true, decoded?.autoPaperEnabled)
+            assertEquals("minimal", decoded?.autoPaperTemplateId)
+        }
+
+        val singlePolicy = app.luminous.core.together.SharedPhotoUploadPolicy.forFormat("single")
+        assertEquals(2880, singlePolicy.maxLongEdge)
+        assertEquals(90, singlePolicy.initialQuality)
+        assertEquals(2_000_000, singlePolicy.targetBytes)
+        assertEquals(82, singlePolicy.minQuality)
+
+        val hfPolicy = app.luminous.core.together.SharedPhotoUploadPolicy.forFormat("halfFrame")
+        assertEquals(2560, hfPolicy.maxLongEdge)
+        assertEquals(1_500_000, hfPolicy.targetBytes)
+
+        val dePolicy = app.luminous.core.together.SharedPhotoUploadPolicy.forFormat("doubleExposure")
+        assertEquals(2880, dePolicy.maxLongEdge)
+        assertEquals(92, dePolicy.initialQuality)
+        assertEquals(2_500_000, dePolicy.targetBytes)
+        assertEquals(85, dePolicy.minQuality)
+    }
 }

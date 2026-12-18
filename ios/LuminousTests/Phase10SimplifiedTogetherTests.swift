@@ -217,7 +217,9 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
             partnerOriginalData: partnerData,
             storage: storage
         )
-        XCTAssertNil(singleResult)
+        XCTAssertNotNil(singleResult)
+        XCTAssertEqual(singleResult?.captureFormat, "single")
+        XCTAssertEqual(singleResult?.composedOriginalName, "")
 
         let assignments = [
             ParticipantAssignmentPayload(userId: "uB", assignmentIndex: 0, frameIndex: 0, exposureIndex: 0, assignedPrompt: "光", assignedColorHex: nil, scheduledDay: "2099-01-02"),
@@ -583,11 +585,125 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
             storage: storage
         )
         XCTAssertNotNil(spManifest)
-        XCTAssertEqual(spManifest?.captureFormat, "samePrompt")
+        XCTAssertEqual(spManifest?.captureFormat, "single")
         XCTAssertEqual(spManifest?.composedOriginalName, "")
         XCTAssertEqual(spManifest?.role01PhotoId, "photo-a")
         XCTAssertEqual(spManifest?.role02PhotoId, "photo-b")
         XCTAssertEqual(spManifest?.role01ShotAt, "2026-12-18T09:00:00Z" == "bad" ? nil : "2099-01-04T09:00:00Z")
         XCTAssertEqual(spManifest?.composerVersion, TogetherComposedManifest.currentComposerVersion)
+    }
+
+    func testCrossPlatformProtocolAndRenderMetaResilience() {
+        XCTAssertEqual(TogetherCaptureMode.parse("single"), .samePrompt)
+        XCTAssertEqual(TogetherCaptureMode.parse("samePrompt"), .samePrompt)
+        XCTAssertEqual(TogetherCaptureMode.parse("halfFrame"), .twoHalves)
+        XCTAssertEqual(TogetherCaptureMode.parse("doubleExposure"), .doubleExposure)
+        XCTAssertNil(TogetherCaptureMode.parse("unknownFormat"))
+        XCTAssertEqual(TogetherCaptureMode.samePrompt.wireCaptureFormat, "single")
+
+        XCTAssertEqual(TogetherCaptureMode.resolve(confirmed: "single", fallback: "halfFrame"), .samePrompt)
+        XCTAssertEqual(TogetherCaptureMode.resolve(confirmed: nil, fallback: "samePrompt"), .samePrompt)
+        XCTAssertNil(TogetherCaptureMode.resolve(confirmed: "bad", fallback: "single"))
+
+        XCTAssertEqual(FilmProfileCatalog.canonicalFilmId("polaroidSX70"), "polaroid_sx70")
+        XCTAssertEqual(FilmProfileCatalog.canonicalFilmId("polaroid600"), "polaroid_600")
+        XCTAssertEqual(FilmProfileCatalog.canonicalFilmId("classic600"), "polaroid_600")
+        XCTAssertEqual(FilmProfileCatalog.canonicalFilmId("classic-600"), "polaroid_600")
+        XCTAssertEqual(FilmProfileCatalog.canonicalFilmId("polaroidSpectra"), "polaroid_spectra")
+        XCTAssertEqual(FilmProfileCatalog.canonicalFilmId("polaroidType669"), "polaroid_type669")
+
+        let boundarySeeds = ["1", "42", "9223372036854775807", "9223372036854775808", "18446744073709551615"]
+        for seedStr in boundarySeeds {
+            let json = #"{"filmPresetId":"polaroid600","renderSeed":\#(seedStr),"paperMode":"auto","autoPaperEnabled":true,"autoPaperTemplateId":"minimal","unexpectedField":{"nested":123}}"#
+            let decoded = TogetherPhotoRenderMeta.decode(from: json)
+            XCTAssertNotNil(decoded, "Failed for seed \(seedStr)")
+            XCTAssertEqual(decoded?.filmPresetId, "polaroid_600")
+            XCTAssertEqual(decoded?.paperMode, "auto")
+            XCTAssertEqual(decoded?.autoPaperEnabled, true)
+            XCTAssertEqual(decoded?.autoPaperTemplateId, "minimal")
+        }
+    }
+
+    func testCapturePromptResolverAndUploadCompression() {
+        let session = TogetherSessionPayload(
+            sessionId: "s-prompt-1",
+            pairingId: "p-1",
+            sessionDate: "2099-02-01",
+            initiatorUserId: "uA",
+            userAId: "uA",
+            userBId: "uB",
+            captureFormat: "halfFrame",
+            captureSchedule: "sameDay",
+            selectionMode: "chooseOneOfThree",
+            scheduleKind: "daily",
+            status: "locked",
+            lifecycleState: "locked",
+            revision: 2,
+            startsAt: "2099-02-01T00:00:00Z",
+            expiresAt: "2099-02-02T00:00:00Z",
+            sharedSeed: 7,
+            myCandidates: nil,
+            myChoiceId: "c1",
+            selectedByUserId: "uA",
+            alreadyConfirmed: true,
+            assignments: [
+                ParticipantAssignmentPayload(userId: "uB", assignmentIndex: 0, frameIndex: 0, exposureIndex: 0, assignedPrompt: "左岸", assignedColorHex: nil, scheduledDay: "2099-02-01"),
+                ParticipantAssignmentPayload(userId: "uA", assignmentIndex: 1, frameIndex: 1, exposureIndex: 1, assignedPrompt: "右岸", assignedColorHex: nil, scheduledDay: "2099-02-01"),
+            ],
+            roleTurn: "A",
+            partnerHasChosen: true,
+            partnerEligible: true,
+            eligibilitySummary: "ready",
+            selectionLockedAt: "2099-02-01T08:00:00Z",
+            myResolvedPrompt: TogetherPromptCandidate(
+                promptId: "p-hf",
+                promptTitle: "河的两岸",
+                englishTitle: "RIVERBANKS",
+                promptType: "paired",
+                hint: nil,
+                visualSeed: 7,
+                catalogVersion: "1",
+                fromLabel: nil,
+                colorHexA: nil,
+                colorHexB: nil,
+                colorNameA: nil,
+                colorNameB: nil,
+                firstPrompt: "左岸",
+                secondPrompt: "右岸",
+                isSpecial: false
+            ),
+            conflictResolvedBy: nil,
+            deciderTurn: "A",
+            userAShotAt: nil,
+            userBShotAt: nil,
+            completedAt: nil
+        )
+        let presA = CapturePromptResolver.resolve(
+            togetherSession: session,
+            isPaired: true,
+            isTogetherScope: true,
+            myUserId: "uA",
+            personalMode: nil,
+            personalPrompt: nil,
+            acrossTimeWork: nil,
+            dayKey: "2099-02-01"
+        )
+        XCTAssertEqual(presA.assignmentIndex, 1)
+        XCTAssertEqual(presA.myPrompt, "右岸")
+        XCTAssertEqual(presA.partnerPrompt, "左岸")
+        XCTAssertEqual(presA.cameraEyebrow, "HALF FRAME · 02/02")
+
+        let smallJpeg = makeSolidJpeg(color: .systemGreen, size: CGSize(width: 400, height: 300))
+        let smallResult = SharedPhotoUploadProcessor.process(smallJpeg, captureFormat: "single")
+        XCTAssertEqual(smallResult.uploadWidth, smallResult.originalWidth)
+        XCTAssertEqual(smallResult.uploadHeight, smallResult.originalHeight)
+        XCTAssertGreaterThan(smallResult.uploadWidth, 0)
+        XCTAssertEqual(smallResult.captureFormat, "single")
+
+        let largeJpeg = makeSolidJpeg(color: .systemBlue, size: CGSize(width: 3600, height: 2400))
+        let hfResult = SharedPhotoUploadProcessor.process(largeJpeg, captureFormat: "halfFrame")
+        XCTAssertEqual(hfResult.uploadWidth, 2560)
+        XCTAssertEqual(hfResult.uploadHeight, 1707)
+        XCTAssertEqual(hfResult.captureFormat, "halfFrame")
     }
 }

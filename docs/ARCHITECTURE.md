@@ -41,3 +41,9 @@ shared/design/*.json            ──┘
 - `docs/` 根目录：跨平台产品、状态机、相机、瞬间档案与架构文档。
 - `docs/ios/`：iOS 专属真机验证清单与 App Store / TestFlight 发布文档。
 - `docs/android/`：Android 技术选型与模块映射文档。
+
+## 5. 双人摄影跨平台契约与渲染管线
+
+- **统一模式解析**：`TogetherCaptureMode.parse` / `resolve` 将 `"single"` 与历史 `"samePrompt"` 映射为单幅模式，`"halfFrame"` 与 `"doubleExposure"` 映射为合成模式。
+- **渲染元数据兼容**：`FilmProfileCatalog.canonicalFilmId` 与 `TogetherPhotoRenderMeta.canonicalFilmId` 统一客户端预设标识至 `shared/film/presets.json` 标准 ID；`renderSeed` 新生成严格限制在 `1...Int64.max` 并容错解析历史 `UInt64` 数值；服务端 `X-Render-Meta` 上限为 `8192` 字节。
+- **上传压缩与一致合成**：`SharedPhotoUploadProcessor` 按拍摄形式执行等比缩边（单幅/双曝 `2880px`、半格 `2560px`）与自适应 JPEG 压缩；`halfFrame` / `doubleExposure` 均使用双方 `my_shared_upload.jpg`（`A_shared`）+ `partnerBytes`（`B_shared`）作为合成输入，并通过 `PartnerRenderCacheKey`（`sessionId`, `photoId`, `contentSha256`, `renderMetaHash`, `filmProfileVersion`, `paperTemplateVersion`, `renderAlgorithmVersion`）驱动后台重新渲染。

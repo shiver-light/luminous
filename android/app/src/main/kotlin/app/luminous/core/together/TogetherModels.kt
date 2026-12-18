@@ -138,14 +138,16 @@ enum class TogetherCaptureMode(
                 "halfFrame" -> TWO_HALVES
                 "doubleExposure" -> DOUBLE_EXPOSURE
                 else -> {
-                    android.util.Log.w("TogetherCaptureMode", "Unknown wire captureFormat: $trimmed")
+                    runCatching { android.util.Log.w("TogetherCaptureMode", "Unknown wire captureFormat: $trimmed") }
                     null
                 }
             }
         }
 
-        fun resolve(confirmed: String?, fallback: String?): TogetherCaptureMode? =
-            parse(confirmed) ?: parse(fallback)
+        fun resolve(confirmed: String?, fallback: String?): TogetherCaptureMode? {
+            val trimmed = confirmed?.trim()?.takeIf { it.isNotEmpty() }
+            return if (trimmed != null) parse(trimmed) else parse(fallback)
+        }
     }
 }
 

@@ -188,7 +188,10 @@ enum TogetherCaptureMode: String, Codable, CaseIterable, Sendable, Equatable {
     }
 
     static func resolve(confirmed: String?, fallback: String?) -> TogetherCaptureMode? {
-        parse(confirmed) ?? parse(fallback)
+        if let trimmed = confirmed?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
+            return parse(trimmed)
+        }
+        return parse(fallback)
     }
 }
 
