@@ -448,4 +448,146 @@ final class Phase10SimplifiedTogetherTests: XCTestCase {
         XCTAssertEqual(s4.partnerChromaHex, "#445566")
         XCTAssertNil(s4.statusHint)
     }
+
+    func testAutoPaperDynamicTemplateNonCroppingAndPolaroidBypass() {
+        // 3:4 portrait 1200x1600 -> shortEdge = 1200
+        let classic = PaperRenderer.dynamicTemplate(imageWidth: 1200, imageHeight: 1600, template: AutoPaperCatalog.classic)
+        XCTAssertEqual(classic.imageWidth, 1200)
+        XCTAssertEqual(classic.imageHeight, 1600)
+        XCTAssertEqual(classic.leftInset, 48)
+        XCTAssertEqual(classic.topInset, 48)
+        XCTAssertEqual(classic.bottomInset, 168)
+        XCTAssertEqual(classic.outputWidth, 1296)
+        XCTAssertEqual(classic.outputHeight, 1816)
+
+        // 16:9 landscape 1920x1080 -> shortEdge = 1080
+        let minimal = PaperRenderer.dynamicTemplate(imageWidth: 1920, imageHeight: 1080, template: AutoPaperCatalog.minimal)
+        XCTAssertEqual(minimal.imageWidth, 1920)
+        XCTAssertEqual(minimal.imageHeight, 1080)
+        XCTAssertEqual(minimal.leftInset, 27)
+        XCTAssertEqual(minimal.topInset, 27)
+        XCTAssertEqual(minimal.bottomInset, 27)
+
+        // 1:1 square 1000x1000 -> shortEdge = 1000
+        let gallery = PaperRenderer.dynamicTemplate(imageWidth: 1000, imageHeight: 1000, template: AutoPaperCatalog.gallery)
+        XCTAssertEqual(gallery.leftInset, 80)
+        XCTAssertEqual(gallery.topInset, 80)
+        XCTAssertEqual(gallery.bottomInset, 100)
+        XCTAssertEqual(gallery.outputWidth, 1160)
+        XCTAssertEqual(gallery.outputHeight, 1180)
+
+        // Polaroid film bypasses AutoPaperPreferences even if enabled
+        let suiteName = "AutoPaperTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        AutoPaperPreferences.setEnabled(true, defaults: defaults)
+        AutoPaperPreferences.setTemplateID(.gallery, defaults: defaults)
+
+        let polaroidSnap = AutoPaperPreferences.snapshot(filmHasNativePaper: true, defaults: defaults)
+        XCTAssertEqual(polaroidSnap.paperMode, .builtIn)
+        XCTAssertFalse(polaroidSnap.autoPaperEnabled)
+        XCTAssertNil(polaroidSnap.paperTemplateId)
+
+        let paperlessSnap = AutoPaperPreferences.snapshot(filmHasNativePaper: false, defaults: defaults)
+        XCTAssertEqual(paperlessSnap.paperMode, .auto)
+        XCTAssertTrue(paperlessSnap.autoPaperEnabled)
+        XCTAssertEqual(paperlessSnap.paperTemplateId, "gallery")
+    }
+
+    func testTogetherRenderMetaAndTimeDeltaAndSamePromptManifest() async throws {
+        var adj = CameraFilmPreset.monochrome.adjustments
+        adj.paperMode = PaperMode.auto.rawValue
+        adj.autoPaperEnabled = true
+        adj.autoPaperTemplateID = AutoPaperTemplateID.minimal.rawValue
+
+        let encoded = TogetherPhotoRenderMeta.from(adjustments: adj, filmPresetId: "monochrome").encodeCompactJSON()
+        let decoded = TogetherPhotoRenderMeta.decode(from: encoded)
+        XCTAssertEqual(decoded?.filmPresetId, "monochrome")
+        XCTAssertEqual(decoded?.paperMode, "auto")
+        XCTAssertEqual(decoded?.autoPaperEnabled, true)
+        XCTAssertEqual(decoded?.autoPaperTemplateId, "minimal")
+        XCTAssertEqual(decoded?.adjustments?.saturation, 0.0)
+
+        // Legacy JSON without new fields still decodes cleanly
+        let legacyJSON = #"{"filmPresetId":"polaroid_sx70","renderSeed":42}"#
+        let legacy = TogetherPhotoRenderMeta.decode(from: legacyJSON)
+        XCTAssertEqual(legacy?.filmPresetId, "polaroid_sx70")
+        XCTAssertEqual(legacy?.renderSeed, 42)
+        XCTAssertNil(legacy?.autoPaperEnabled)
+
+        // Time delta formatting
+        XCTAssertEqual(
+            TogetherArchiveInfo.computeTimeDelta(shot01: "2026-12-18T08:00:00Z", shot02: "2026-12-18T09:16:00Z"),
+            "01h 16m apart"
+        )
+        XCTAssertEqual(
+            TogetherArchiveInfo.computeTimeDelta(shot01: "2026-12-18T08:00:00Z", shot02: "2026-12-18T08:00:20Z"),
+            "< 1m apart"
+        )
+
+        // Same-prompt manifest persists role01 & role02 with empty composedOriginalName
+        let storage = try PhotoStorageService()
+        let makeJPEG: (UIColor) -> Data = { color in
+            UIGraphicsImageRenderer(size: CGSize(width: 60, height: 80)).image { ctx in
+                color.setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 60, height: 80))
+            }.jpegData(compressionQuality: 0.85)!
+        }
+        let myData = makeJPEG(.systemRed)
+        let partnerData = makeJPEG(.systemBlue)
+        let spSession = TogetherSessionPayload(
+            sessionId: "test-same-prompt-\(UUID().uuidString)",
+            pairingId: "p1",
+            sessionDate: "2099-01-04",
+            initiatorUserId: "uA",
+            userAId: "uA",
+            userBId: "uB",
+            captureFormat: "samePrompt",
+            captureSchedule: "sameDay",
+            selectionMode: "chooseOneOfThree",
+            scheduleKind: "daily",
+            status: "completed",
+            lifecycleState: "completed",
+            revision: 4,
+            startsAt: "2099-01-04T00:00:00Z",
+            expiresAt: "2099-01-05T00:00:00Z",
+            sharedSeed: 77,
+            myCandidates: nil,
+            myChoiceId: nil,
+            selectedByUserId: "uA",
+            alreadyConfirmed: true,
+            assignments: [
+                ParticipantAssignmentPayload(userId: "uA", assignmentIndex: 0, frameIndex: 0, exposureIndex: 0, assignedPrompt: "光", assignedColorHex: nil, scheduledDay: "2099-01-04"),
+                ParticipantAssignmentPayload(userId: "uB", assignmentIndex: 1, frameIndex: 1, exposureIndex: 1, assignedPrompt: "光", assignedColorHex: nil, scheduledDay: "2099-01-04"),
+            ],
+            roleTurn: "A",
+            partnerHasChosen: true,
+            partnerEligible: true,
+            eligibilitySummary: "ready",
+            selectionLockedAt: "2099-01-04T08:00:00Z",
+            myResolvedPrompt: nil,
+            conflictResolvedBy: nil,
+            deciderTurn: "A",
+            userAShotAt: "2099-01-04T09:00:00Z",
+            userBShotAt: "2099-01-04T10:16:00Z",
+            completedAt: "2099-01-04T10:16:00Z"
+        )
+        let spManifest = try await TogetherArtworkComposer.composeIfReady(
+            session: spSession,
+            myUserId: "uA",
+            myOriginalData: myData,
+            partnerOriginalData: partnerData,
+            myRenderMeta: encoded,
+            partnerRenderMeta: legacyJSON,
+            myPhotoId: "photo-a",
+            partnerPhotoId: "photo-b",
+            storage: storage
+        )
+        XCTAssertNotNil(spManifest)
+        XCTAssertEqual(spManifest?.captureFormat, "samePrompt")
+        XCTAssertEqual(spManifest?.composedOriginalName, "")
+        XCTAssertEqual(spManifest?.role01PhotoId, "photo-a")
+        XCTAssertEqual(spManifest?.role02PhotoId, "photo-b")
+        XCTAssertEqual(spManifest?.role01ShotAt, "2026-12-18T09:00:00Z" == "bad" ? nil : "2099-01-04T09:00:00Z")
+        XCTAssertEqual(spManifest?.composerVersion, TogetherComposedManifest.currentComposerVersion)
+    }
 }

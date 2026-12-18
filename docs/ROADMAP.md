@@ -604,3 +604,12 @@ Theme P6 内容复核（2026-12-10）：修正三处跨类重名，全库 880 �
 - [x] Android 接入极光推送 `cn.jiguang.sdk:jpush:5.9.2`（`LuminousApplication`、`LuminousJPushReceiver`、`JCollectionAuth.setAuth` 隐私合规初始化、`POST_NOTIFICATIONS` 权限、`luminous_partner` 通知渠道、ProGuard 规则、冷/热启动跳转与前台去重）。
 - [x] 补充双端 Debug Push Diagnostics、`docs/PUSH_NOTIFICATION.md` 与 `docs/PUSH_DEPLOYMENT.md`。
 - [ ] 腾讯云实库迁移部署与 iOS TestFlight / Android Release（含荣耀厂商通道）双机交叉真机推送验收待人工配置凭据后完成。
+
+## 37. 双人摄影作品展示、瞬间档案与自动相纸系统（2026-12-19）
+
+- [x] 修复 Partner 照片 180pt/180dp 固定高度裁切与直接解码问题，改为基于 `TogetherPhotoRenderMeta`（含 Polaroid 预设、非 Polaroid 预设参数调整与自动相纸快照）异步渲染并使用 `AdaptiveRevealedPhotoView` / `AdaptiveArtworkView` 按原比例完整展示。
+- [x] 统一 `TogetherComposedManifest`（`composerVersion = 2`）覆盖 `samePrompt` / `halfFrame` / `doubleExposure` 三种模式，记录双方原始帧、`photoId`、`shotAt`、渲染快照及多维度缓存失效校验。
+- [x] 修复 `HalfFrameRenderer`（分格保留各自胶片色彩但不叠单张相纸，统一输出单张半格底片边）与 `DoubleExposureRenderer`（原片混合后统一应用一次胶片与相纸渲染）。
+- [x] 单题摄影首页改用 `01 / ME` · `02 / YOU` 横向翻页（时间印记仅保留在 ME 页），并在瞬间档案新增 `BETWEEN US · 彼此` 章节（`00 / TOGETHER` 或 `00 / DOUBLE EXPOSURE`、`01` / `02` 完整作品、时间差 `01h 16m apart` 及全屏缩放翻页）。
+- [x] 新增 `shared/paper/auto_paper.json` 与 `PAPER / 相纸` 设置项（默认关闭，支持 `Classic` / `Minimal` / `Gallery` 三套基于短边比例的非裁切扩边相纸），保持历史作品与拍立得/半格原生相纸不受影响。
+- [x] 补充双端单元测试与文档记录；真机双人联调与视觉走查待真机实拍确认。

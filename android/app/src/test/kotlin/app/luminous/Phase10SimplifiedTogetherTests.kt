@@ -324,4 +324,86 @@ class Phase10SimplifiedTogetherTests {
         assertEquals("#445566", s4.partnerChromaHex)
         assertNull(s4.statusHint)
     }
+
+    @Test
+    fun `auto paper dynamic template expands canvas without cropping across aspect ratios`() {
+        // 3:4 portrait 1200x1600 -> shortEdge = 1200
+        val classic = app.luminous.core.imaging.PaperRenderer.dynamicTemplate(
+            imageWidth = 1200,
+            imageHeight = 1600,
+            template = app.luminous.core.imaging.AutoPaperCatalog.classic,
+        )
+        assertEquals(1200, classic.imageWidth)
+        assertEquals(1600, classic.imageHeight)
+        assertEquals(48, classic.leftInset)
+        assertEquals(48, classic.topInset)
+        assertEquals(168, classic.bottomInset)
+        assertEquals(1296, classic.outputWidth)
+        assertEquals(1816, classic.outputHeight)
+
+        // 16:9 landscape 1920x1080 -> shortEdge = 1080
+        val minimal = app.luminous.core.imaging.PaperRenderer.dynamicTemplate(
+            imageWidth = 1920,
+            imageHeight = 1080,
+            template = app.luminous.core.imaging.AutoPaperCatalog.minimal,
+        )
+        assertEquals(1920, minimal.imageWidth)
+        assertEquals(1080, minimal.imageHeight)
+        assertEquals(27, minimal.leftInset)
+        assertEquals(27, minimal.topInset)
+        assertEquals(27, minimal.bottomInset)
+
+        // 1:1 square 1000x1000 -> shortEdge = 1000
+        val gallery = app.luminous.core.imaging.PaperRenderer.dynamicTemplate(
+            imageWidth = 1000,
+            imageHeight = 1000,
+            template = app.luminous.core.imaging.AutoPaperCatalog.gallery,
+        )
+        assertEquals(80, gallery.leftInset)
+        assertEquals(80, gallery.topInset)
+        assertEquals(100, gallery.bottomInset)
+        assertEquals(1160, gallery.outputWidth)
+        assertEquals(1180, gallery.outputHeight)
+    }
+
+    @Test
+    fun `together render meta and archive time delta decode cleanly`() {
+        val meta = app.luminous.core.together.TogetherPhotoRenderMeta(
+            filmPresetId = "monochrome",
+            renderSeed = 99L,
+            adjustments = app.luminous.core.together.TogetherRenderAdjustments(saturation = 0f),
+            paperMode = app.luminous.core.imaging.PaperMode.AUTO.wireValue,
+            autoPaperEnabled = true,
+            autoPaperTemplateId = "minimal",
+        )
+        val encoded = meta.encodeCompactJson()
+        val decoded = app.luminous.core.together.TogetherPhotoRenderMeta.decode(encoded)
+        assertEquals("monochrome", decoded?.filmPresetId)
+        assertEquals("auto", decoded?.paperMode)
+        assertEquals(true, decoded?.autoPaperEnabled)
+        assertEquals("minimal", decoded?.autoPaperTemplateId)
+        assertEquals(0f, decoded?.adjustments?.saturation)
+
+        val legacy = app.luminous.core.together.TogetherPhotoRenderMeta.decode(
+            """{"filmPresetId":"polaroid_sx70","renderSeed":42}""",
+        )
+        assertEquals("polaroid_sx70", legacy?.filmPresetId)
+        assertEquals(42L, legacy?.renderSeed)
+        assertNull(legacy?.autoPaperEnabled)
+
+        assertEquals(
+            "01h 16m apart",
+            app.luminous.features.momentarchive.TogetherArchiveInfo.computeTimeDelta(
+                "2026-12-18T08:00:00Z",
+                "2026-12-18T09:16:00Z",
+            ),
+        )
+        assertEquals(
+            "< 1m apart",
+            app.luminous.features.momentarchive.TogetherArchiveInfo.computeTimeDelta(
+                "2026-12-18T08:00:00Z",
+                "2026-12-18T08:00:20Z",
+            ),
+        )
+    }
 }
