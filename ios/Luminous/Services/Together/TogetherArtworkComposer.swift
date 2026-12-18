@@ -79,6 +79,11 @@ struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
     let autoPaperEnabled: Bool?
     let autoPaperTemplateId: String?
 
+    enum CodingKeys: String, CodingKey {
+        case filmPresetId, filmProfileVersion, renderSeed, seasonalParams, adjustments
+        case paperMode, autoPaperEnabled, autoPaperTemplateId
+    }
+
     init(
         filmPresetId: String? = nil,
         filmProfileVersion: Int? = nil,
@@ -99,8 +104,27 @@ struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
         self.autoPaperTemplateId = autoPaperTemplateId
     }
 
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let rawFilm = try? c.decodeIfPresent(String.self, forKey: .filmPresetId)
+        self.filmPresetId = FilmProfileCatalog.canonicalFilmId(rawFilm) ?? rawFilm
+        self.filmProfileVersion = try? c.decodeIfPresent(Int.self, forKey: .filmProfileVersion)
+        if let u = try? c.decodeIfPresent(UInt64.self, forKey: .renderSeed) {
+            self.renderSeed = u
+        } else if let s = try? c.decodeIfPresent(Int64.self, forKey: .renderSeed) {
+            self.renderSeed = UInt64(bitPattern: s)
+        } else {
+            self.renderSeed = nil
+        }
+        self.seasonalParams = try? c.decodeIfPresent(ResolvedSeasonalRenderParameters.self, forKey: .seasonalParams)
+        self.adjustments = try? c.decodeIfPresent(TogetherRenderAdjustments.self, forKey: .adjustments)
+        self.paperMode = try? c.decodeIfPresent(String.self, forKey: .paperMode)
+        self.autoPaperEnabled = try? c.decodeIfPresent(Bool.self, forKey: .autoPaperEnabled)
+        self.autoPaperTemplateId = try? c.decodeIfPresent(String.self, forKey: .autoPaperTemplateId)
+    }
+
     static func from(adjustments: ImageAdjustments?, filmPresetId: String? = nil) -> TogetherPhotoRenderMeta {
-        let resolvedId = filmPresetId ?? adjustments?.filmProfileID ?? inferPresetId(from: adjustments)
+        let resolvedId = FilmProfileCatalog.canonicalFilmId(filmPresetId ?? adjustments?.filmProfileID ?? inferPresetId(from: adjustments))
         let compactAdj: TogetherRenderAdjustments? = {
             guard let adj = adjustments else { return nil }
             let base = ImageAdjustments()
@@ -327,13 +351,7 @@ enum TogetherArtworkComposer {
     }
 
     private static func normalizeFilmPresetId(_ raw: String) -> String {
-        switch raw {
-        case "polaroidSX70": return "polaroid_sx70"
-        case "polaroid600", "classic-600": return "polaroid_600"
-        case "polaroidSpectra": return "polaroid_spectra"
-        case "polaroidType669": return "polaroid_type669"
-        default: return raw
-        }
+        FilmProfileCatalog.canonicalFilmId(raw) ?? raw
     }
 
     private static func resolveFilmAndAdjustments(from meta: TogetherPhotoRenderMeta?) -> (FilmProfile?, ImageAdjustments?) {

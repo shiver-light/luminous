@@ -353,9 +353,22 @@ enum FilmProfileCatalog {
 
     static let allProfiles: [FilmProfile] = [sx70, polaroid600, spectra, type669]
 
+    static func canonicalFilmId(_ raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        switch trimmed {
+        case "polaroidSX70": return "polaroid_sx70"
+        case "polaroid600", "classic600", "classic-600": return "polaroid_600"
+        case "polaroidSpectra": return "polaroid_spectra"
+        case "polaroidType669": return "polaroid_type669"
+        default: return trimmed
+        }
+    }
+
     static func profile(id: String) -> FilmProfile? {
-        if id == "classic-600" { return polaroid600 }
-        return allProfiles.first { $0.id == id }
+        let canonical = canonicalFilmId(id) ?? id
+        return allProfiles.first { $0.id == canonical }
     }
 
     static func paperTemplate(for kind: PaperTemplateKind) -> PaperTemplate {

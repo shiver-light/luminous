@@ -19,6 +19,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -78,11 +85,65 @@ data class TogetherPhotoRenderMeta(
             val jsonText = if (raw.startsWith(B64_PREFIX)) {
                 runCatching {
                     String(java.util.Base64.getDecoder().decode(raw.removePrefix(B64_PREFIX)), Charsets.UTF_8)
+                }.onFailure {
+                    android.util.Log.w("TogetherRenderMeta", "Failed to base64 decode renderMeta: ${it.javaClass.simpleName}")
                 }.getOrNull() ?: return null
             } else {
                 raw
             }
-            return runCatching { TogetherArtworkComposer.json.decodeFromString<TogetherPhotoRenderMeta>(jsonText) }.getOrNull()
+            val obj = runCatching {
+                TogetherArtworkComposer.json.parseToJsonElement(jsonText).jsonObject
+            }.onFailure {
+                android.util.Log.w("TogetherRenderMeta", "Failed to parse renderMeta JSON: ${it.javaClass.simpleName}")
+            }.getOrNull() ?: return null
+            return decodeResilient(obj)
+        }
+
+        private fun decodeResilient(obj: JsonObject): TogetherPhotoRenderMeta {
+            val rawFilmId = runCatching { obj["filmPresetId"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            val filmPresetId = canonicalFilmId(rawFilmId)
+            val filmProfileVersion = runCatching { obj["filmProfileVersion"]?.jsonPrimitive?.intOrNull }.getOrNull()
+            val renderSeed = runCatching {
+                val content = obj["renderSeed"]?.jsonPrimitive?.contentOrNull?.trim()
+                if (content.isNullOrEmpty()) null
+                else content.toLongOrNull() ?: content.toULongOrNull()?.toLong() ?: java.math.BigInteger(content).toLong()
+            }.getOrNull()
+            val seasonalParams = runCatching {
+                obj["seasonalParams"]?.let { el ->
+                    if (el.toString() == "null") null
+                    else TogetherArtworkComposer.json.decodeFromJsonElement<ResolvedSeasonalRenderParameters>(el)
+                }
+            }.getOrNull()
+            val adjustments = runCatching {
+                obj["adjustments"]?.let { el ->
+                    if (el.toString() == "null") null
+                    else TogetherArtworkComposer.json.decodeFromJsonElement<TogetherRenderAdjustments>(el)
+                }
+            }.getOrNull()
+            val paperMode = runCatching { obj["paperMode"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            val autoPaperEnabled = runCatching { obj["autoPaperEnabled"]?.jsonPrimitive?.booleanOrNull }.getOrNull()
+            val autoPaperTemplateId = runCatching { obj["autoPaperTemplateId"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            return TogetherPhotoRenderMeta(
+                filmPresetId = filmPresetId,
+                filmProfileVersion = filmProfileVersion,
+                renderSeed = renderSeed,
+                seasonalParams = seasonalParams,
+                adjustments = adjustments,
+                paperMode = paperMode,
+                autoPaperEnabled = autoPaperEnabled,
+                autoPaperTemplateId = autoPaperTemplateId,
+            )
+        }
+
+        fun canonicalFilmId(raw: String?): String? {
+            val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return when (trimmed) {
+                "polaroidSX70" -> "polaroid_sx70"
+                "polaroid600", "classic600", "classic-600" -> "polaroid_600"
+                "polaroidSpectra" -> "polaroid_spectra"
+                "polaroidType669" -> "polaroid_type669"
+                else -> trimmed
+            }
         }
     }
 }
@@ -169,13 +230,8 @@ object TogetherArtworkComposer {
         return (role01Id to firstBytes) to (role02Id to secondBytes)
     }
 
-    private fun normalizeFilmPresetId(raw: String?): String? = when (raw) {
-        "polaroidSX70" -> "polaroid_sx70"
-        "polaroid600", "classic-600" -> "polaroid_600"
-        "polaroidSpectra" -> "polaroid_spectra"
-        "polaroidType669" -> "polaroid_type669"
-        else -> raw
-    }
+    private fun normalizeFilmPresetId(raw: String?): String? =
+        TogetherPhotoRenderMeta.canonicalFilmId(raw)
 
     suspend fun renderStyledBitmap(
         rawBytes: ByteArray,

@@ -114,7 +114,11 @@ func (h *Handler) UploadEncryptedPhoto(c *gin.Context) {
 		slot = &rawSlot
 	}
 	var renderMeta *string
-	if rawMeta := strings.TrimSpace(c.GetHeader("X-Render-Meta")); rawMeta != "" && len(rawMeta) <= 4096 {
+	if rawMeta := strings.TrimSpace(c.GetHeader("X-Render-Meta")); rawMeta != "" {
+		if len(rawMeta) > 8192 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 10400, "message": "render_meta_too_large", "requestId": middleware.GetRequestID(c)})
+			return
+		}
 		renderMeta = &rawMeta
 	}
 

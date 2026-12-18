@@ -437,7 +437,7 @@ final class CameraViewModel {
                 }
             }
             if let filmID = selectedAdjustments.filmProfileID {
-                let seedValue = UInt64.random(in: 1...UInt64.max)
+                let seedValue = UInt64.random(in: 1...UInt64(Int64.max))
                 selectedAdjustments.filmSeed = seedValue
                 if TemperatureResponseProfile.isSupportedPolaroid(filmID) {
                     let mode = SeasonalDevelopmentMode.from(raw: UserDefaults.standard.string(forKey: "seasonalDevelopmentMode"))
@@ -466,7 +466,7 @@ final class CameraViewModel {
             var finalDisplayData: Data? = nil
             var effectiveRevealAt = revealAt
             if !isTogetherCapture, var pendingWork = activeAcrossTimeWork, pendingWork.state == .readyForSecond, let firstCap = pendingWork.firstCapture {
-                let secondSeed = selectedAdjustments.filmSeed ?? UInt64.random(in: 1...UInt64.max)
+                let secondSeed = selectedAdjustments.filmSeed ?? UInt64.random(in: 1...UInt64(Int64.max))
                 let secondCap = CaptureRecordSnapshot(
                     captureID: UUID().uuidString,
                     workID: pendingWork.workID,
@@ -634,7 +634,7 @@ final class CameraViewModel {
                 let delay = max(0, Int(effectiveRevealAt.timeIntervalSince(claim.consumedAt)))
                 let renderMeta = TogetherPhotoRenderMeta.from(
                     adjustments: selectedAdjustments,
-                    filmPresetId: controls.filmPreset.id
+                    filmPresetId: FilmProfileCatalog.canonicalFilmId(selectedAdjustments.filmProfileID ?? controls.filmPreset.id)
                 ).encodeCompactJSON()
                 TogetherCoordinator.shared.stageLocalTogetherCapture(
                     sessionId: sid,
