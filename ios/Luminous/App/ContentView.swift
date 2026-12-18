@@ -294,7 +294,11 @@ private struct InspirationScreen: View {
         .background(LuminousTheme.paper)
         .task { await viewModel?.refresh() }
         .navigationDestination(isPresented: $navigateToTodayDetail) {
-            PhotoDetailView(dayKey: viewModel?.todayKey ?? "", viewModel: libraryViewModel) {
+            PhotoDetailView(
+                dayKey: viewModel?.todayKey ?? "",
+                viewModel: libraryViewModel,
+                initialTarget: todayDetailTarget
+            ) {
                 PhotoEditorScreen(viewModel: libraryViewModel)
             }
         }
@@ -529,8 +533,29 @@ private struct InspirationScreen: View {
             return ts
         }()
         let partnerRenderedImage: UIImage? = {
-            guard samePromptTogetherSession != nil,
-                  samePromptTogetherSession?.revealStatus?.ready != false,
+            guard let ts = samePromptTogetherSession else {
+                return nil
+            }
+            let snapshot = TogetherProgressResolver.resolve(
+                session: ts,
+                myUserId: togetherCoordinator.cachedUserId,
+                myName: togetherCoordinator.displayName,
+                partnerName: togetherCoordinator.partnerDisplayInitial,
+                localShutterConsumed: viewModel?.shutterState != nil,
+                shutterRecord: togetherCoordinator.shutterSyncRecord,
+                pendingOps: togetherCoordinator.pendingOps,
+                syncTasks: togetherCoordinator.syncTasks,
+                sessionPhotos: togetherCoordinator.sessionPhotos,
+                partnerPhotoAvailable: togetherCoordinator.partnerPhotoData != nil,
+                myChromaHex: viewModel?.todayChroma?.representativeHex,
+                partnerChromaHex: nil,
+                isStale: togetherCoordinator.lastSyncFailed
+            )
+            let partnerAllowed = togetherCoordinator.sessionPhotos.first(where: {
+                $0.uploaderUserId != togetherCoordinator.cachedUserId
+            })?.downloadAllowed == true
+            guard snapshot.isRevealed,
+                  partnerAllowed,
                   let pData = togetherCoordinator.partnerDisplayData ?? togetherCoordinator.partnerPhotoData else {
                 return nil
             }
@@ -547,6 +572,7 @@ private struct InspirationScreen: View {
                 VStack(spacing: LuminousSpacing.small) {
                     TabView(selection: $samePromptPage) {
                         Button {
+                            todayDetailTarget = .mine
                             navigateToTodayDetail = true
                         } label: {
                             AdaptiveRevealedPhotoView(
@@ -564,6 +590,7 @@ private struct InspirationScreen: View {
                         Group {
                             if let partnerRenderedImage {
                                 Button {
+                                    todayDetailTarget = .partner
                                     navigateToTodayDetail = true
                                 } label: {
                                     AdaptiveRevealedPhotoView(
@@ -620,6 +647,7 @@ private struct InspirationScreen: View {
                 }
             } else {
                 Button {
+                    todayDetailTarget = .mine
                     navigateToTodayDetail = true
                 } label: {
                     AdaptiveRevealedPhotoView(
@@ -649,6 +677,7 @@ private struct InspirationScreen: View {
         }
 
         Button {
+            todayDetailTarget = (samePromptPage == 1 && partnerRenderedImage != nil) ? .partner : .mine
             navigateToTodayDetail = true
         } label: {
             HStack(alignment: .center, spacing: LuminousSpacing.medium) {
@@ -756,6 +785,7 @@ private struct InspirationScreen: View {
 
     @State private var showTogetherDetailSheet = false
     @State private var samePromptPage: Int = 0
+    @State private var todayDetailTarget: ArtworkPresentationTarget = .mine
 
     @ViewBuilder
     private func togetherPostCaptureCard(availableWidth: CGFloat, maxHeight: CGFloat) -> some View {

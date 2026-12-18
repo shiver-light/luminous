@@ -35,6 +35,7 @@ data class PhotoDetailUiState(
     val acrossTimeWork: AcrossTimeWork? = null,
     val renderedBitmap: Bitmap? = null,
     val composedFrames: List<Bitmap> = emptyList(),
+    val composedFrameLabels: List<String> = emptyList(),
     val adjustments: ImageAdjustments = ImageAdjustments(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -137,7 +138,7 @@ class PhotoDetailViewModel(
                 } else {
                     null
                 }
-                val composedFrames = if (togetherManifest != null && bitmap != null) {
+                val framePair = if (togetherManifest != null && bitmap != null) {
                     val filmPresets = container.catalogSnapshot?.filmPresets?.takeIf { it.isNotEmpty() }
                         ?: runCatching { container.assetLoader.loadSnapshot().filmPresets }.getOrDefault(emptyList())
                     val myUserId = container.togetherCoordinator.uiState.value.currentUserId
@@ -181,13 +182,22 @@ class PhotoDetailViewModel(
                         )
                     }
                     if (f1 != null && f2 != null) {
-                        if (isComposedTogether) listOf(bitmap, f1, f2) else listOf(f1, f2)
+                        if (isComposedTogether) {
+                            listOf(bitmap, f1, f2) to listOf("01 共同作品", "02 第一张原片", "03 第二张原片")
+                        } else {
+                            val mineIsRole02 = (myUserId != null && togetherManifest.role02UserId == myUserId)
+                            val myBmp = if (mineIsRole02) f2 else f1
+                            val partnerBmp = if (mineIsRole02) f1 else f2
+                            listOf(myBmp, partnerBmp) to listOf("01 / ME", "02 / YOU")
+                        }
                     } else {
-                        emptyList()
+                        emptyList<Bitmap>() to emptyList()
                     }
                 } else {
-                    emptyList()
+                    emptyList<Bitmap>() to emptyList()
                 }
+                val composedFrames = framePair.first
+                val composedFrameLabels = framePair.second
                 PhotoDetailUiState(
                     isLoading = false,
                     dayKey = dayKey,
@@ -198,6 +208,7 @@ class PhotoDetailViewModel(
                     acrossTimeWork = linkedWork,
                     renderedBitmap = bitmap,
                     composedFrames = composedFrames,
+                    composedFrameLabels = composedFrameLabels,
                     adjustments = initialAdjustments,
                 )
             }.onSuccess { state ->

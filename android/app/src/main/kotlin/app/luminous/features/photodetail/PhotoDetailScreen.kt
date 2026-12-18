@@ -63,6 +63,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun PhotoDetailScreen(
     viewModel: PhotoDetailViewModel,
+    initialTarget: String = "mine",
     onBack: () -> Unit,
     onOpenArchive: () -> Unit,
 ) {
@@ -70,6 +71,16 @@ fun PhotoDetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
     var confirmDelete by remember { mutableStateOf(false) }
+    var selectedFramePage by remember(state.dayKey, initialTarget, state.composedFrames.size) {
+        val count = state.composedFrames.size
+        val idx = when (initialTarget) {
+            "partner" -> if (count == 2) 1 else 0
+            "role01" -> if (count >= 2) 1 else 0
+            "role02" -> if (count >= 3) 2 else if (count == 2) 1 else 0
+            else -> 0
+        }
+        mutableStateOf(idx)
+    }
 
     LaunchedEffect(state.isDeleted) {
         if (state.isDeleted) onBack()
@@ -97,7 +108,8 @@ fun PhotoDetailScreen(
         LuminousTopBar(
             onBack = onBack,
             trailing = {
-                if (state.artwork != null && !state.isEditing) {
+                val isPartnerReadOnly = (state.composedFrames.size == 2 && selectedFramePage == 1)
+                if (state.artwork != null && !state.isEditing && !isPartnerReadOnly) {
                     IconButton(onClick = { viewModel.startEditing() }) {
                         Icon(LuminousIcons.Tune, contentDescription = "调整画质", tint = colors.ink, modifier = Modifier.size(LuminousIcons.iconSize))
                     }
@@ -122,10 +134,18 @@ fun PhotoDetailScreen(
             }
         } else {
             val frames = state.composedFrames
-            if (frames.size == 3 && !state.isEditing) {
-                var selectedFramePage by remember(state.dayKey) { mutableStateOf(0) }
-                val safeIndex = selectedFramePage.coerceIn(0, 2)
-                val labels = listOf("01 共同作品", "02 第一张原片", "03 第二张原片")
+            if (frames.size >= 2 && !state.isEditing) {
+                val safeIndex = selectedFramePage.coerceIn(0, frames.lastIndex)
+                val defaultLabels = if (frames.size == 2) {
+                    listOf("01 / ME", "02 / YOU")
+                } else {
+                    listOf("01 共同作品", "02 第一张原片", "03 第二张原片")
+                }
+                val labels = if (state.composedFrameLabels.size == frames.size) {
+                    state.composedFrameLabels
+                } else {
+                    defaultLabels
+                }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -142,7 +162,7 @@ fun PhotoDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (idx in 0..2) {
+                            for (idx in frames.indices) {
                                 Box(
                                     modifier = Modifier
                                         .size(if (idx == safeIndex) 7.dp else 5.dp)

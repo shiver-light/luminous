@@ -221,6 +221,7 @@ final class LibraryViewModel {
     var selectedChroma: ChromaSignature?
     var selectedImage: Data?
     var selectedComposedFrames: [Data] = []
+    var selectedComposedFrameLabels: [String] = []
     var selectedTogetherArchive: TogetherArchiveInfo? = nil
     var selectedPrompt = ""
     var selectedTheme: PhotoPrompt?
@@ -393,6 +394,7 @@ final class LibraryViewModel {
         let version = previewVersion
         selectedImage = nil
         selectedComposedFrames = []
+        selectedComposedFrameLabels = []
         selectedTogetherArchive = nil
         selectedArtwork = nil
         selectedAcrossTimeWork = nil
@@ -486,7 +488,17 @@ final class LibraryViewModel {
                         processing: processing
                     )
                     if version == previewVersion {
-                        selectedComposedFrames = isComposedTogether ? [rendered, styled1, styled2] : [styled1, styled2]
+                        if isComposedTogether {
+                            selectedComposedFrames = [rendered, styled1, styled2]
+                            selectedComposedFrameLabels = ["01 共同作品", "02 第一张原片", "03 第二张原片"]
+                        } else {
+                            let myId = TogetherCoordinator.shared.cachedUserId
+                            let mineIsRole02 = (myId != nil && manifest.role02UserId == myId)
+                            let myFrame = mineIsRole02 ? styled2 : styled1
+                            let partnerFrame = mineIsRole02 ? styled1 : styled2
+                            selectedComposedFrames = [myFrame, partnerFrame]
+                            selectedComposedFrameLabels = ["01 / ME", "02 / YOU"]
+                        }
                         selectedTogetherArchive = TogetherArchiveInfo.build(
                             manifest: manifest,
                             composedData: isComposedTogether ? rendered : nil,
@@ -679,6 +691,7 @@ final class LibraryViewModel {
             selectedArtwork = nil
             selectedImage = nil
         selectedComposedFrames = []
+            selectedComposedFrameLabels = []
             selectedTogetherArchive = nil
             selectedMoment = nil
             previewSource = nil
@@ -774,6 +787,7 @@ final class LibraryViewModel {
             selectedArtwork = nil
             selectedImage = nil
         selectedComposedFrames = []
+            selectedComposedFrameLabels = []
             selectedTogetherArchive = nil
             await refresh(visibleMonth: clock.now)
             #if DEBUG

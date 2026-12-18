@@ -5,6 +5,7 @@ import UIKit
 struct PhotoDetailView<EditorDestination: View>: View {
     let dayKey: String
     var viewModel: LibraryViewModel?
+    var initialTarget: ArtworkPresentationTarget = .mine
     @ViewBuilder let editorDestination: () -> EditorDestination
 
     @Environment(\.dismiss) private var dismiss
@@ -133,9 +134,26 @@ struct PhotoDetailView<EditorDestination: View>: View {
             }
         }
         .fullScreenCover(isPresented: $showingFullScreen) {
-            if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
+            let frames = viewModel?.selectedComposedFrames ?? []
+            let activeData: Data? = {
+                if frames.count >= 2 {
+                    let idx = min(max(selectedFramePage, 0), frames.count - 1)
+                    return frames[idx]
+                }
+                return viewModel?.selectedImage
+            }()
+            if let data = activeData, let image = UIImage(data: data) {
                 PhotoFullScreenView(image: image)
             }
+        }
+        .onAppear {
+            applyInitialTarget()
+        }
+        .onChange(of: initialTarget) { _, _ in
+            applyInitialTarget()
+        }
+        .onChange(of: viewModel?.selectedComposedFrames.count ?? 0) { _, _ in
+            applyInitialTarget()
         }
         .sheet(isPresented: $showingShareTemplates) {
             if let data = viewModel?.selectedImage, let image = UIImage(data: data) {
@@ -192,7 +210,9 @@ struct PhotoDetailView<EditorDestination: View>: View {
 
             Spacer()
 
-            if viewModel?.selectedArtwork != nil {
+            let frames = viewModel?.selectedComposedFrames ?? []
+            let isPartnerReadOnly = (frames.count == 2 && selectedFramePage == 1)
+            if viewModel?.selectedArtwork != nil && !isPartnerReadOnly {
                 Menu {
                     Button {
                         prepareExport(original: false)
@@ -303,18 +323,35 @@ struct PhotoDetailView<EditorDestination: View>: View {
         }
     }
 
+    private func applyInitialTarget() {
+        let count = viewModel?.selectedComposedFrames.count ?? 0
+        switch initialTarget {
+        case .partner:
+            selectedFramePage = (count == 2) ? 1 : 0
+        case .role01:
+            selectedFramePage = (count >= 2) ? 1 : 0
+        case .role02:
+            selectedFramePage = (count >= 3) ? 2 : ((count == 2) ? 1 : 0)
+        case .mine, .composed:
+            selectedFramePage = 0
+        }
+    }
+
     private var photoStage: some View {
         Group {
             let frames = viewModel?.selectedComposedFrames ?? []
-            if frames.count == 3 {
+            if frames.count >= 2 {
                 let safeIndex = min(max(selectedFramePage, 0), frames.count - 1)
-                let labels = ["01 共同作品", "02 第一张原片", "03 第二张原片"]
+                let defaultLabels = frames.count == 2
+                    ? ["01 / ME", "02 / YOU"]
+                    : ["01 共同作品", "02 第一张原片", "03 第二张原片"]
+                let labels = (viewModel?.selectedComposedFrameLabels.count == frames.count)
+                    ? (viewModel?.selectedComposedFrameLabels ?? defaultLabels)
+                    : defaultLabels
                 VStack(spacing: 10) {
                     if let image = UIImage(data: frames[safeIndex]) {
                         Button {
-                            if safeIndex == 0 {
-                                showingFullScreen = true
-                            }
+                            showingFullScreen = true
                         } label: {
                             Image(uiImage: image)
                                 .resizable()
@@ -327,7 +364,7 @@ struct PhotoDetailView<EditorDestination: View>: View {
                     }
                     HStack(spacing: 10) {
                         HStack(spacing: 6) {
-                            ForEach(0..<3, id: \.self) { idx in
+                            ForEach(0..<frames.count, id: \.self) { idx in
                                 Button {
                                     withAnimation(.easeInOut(duration: 0.2)) {
                                         selectedFramePage = idx

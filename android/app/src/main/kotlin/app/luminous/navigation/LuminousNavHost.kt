@@ -125,8 +125,8 @@ fun LuminousNavHost(
                         viewModel = homeViewModel,
                         togetherCoordinator = container.togetherCoordinator,
                         onOpenCamera = { navController.navigate(LuminousRoute.Camera.route) },
-                        onOpenPhotoDetail = { dayKey ->
-                            navController.navigate(LuminousRoute.PhotoDetail.routeFor(dayKey))
+                        onOpenPhotoDetail = { dayKey, target ->
+                            navController.navigate(LuminousRoute.PhotoDetail.routeFor(dayKey, target))
                         },
                         onOpenSettings = { navController.navigate(LuminousRoute.Settings.route) },
                         onOpenBetweenUs = { navController.navigate(LuminousRoute.BetweenUs.route) },
@@ -159,14 +159,22 @@ fun LuminousNavHost(
                 }
                 composable(
                     route = LuminousRoute.PhotoDetail.PATTERN,
-                    arguments = listOf(navArgument(LuminousRoute.PhotoDetail.ARG_DAY_KEY) { type = NavType.StringType }),
+                    arguments = listOf(
+                        navArgument(LuminousRoute.PhotoDetail.ARG_DAY_KEY) { type = NavType.StringType },
+                        navArgument(LuminousRoute.PhotoDetail.ARG_TARGET) {
+                            type = NavType.StringType
+                            defaultValue = "mine"
+                        },
+                    ),
                 ) { entry ->
                     val dayKey = entry.arguments?.getString(LuminousRoute.PhotoDetail.ARG_DAY_KEY).orEmpty()
+                    val target = entry.arguments?.getString(LuminousRoute.PhotoDetail.ARG_TARGET) ?: "mine"
                     val detailViewModel: PhotoDetailViewModel = viewModel(
                         factory = PhotoDetailViewModel.Factory(container, dayKey),
                     )
                     PhotoDetailScreen(
                         viewModel = detailViewModel,
+                        initialTarget = target,
                         onBack = { navController.popBackStack() },
                         onOpenArchive = {
                             navController.navigate(LuminousRoute.MomentArchive.routeFor(dayKey))

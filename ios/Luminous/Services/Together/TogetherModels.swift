@@ -192,6 +192,14 @@ enum TogetherCaptureMode: String, Codable, CaseIterable, Sendable, Equatable {
     }
 }
 
+enum ArtworkPresentationTarget: String, Hashable, Sendable {
+    case mine
+    case partner
+    case composed
+    case role01
+    case role02
+}
+
 enum TogetherSelectionMode: String, Codable, CaseIterable, Sendable, Equatable {
     case threeChoice
     case random

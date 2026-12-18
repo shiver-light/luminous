@@ -59,13 +59,14 @@ sealed interface LuminousRoute {
         override val route: String = "pairing_debug"
     }
 
-    data class PhotoDetail(val dayKey: String) : LuminousRoute {
-        override val route: String = routeFor(dayKey)
+    data class PhotoDetail(val dayKey: String, val target: String = "mine") : LuminousRoute {
+        override val route: String = routeFor(dayKey, target)
 
         companion object {
-            const val PATTERN: String = "photo_detail/{dayKey}"
+            const val PATTERN: String = "photo_detail/{dayKey}?target={target}"
             const val ARG_DAY_KEY: String = "dayKey"
-            fun routeFor(dayKey: String): String = "photo_detail/$dayKey"
+            const val ARG_TARGET: String = "target"
+            fun routeFor(dayKey: String, target: String = "mine"): String = "photo_detail/$dayKey?target=$target"
         }
     }
 

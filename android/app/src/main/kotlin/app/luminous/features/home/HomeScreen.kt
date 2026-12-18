@@ -84,7 +84,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     togetherCoordinator: TogetherCoordinator? = null,
     onOpenCamera: () -> Unit,
-    onOpenPhotoDetail: (String) -> Unit,
+    onOpenPhotoDetail: (String, String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBetweenUs: () -> Unit = {},
 ) {
@@ -291,7 +291,28 @@ fun HomeScreen(
                 val myUserId = togetherState?.currentUserId
                 val partnerHasShot = ts != null && myUserId != null &&
                     (if (ts.userAId == myUserId) ts.userBShotAt != null else ts.userAShotAt != null)
-                val isPartnerRevealed = ts?.revealStatus?.ready != false
+                val progressSnapshot = if (isSamePromptTogether && ts != null) {
+                    app.luminous.core.together.TogetherProgressResolver.resolve(
+                        session = ts,
+                        myUserId = myUserId,
+                        myName = togetherState.displayName,
+                        partnerName = togetherState.partnerDisplayInitial,
+                        localShutterConsumed = state.shutter != null,
+                        shutterRecord = togetherState.shutterSyncRecord,
+                        pendingOps = togetherState.pendingOps,
+                        syncTasks = togetherState.syncTasks,
+                        sessionPhotos = togetherState.sessionPhotos,
+                        partnerPhotoAvailable = togetherState.partnerPhotoBytes != null,
+                        myChromaHex = state.chromaSignature?.representativeHex,
+                        partnerChromaHex = null,
+                        isStale = togetherState.lastSyncFailed,
+                    )
+                } else {
+                    null
+                }
+                val partnerAllowed = ts != null && myUserId != null &&
+                    togetherState.sessionPhotos.firstOrNull { it.uploaderUserId != myUserId }?.downloadAllowed == true
+                val isPartnerRevealed = progressSnapshot?.isRevealed == true && partnerAllowed
                 val partnerBitmap = remember(
                     togetherState?.partnerDisplayBitmap,
                     togetherState?.partnerPhotoBytes,
@@ -311,11 +332,13 @@ fun HomeScreen(
                     chromaSignature = state.chromaSignature,
                     titleOverride = snapshotTitle,
                     timeMarksCount = timeMarksCount,
+                    dayKey = state.dayKey,
+                    sessionId = ts?.sessionId,
                     isSamePromptTogether = isSamePromptTogether,
                     partnerBitmap = partnerBitmap,
                     partnerHasShot = partnerHasShot,
                     isPartnerRevealed = isPartnerRevealed,
-                    onOpenDetail = { onOpenPhotoDetail(state.dayKey) },
+                    onOpenDetail = { target -> onOpenPhotoDetail(state.dayKey, target) },
                 )
                 TogetherPostCaptureSection(
                     togetherState = togetherState,
@@ -1430,11 +1453,13 @@ private fun RevealedStage(
     chromaSignature: ChromaSignature?,
     titleOverride: String? = null,
     timeMarksCount: Int = 0,
+    dayKey: String = "",
+    sessionId: String? = null,
     isSamePromptTogether: Boolean = false,
     partnerBitmap: Bitmap? = null,
     partnerHasShot: Boolean = false,
     isPartnerRevealed: Boolean = false,
-    onOpenDetail: () -> Unit,
+    onOpenDetail: (target: String) -> Unit,
 ) {
     val colors = LuminousTheme.colors
     val title = when {
@@ -1442,6 +1467,7 @@ private fun RevealedStage(
         dailyPrompt?.mode == InspirationMode.FREESTYLE -> "无题"
         else -> dailyPrompt?.prompt?.title ?: "今日作品"
     }
+    var activePage by remember(dayKey, sessionId) { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(LuminousSpacing.medium)) {
         Text(
             text = "TODAY'S FRAME / 今日作品",
@@ -1450,8 +1476,14 @@ private fun RevealedStage(
         )
         if (revealedBitmap != null) {
             if (isSamePromptTogether && (partnerBitmap != null || partnerHasShot)) {
-                val pagerState = rememberPagerState(pageCount = { 2 })
+                val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
                 val pagerScope = rememberCoroutineScope()
+                LaunchedEffect(dayKey, sessionId) {
+                    pagerState.scrollToPage(0)
+                }
+                LaunchedEffect(pagerState.currentPage) {
+                    activePage = pagerState.currentPage
+                }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
                     modifier = Modifier.fillMaxWidth(),
@@ -1465,7 +1497,7 @@ private fun RevealedStage(
                                 bitmap = revealedBitmap.asImageBitmap(),
                                 contentDescription = title,
                                 timeMarksCount = timeMarksCount,
-                                onClick = onOpenDetail,
+                                onClick = { onOpenDetail("mine") },
                             )
                         } else {
                             if (partnerBitmap != null && isPartnerRevealed) {
@@ -1473,7 +1505,7 @@ private fun RevealedStage(
                                     bitmap = partnerBitmap.asImageBitmap(),
                                     contentDescription = "彼此合作影像",
                                     timeMarksCount = 0,
-                                    onClick = onOpenDetail,
+                                    onClick = { onOpenDetail("partner") },
                                 )
                             } else {
                                 PendingRevealStage(
@@ -1516,14 +1548,21 @@ private fun RevealedStage(
                     bitmap = revealedBitmap.asImageBitmap(),
                     contentDescription = title,
                     timeMarksCount = timeMarksCount,
-                    onClick = onOpenDetail,
+                    onClick = { onOpenDetail("mine") },
                 )
             }
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onOpenDetail),
+                .clickable {
+                    val target = if (isSamePromptTogether && activePage == 1 && partnerBitmap != null && isPartnerRevealed) {
+                        "partner"
+                    } else {
+                        "mine"
+                    }
+                    onOpenDetail(target)
+                },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
