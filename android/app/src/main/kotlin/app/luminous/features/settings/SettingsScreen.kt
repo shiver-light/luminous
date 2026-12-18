@@ -48,27 +48,32 @@ fun SettingsScreen(
     togetherCoordinator: TogetherCoordinator? = null,
     prologueCoordinator: PrologueCoordinator? = null,
     onBack: () -> Unit,
+    onOpenProfile: () -> Unit = {},
     onOpenAppearance: () -> Unit = {},
     onOpenInspirationMode: () -> Unit = {},
+    onOpenDevelopment: () -> Unit = {},
+    onOpenPaper: () -> Unit = {},
     onOpenBetweenUs: () -> Unit = {},
     onOpenSharedPrivacy: () -> Unit = {},
     onOpenSeasonalDevelopment: () -> Unit = {},
     onOpenMomentArchiveSettings: () -> Unit = {},
+    onOpenStorage: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenDeveloperTools: () -> Unit = {},
     onOpenServerConnection: () -> Unit = {},
     onOpenPairingDebug: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
-    var confirmClearCache by remember { mutableStateOf(false) }
-    var showNicknameSheet by remember { mutableStateOf(false) }
-    var showBirthdaySheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val togetherState = togetherCoordinator?.uiState?.collectAsStateWithLifecycle()?.value
     val userProfile = togetherState?.userProfile ?: app.luminous.core.auth.UserProfile()
     val prologueEnabled = prologueCoordinator?.isEnabled?.collectAsStateWithLifecycle()?.value ?: true
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshStorage()
+    }
 
     Column(
         modifier = Modifier
@@ -80,7 +85,6 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(LuminousSpacing.small))
 
-        // Editorial Page Header
         Text(
             text = "LUMINOUS / SETTINGS",
             style = LuminousTypography.eyebrow,
@@ -92,178 +96,25 @@ fun SettingsScreen(
             style = LuminousTypography.pageTitle,
             color = colors.ink,
         )
-        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
-        Text(
-            text = "让灵光以你喜欢的方式出现。",
-            style = LuminousTypography.supporting,
-            color = colors.muted,
-        )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
+        // 01 / PERSONAL
+        LuminousSectionHeader(number = "01", englishTitle = "PERSONAL", accessibilityTitle = "个人设置")
         if (togetherCoordinator != null) {
-            LuminousSectionHeader(number = "00", englishTitle = "PROFILE")
+            val sanitizedNick = app.luminous.core.auth.DisplayNameResolver.sanitizeNickname(userProfile.nickname)
             LuminousSettingsRow(
-                title = "昵称",
-                trailingValue = app.luminous.core.auth.DisplayNameResolver.profileDisplayName(userProfile.nickname),
-                onClick = { showNicknameSheet = true },
+                title = "个人资料",
+                trailingValue = sanitizedNick ?: "未设置",
+                trailingValueIsSecondary = sanitizedNick == null,
+                onClick = onOpenProfile,
             )
-            LuminousDivider()
-            LuminousSettingsRow(
-                title = "生日",
-                trailingValue = app.luminous.core.auth.DisplayNameResolver.formatNumericBirthday(
-                    userProfile.birthdayMonth,
-                    userProfile.birthdayDay,
-                    userProfile.birthdayYear,
-                ),
-                onClick = { showBirthdaySheet = true },
-            )
-            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-        }
-
-        if (showNicknameSheet && togetherCoordinator != null) {
-            NicknameEditorSheet(
-                initialNickname = userProfile.nickname,
-                onDismiss = { showNicknameSheet = false },
-                onSave = { newNick ->
-                    scope.launch {
-                        togetherCoordinator.updateProfile(
-                            nickname = newNick,
-                            birthdayYear = userProfile.birthdayYear,
-                            birthdayMonth = userProfile.birthdayMonth,
-                            birthdayDay = userProfile.birthdayDay,
-                            shareBirthday = userProfile.shareBirthday,
-                        )
-                    }
-                },
-            )
-        }
-
-        if (showBirthdaySheet && togetherCoordinator != null) {
-            BirthdayPickerSheet(
-                initialYear = userProfile.birthdayYear,
-                initialMonth = userProfile.birthdayMonth,
-                initialDay = userProfile.birthdayDay,
-                initialShare = userProfile.shareBirthday,
-                isPaired = togetherState?.isPaired == true,
-                onDismiss = { showBirthdaySheet = false },
-                onSave = { year, month, day, share ->
-                    scope.launch {
-                        togetherCoordinator.updateProfile(
-                            nickname = userProfile.nickname,
-                            birthdayYear = year,
-                            birthdayMonth = month,
-                            birthdayDay = day,
-                            shareBirthday = share,
-                        )
-                    }
-                },
-            )
-        }
-
-        // 00 / APPEARANCE
-        LuminousSectionHeader(number = "00", englishTitle = "APPEARANCE")
-        LuminousSettingsRow(
-            title = "外观与布局",
-            subtitle = "选择你喜欢的方式，观看每一天。",
-            trailingValue = "${state.settings.appearance.chineseName}",
-            onClick = onOpenAppearance,
-        )
-
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-
-        // 01 / CREATION
-        LuminousSectionHeader(number = "01", englishTitle = "CREATION")
-        LuminousSettingsRow(
-            title = "灵感模式",
-            subtitle = "今日实际生效：${state.todayMode.title} · 次日生效",
-            trailingValue = state.settings.inspirationMode.title,
-            onClick = onOpenInspirationMode,
-        )
-
-        if (togetherCoordinator != null) {
-            val togetherState by togetherCoordinator.uiState.collectAsStateWithLifecycle()
-            val scope = rememberCoroutineScope()
-            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-            LuminousSectionHeader(number = "02", englishTitle = "BETWEEN US")
-            LuminousSettingsRow(
-                title = "拍摄伙伴",
-                subtitle = if (togetherState.isPaired) "彼此共同摄影已连接" else "想和你一起记录世界",
-                trailingValue = if (togetherState.isPaired) togetherState.partnerDisplayInitial else "未连接",
-                onClick = onOpenBetweenUs,
-            )
-            if (togetherState.isPaired) {
-                LuminousDivider()
-                LuminousSettingsRow(
-                    title = "共同摄影提醒",
-                    subtitle = "对方完成拍摄或作品显影时提醒",
-                    trailing = {
-                        LuminousSwitch(
-                            checked = togetherState.privacySettings.sharedReminderEnabled,
-                            onCheckedChange = { enabled ->
-                                scope.launch { togetherCoordinator.toggleSharedReminder(enabled) }
-                            },
-                        )
-                    },
-                )
-                LuminousDivider()
-                LuminousSettingsRow(
-                    title = "共享信息",
-                    subtitle = "仅同步必要作品信息",
-                    onClick = onOpenSharedPrivacy,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-
-        // 03 / DEVELOPMENT
-        LuminousSectionHeader(number = "03", englishTitle = "DEVELOPMENT")
-        val isDelayed = state.settings.developmentMode == DevelopmentMode.DELAYED
-        LuminousSettingsRow(
-            title = "延迟显影",
-            subtitle = if (isDelayed) "留待今日设定时间再揭晓作品" else "当前为立即显影",
-            trailing = {
-                LuminousSwitch(
-                    checked = isDelayed,
-                    onCheckedChange = { enabled ->
-                        viewModel.selectDevelopmentMode(
-                            if (enabled) DevelopmentMode.DELAYED else DevelopmentMode.INSTANT,
-                        )
-                    },
-                )
-            },
-        )
-        if (isDelayed) {
             LuminousDivider(subtle = true)
-            val timeFormatted = String.format(
-                "%02d:%02d",
-                state.settings.revealHour,
-                state.settings.revealMinute,
-            )
-            LuminousSettingsRow(
-                title = "显影时间",
-                subtitle = "晚于这个时间拍摄，将立即显影。",
-                trailingValue = timeFormatted,
-                onClick = {
-                    TimePickerDialog(
-                        context,
-                        { _, hour, minute ->
-                            viewModel.setRevealTime(hour, minute)
-                        },
-                        state.settings.revealHour,
-                        state.settings.revealMinute,
-                        true,
-                    ).show()
-                },
-            )
         }
-
-        LuminousDivider(subtle = true)
         LuminousSettingsRow(
-            title = "季节显影",
-            trailingValue = state.settings.seasonalDevelopmentMode.titleZh,
-            onClick = onOpenSeasonalDevelopment,
+            title = "外观",
+            trailingValue = state.settings.appearance.chineseName,
+            onClick = onOpenAppearance,
         )
         if (prologueCoordinator != null) {
             LuminousDivider(subtle = true)
@@ -272,11 +123,11 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
                     .padding(vertical = LuminousSpacing.unit),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "序言",
-                    style = LuminousTypography.supporting,
+                    style = LuminousTypography.control,
                     color = colors.ink,
                     modifier = Modifier
                         .weight(1f)
@@ -292,11 +143,22 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-        // 03 / CAMERA
-        LuminousSectionHeader(number = "03", englishTitle = "CAMERA")
+        // 02 / PHOTOGRAPHY
+        LuminousSectionHeader(number = "02", englishTitle = "PHOTOGRAPHY", accessibilityTitle = "摄影设置")
+        val inspirationNotice = if (state.todayMode != state.settings.inspirationMode) {
+            "今日仍为${state.todayMode.title}，明日起生效。"
+        } else {
+            null
+        }
         LuminousSettingsRow(
-            title = "快门前提醒",
-            subtitle = "按下快门后，当天不能再次拍摄。",
+            title = "灵感模式",
+            subtitle = inspirationNotice,
+            trailingValue = state.settings.inspirationMode.title,
+            onClick = onOpenInspirationMode,
+        )
+        LuminousDivider(subtle = true)
+        LuminousSettingsRow(
+            title = "按下快门前确认",
             trailing = {
                 LuminousSwitch(
                     checked = state.settings.shutterWarning,
@@ -305,79 +167,78 @@ fun SettingsScreen(
             },
         )
         LuminousDivider(subtle = true)
+        val isDelayed = state.settings.developmentMode == DevelopmentMode.DELAYED
+        val devSummary = if (isDelayed) {
+            String.format("%02d:%02d", state.settings.revealHour, state.settings.revealMinute)
+        } else {
+            "即时"
+        }
+        LuminousSettingsRow(
+            title = "显影",
+            trailingValue = devSummary,
+            onClick = onOpenDevelopment,
+        )
+        LuminousDivider(subtle = true)
+        val paperSummary = if (state.settings.autoPaperEnabled) {
+            app.luminous.core.imaging.AutoPaperTemplateId.fromId(state.settings.autoPaperTemplateId).title
+        } else {
+            "仅原生"
+        }
+        LuminousSettingsRow(
+            title = "胶片与相纸",
+            trailingValue = paperSummary,
+            onClick = onOpenPaper,
+        )
+        LuminousDivider(subtle = true)
         LuminousSettingsRow(
             title = "瞬间档案",
-            subtitle = "方向、光照、天气与位置记录",
             onClick = onOpenMomentArchiveSettings,
         )
 
-        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-
-        // 04 / PAPER
-        LuminousSectionHeader(number = "04", englishTitle = "PAPER")
-        LuminousSettingsRow(
-            title = "为无相纸胶片添加相纸",
-            subtitle = "仅对原色、黑白、暖调等无原生相纸的胶片生效，拍立得与半格相纸保持不变。",
-            trailing = {
-                LuminousSwitch(
-                    checked = state.settings.autoPaperEnabled,
-                    onCheckedChange = viewModel::setAutoPaperEnabled,
-                )
-            },
-        )
-        if (state.settings.autoPaperEnabled) {
-            LuminousDivider(subtle = true)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        if (togetherCoordinator != null && togetherState != null) {
+            Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+            // 03 / BETWEEN US
+            LuminousSectionHeader(number = "03", englishTitle = "BETWEEN US", accessibilityTitle = "彼此")
+            val partnerSummary = when {
+                togetherState.isPaired -> togetherState.partnerDisplayInitial
+                togetherState.relationshipState == app.luminous.core.together.BetweenUsRelationshipState.INVITATION_PENDING -> "等待加入"
+                else -> "未连接"
+            }
+            val partnerSubtitle = if (!togetherState.isPaired &&
+                togetherState.relationshipState != app.luminous.core.together.BetweenUsRelationshipState.INVITATION_PENDING
             ) {
-                Text(
-                    text = "相纸模板",
-                    style = LuminousTypography.supporting,
-                    color = colors.ink,
+                "与另一个人，分享每天的一次快门。"
+            } else {
+                null
+            }
+            LuminousSettingsRow(
+                title = "拍摄伙伴",
+                subtitle = partnerSubtitle,
+                trailingValue = partnerSummary,
+                onClick = onOpenBetweenUs,
+            )
+            if (togetherState.isPaired) {
+                LuminousDivider(subtle = true)
+                LuminousSettingsRow(
+                    title = "共同摄影提醒",
+                    trailing = {
+                        LuminousSwitch(
+                            checked = togetherState.privacySettings.sharedReminderEnabled,
+                            onCheckedChange = { enabled ->
+                                scope.launch { togetherCoordinator.toggleSharedReminder(enabled) }
+                            },
+                        )
+                    },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    app.luminous.core.imaging.AutoPaperTemplateId.entries.forEach { tpl ->
-                        val isSelected = state.settings.autoPaperTemplateId == tpl.id
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) colors.forest else colors.surface,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { viewModel.setAutoPaperTemplateId(tpl.id) },
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = tpl.title,
-                                    style = LuminousTypography.supporting,
-                                    color = if (isSelected) colors.paper else colors.ink,
-                                )
-                                Text(
-                                    text = tpl.subtitle,
-                                    style = LuminousTypography.caption,
-                                    color = if (isSelected) colors.paper else colors.muted,
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-        // 05 / PHOTO & STORAGE
-        LuminousSectionHeader(number = "05", englishTitle = "PHOTO & STORAGE")
+        // 04 / ARCHIVE
+        LuminousSectionHeader(number = "04", englishTitle = "ARCHIVE", accessibilityTitle = "存档")
         LuminousSettingsRow(
-            title = "导出时保存到系统相册",
+            title = "导出时保存到相册",
             trailing = {
                 LuminousSwitch(
                     checked = state.settings.saveToLibrary,
@@ -387,74 +248,44 @@ fun SettingsScreen(
         )
         LuminousDivider(subtle = true)
         LuminousSettingsRow(
-            title = "本机占用",
+            title = "存储管理",
             trailingValue = state.storageUsageText,
-        )
-        LuminousDivider(subtle = true)
-        LuminousSettingsRow(
-            title = "清理导出缓存",
-            subtitle = state.cacheStatusMessage ?: "仅清理分享导出的临时副本",
-            onClick = {
-                if (state.exportCacheBytes == 0L) {
-                    viewModel.clearExportCache()
-                } else {
-                    confirmClearCache = true
-                }
-            },
+            onClick = onOpenStorage,
         )
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
         // 05 / INFORMATION
-        LuminousSectionHeader(number = "05", englishTitle = "INFORMATION")
+        LuminousSectionHeader(number = "05", englishTitle = "INFORMATION", accessibilityTitle = "信息")
         LuminousSettingsRow(
             title = "隐私与权限",
             onClick = onOpenPrivacy,
         )
         LuminousDivider(subtle = true)
         LuminousSettingsRow(
-            title = "关于灵光摄影",
+            title = "关于灵光",
+            trailingValue = BuildConfig.VERSION_NAME,
             onClick = onOpenAbout,
         )
 
         if (BuildConfig.DEBUG) {
             Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-            LuminousSectionHeader(number = "DEBUG", englishTitle = "DEVELOPER")
+            // 06 / DEVELOPER
+            LuminousSectionHeader(number = "06", englishTitle = "DEVELOPER", accessibilityTitle = "开发者工具")
             LuminousSettingsRow(
-                title = "服务器连接",
-                subtitle = "开发者选项 · Local / Cloudflare Tunnel 连通性测试（仅 Debug 可见）",
-                onClick = onOpenServerConnection,
-            )
-            LuminousDivider(subtle = true)
-            LuminousSettingsRow(
-                title = "设备身份与双人绑定",
-                subtitle = "Phase 3 · 匿名设备认证、邀请码与二维码绑定调试（仅 Debug 可见）",
-                onClick = onOpenPairingDebug,
+                title = "开发者工具",
+                trailingValue = "Debug",
+                onClick = onOpenDeveloperTools,
             )
         }
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-        LuminousDivider(subtle = true)
-        Spacer(modifier = Modifier.height(LuminousSpacing.compact))
         Text(
-            text = "ONE DAY. ONE FRAME.",
-            style = LuminousTypography.eyebrow,
-            color = colors.muted,
+            text = "Luminous. — One frame a day.",
+            style = LuminousTypography.caption,
+            color = colors.muted.copy(alpha = 0.75f),
+            modifier = Modifier.align(Alignment.CenterHorizontally),
         )
-
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
-    }
-
-    if (confirmClearCache) {
-        LuminousConfirmationDialog(
-            title = "清理导出缓存",
-            message = "仅删除临时导出缓存，不会删除原始作品、缩略图、每日记录或快门状态。",
-            confirmText = "清理",
-            onConfirm = {
-                confirmClearCache = false
-                viewModel.clearExportCache()
-            },
-            onDismiss = { confirmClearCache = false },
-        )
     }
 }

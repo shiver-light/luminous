@@ -38,8 +38,13 @@ import app.luminous.features.photodetail.PhotoDetailScreen
 import app.luminous.features.photodetail.PhotoDetailViewModel
 import app.luminous.BuildConfig
 import app.luminous.features.settings.AboutLuminousScreen
+import app.luminous.features.settings.DeveloperToolsScreen
+import app.luminous.features.settings.DevelopmentSettingsScreen
 import app.luminous.features.settings.PairingDebugScreen
+import app.luminous.features.settings.PaperSettingsScreen
+import app.luminous.features.settings.ProfileSettingsScreen
 import app.luminous.features.settings.ServerConnectionScreen
+import app.luminous.features.settings.StorageSettingsScreen
 import app.luminous.features.together.BetweenUsRouteScreen
 import app.luminous.features.together.SharedPrivacySettingsScreen
 import app.luminous.features.settings.AppearanceScreen
@@ -201,14 +206,23 @@ fun LuminousNavHost(
                         togetherCoordinator = container.togetherCoordinator,
                         prologueCoordinator = container.prologueCoordinator,
                         onBack = { navController.popBackStack() },
+                        onOpenProfile = { navController.navigate(LuminousRoute.ProfileSettings.route) },
                         onOpenAppearance = { navController.navigate(LuminousRoute.Appearance.route) },
                         onOpenInspirationMode = { navController.navigate(LuminousRoute.InspirationMode.route) },
+                        onOpenDevelopment = { navController.navigate(LuminousRoute.DevelopmentSettings.route) },
+                        onOpenPaper = { navController.navigate(LuminousRoute.PaperSettings.route) },
                         onOpenBetweenUs = { navController.navigate(LuminousRoute.BetweenUs.route) },
                         onOpenSharedPrivacy = { navController.navigate(LuminousRoute.SharedPrivacy.route) },
                         onOpenSeasonalDevelopment = { navController.navigate(LuminousRoute.SeasonalDevelopment.route) },
                         onOpenMomentArchiveSettings = { navController.navigate(LuminousRoute.MomentArchiveSettings.route) },
+                        onOpenStorage = { navController.navigate(LuminousRoute.StorageSettings.route) },
                         onOpenPrivacy = { navController.navigate(LuminousRoute.PrivacyAndPermissions.route) },
                         onOpenAbout = { navController.navigate(LuminousRoute.AboutLuminous.route) },
+                        onOpenDeveloperTools = {
+                            if (BuildConfig.DEBUG) {
+                                navController.navigate(LuminousRoute.DeveloperTools.route)
+                            }
+                        },
                         onOpenServerConnection = {
                             if (BuildConfig.DEBUG) {
                                 navController.navigate(LuminousRoute.ServerConnection.route)
@@ -220,6 +234,43 @@ fun LuminousNavHost(
                             }
                         },
                     )
+                }
+                composable(LuminousRoute.ProfileSettings.route) {
+                    ProfileSettingsScreen(
+                        togetherCoordinator = container.togetherCoordinator,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.DevelopmentSettings.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    DevelopmentSettingsScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                        onOpenSeasonalDevelopment = { navController.navigate(LuminousRoute.SeasonalDevelopment.route) },
+                    )
+                }
+                composable(LuminousRoute.PaperSettings.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    PaperSettingsScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.StorageSettings.route) {
+                    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))
+                    StorageSettingsScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(LuminousRoute.DeveloperTools.route) {
+                    if (BuildConfig.DEBUG) {
+                        DeveloperToolsScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenServerConnection = { navController.navigate(LuminousRoute.ServerConnection.route) },
+                            onOpenPairingDebug = { navController.navigate(LuminousRoute.PairingDebug.route) },
+                        )
+                    }
                 }
                 composable(LuminousRoute.Appearance.route) {
                     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(container))

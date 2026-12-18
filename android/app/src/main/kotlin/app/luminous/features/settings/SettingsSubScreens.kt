@@ -26,7 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.luminous.BuildConfig
+import app.luminous.core.storage.DevelopmentMode
 import app.luminous.designsystem.LuminousConfirmationDialog
+import kotlinx.coroutines.launch
 import app.luminous.designsystem.LuminousDivider
 import app.luminous.designsystem.LuminousSectionHeader
 import app.luminous.designsystem.LuminousSettingsRow
@@ -324,5 +326,295 @@ fun AboutLuminousScreen(
             trailingValue = "Version ${BuildConfig.VERSION_NAME}",
         )
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+    }
+}
+
+@Composable
+fun ProfileSettingsScreen(
+    togetherCoordinator: app.luminous.core.together.TogetherCoordinator?,
+    onBack: () -> Unit,
+) {
+    val colors = LuminousTheme.colors
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val togetherState = togetherCoordinator?.uiState?.collectAsStateWithLifecycle()?.value
+    val userProfile = togetherState?.userProfile ?: app.luminous.core.auth.UserProfile()
+    var showNicknameSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showBirthdaySheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+    ) {
+        LuminousTopBar(onBack = onBack)
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(text = "PROFILE / LUMINOUS", style = LuminousTypography.eyebrow, color = colors.muted)
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(text = "个人资料", style = LuminousTypography.pageTitle, color = colors.ink)
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "01", englishTitle = "IDENTITY", accessibilityTitle = "个人身份")
+        LuminousSettingsRow(
+            title = "昵称",
+            trailingValue = app.luminous.core.auth.DisplayNameResolver.profileDisplayName(userProfile.nickname),
+            trailingValueIsSecondary = app.luminous.core.auth.DisplayNameResolver.sanitizeNickname(userProfile.nickname) == null,
+            onClick = { showNicknameSheet = true },
+        )
+        LuminousDivider(subtle = true)
+        LuminousSettingsRow(
+            title = "生日",
+            trailingValue = app.luminous.core.auth.DisplayNameResolver.formatNumericBirthday(
+                userProfile.birthdayMonth,
+                userProfile.birthdayDay,
+                userProfile.birthdayYear,
+            ),
+            trailingValueIsSecondary = !userProfile.hasBirthday,
+            onClick = { showBirthdaySheet = true },
+        )
+    }
+
+    if (showNicknameSheet && togetherCoordinator != null) {
+        NicknameEditorSheet(
+            initialNickname = userProfile.nickname,
+            onDismiss = { showNicknameSheet = false },
+            onSave = { newNick ->
+                scope.launch {
+                    togetherCoordinator.updateProfile(
+                        nickname = newNick,
+                        birthdayYear = userProfile.birthdayYear,
+                        birthdayMonth = userProfile.birthdayMonth,
+                        birthdayDay = userProfile.birthdayDay,
+                        shareBirthday = userProfile.shareBirthday,
+                    )
+                }
+            },
+        )
+    }
+
+    if (showBirthdaySheet && togetherCoordinator != null) {
+        BirthdayPickerSheet(
+            initialYear = userProfile.birthdayYear,
+            initialMonth = userProfile.birthdayMonth,
+            initialDay = userProfile.birthdayDay,
+            initialShare = userProfile.shareBirthday,
+            isPaired = togetherState?.isPaired == true,
+            onDismiss = { showBirthdaySheet = false },
+            onSave = { year, month, day, share ->
+                scope.launch {
+                    togetherCoordinator.updateProfile(
+                        nickname = userProfile.nickname,
+                        birthdayYear = year,
+                        birthdayMonth = month,
+                        birthdayDay = day,
+                        shareBirthday = share,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun DevelopmentSettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    onOpenSeasonalDevelopment: () -> Unit,
+) {
+    val context = LocalContext.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = LuminousTheme.colors
+    val isDelayed = state.settings.developmentMode == DevelopmentMode.DELAYED
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+    ) {
+        LuminousTopBar(onBack = onBack)
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(text = "DEVELOPMENT / LUMINOUS", style = LuminousTypography.eyebrow, color = colors.muted)
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(text = "显影", style = LuminousTypography.pageTitle, color = colors.ink)
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "01", englishTitle = "REVEAL", accessibilityTitle = "显影方式")
+        app.luminous.designsystem.LuminousSelectionRow(
+            title = "即时显影",
+            selected = !isDelayed,
+            onClick = { viewModel.selectDevelopmentMode(DevelopmentMode.INSTANT) },
+        )
+        LuminousDivider(subtle = true)
+        app.luminous.designsystem.LuminousSelectionRow(
+            title = "延迟显影",
+            selected = isDelayed,
+            onClick = { viewModel.selectDevelopmentMode(DevelopmentMode.DELAYED) },
+        )
+        if (isDelayed) {
+            LuminousDivider(subtle = true)
+            val timeFormatted = String.format("%02d:%02d", state.settings.revealHour, state.settings.revealMinute)
+            LuminousSettingsRow(
+                title = "显影时间",
+                subtitle = "晚于设定时间拍摄的作品将立即显影。",
+                trailingValue = timeFormatted,
+                onClick = {
+                    android.app.TimePickerDialog(
+                        context,
+                        { _, hour, minute -> viewModel.setRevealTime(hour, minute) },
+                        state.settings.revealHour,
+                        state.settings.revealMinute,
+                        true,
+                    ).show()
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "02", englishTitle = "FILM DEVELOPMENT", accessibilityTitle = "胶片显影")
+        LuminousSettingsRow(
+            title = "季节显影",
+            trailingValue = state.settings.seasonalDevelopmentMode.titleZh,
+            onClick = onOpenSeasonalDevelopment,
+        )
+    }
+}
+
+@Composable
+fun PaperSettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = LuminousTheme.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+    ) {
+        LuminousTopBar(onBack = onBack)
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(text = "FILM & PAPER", style = LuminousTypography.eyebrow, color = colors.muted)
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(text = "胶片与相纸", style = LuminousTypography.pageTitle, color = colors.ink)
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "01", englishTitle = "AUTO PAPER", accessibilityTitle = "自动相纸")
+        LuminousSettingsRow(
+            title = "自动添加相纸",
+            subtitle = "为没有原生相纸的胶片保留一圈留白。",
+            trailing = {
+                LuminousSwitch(
+                    checked = state.settings.autoPaperEnabled,
+                    onCheckedChange = viewModel::setAutoPaperEnabled,
+                )
+            },
+        )
+        Spacer(modifier = Modifier.height(LuminousSpacing.medium))
+        Text(
+            text = "拍立得与半格摄影保留原生相纸。\n已拍摄的作品不受影响。",
+            style = LuminousTypography.caption,
+            color = colors.muted,
+        )
+    }
+}
+
+@Composable
+fun StorageSettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = LuminousTheme.colors
+    var confirmClearCache by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshStorage()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+    ) {
+        LuminousTopBar(onBack = onBack)
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(text = "STORAGE / LUMINOUS", style = LuminousTypography.eyebrow, color = colors.muted)
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(text = "存储管理", style = LuminousTypography.pageTitle, color = colors.ink)
+        Spacer(modifier = Modifier.height(LuminousSpacing.large))
+
+        Text(
+            text = state.storageUsageText,
+            style = LuminousTypography.pageTitle,
+            color = colors.ink,
+        )
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(
+            text = "已使用本机空间",
+            style = LuminousTypography.supporting,
+            color = colors.muted,
+        )
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "01", englishTitle = "CACHE", accessibilityTitle = "缓存清理")
+        LuminousSettingsRow(
+            title = "清理导出缓存",
+            subtitle = state.cacheStatusMessage ?: "清理缓存不会删除已保存的作品。",
+            onClick = {
+                if (state.exportCacheBytes > 0L) {
+                    confirmClearCache = true
+                }
+            },
+        )
+    }
+
+    if (confirmClearCache) {
+        app.luminous.designsystem.LuminousConfirmationDialog(
+            title = "清理导出缓存",
+            message = "清理缓存不会删除已保存的作品、原始照片或快门记录。",
+            confirmText = "清理",
+            onConfirm = {
+                confirmClearCache = false
+                viewModel.clearExportCache()
+            },
+            onDismiss = { confirmClearCache = false },
+        )
+    }
+}
+
+@Composable
+fun DeveloperToolsScreen(
+    onBack: () -> Unit,
+    onOpenServerConnection: () -> Unit,
+    onOpenPairingDebug: () -> Unit,
+) {
+    val colors = LuminousTheme.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = LuminousSpacing.large, vertical = LuminousSpacing.medium),
+    ) {
+        LuminousTopBar(onBack = onBack)
+        Spacer(modifier = Modifier.height(LuminousSpacing.small))
+        Text(text = "DEVELOPER / DEBUG", style = LuminousTypography.eyebrow, color = colors.muted)
+        Spacer(modifier = Modifier.height(LuminousSpacing.unit))
+        Text(text = "开发者工具", style = LuminousTypography.pageTitle, color = colors.ink)
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "02", englishTitle = "NETWORK", accessibilityTitle = "网络与服务器")
+        LuminousSettingsRow(title = "服务器连接", onClick = onOpenServerConnection)
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        LuminousSectionHeader(number = "03", englishTitle = "TOGETHER", accessibilityTitle = "双人调试")
+        LuminousSettingsRow(title = "设备身份与双人绑定", onClick = onOpenPairingDebug)
     }
 }

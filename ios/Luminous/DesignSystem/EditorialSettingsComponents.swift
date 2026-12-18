@@ -176,6 +176,9 @@ struct SettingsNavigationRow: View {
                               ? .system(size: monospacedValueSize, weight: .regular).monospacedDigit()
                               : .subheadline)
                         .foregroundStyle(isMonospacedValue || !trailingValueIsSecondary ? LuminousTheme.ink : LuminousTheme.muted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 160, alignment: .trailing)
                 }
                 Image(systemName: symbol)
                     .font(.system(size: 13, weight: .medium))
@@ -183,7 +186,7 @@ struct SettingsNavigationRow: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
     }
@@ -289,23 +292,54 @@ struct SettingsActionRow: View {
     }
 }
 
-struct EditorialFooter: View {
-    @ScaledMetric(relativeTo: .subheadline) private var brandSize: CGFloat = 15
-    @ScaledMetric(relativeTo: .caption2) private var taglineSize: CGFloat = 10
+struct SettingsSelectionRow: View {
+    let title: String
+    var subtitle: String? = nil
+    let selected: Bool
+    let action: () -> Void
 
     var body: some View {
-        VStack(spacing: LuminousSpacing.unit) {
-            Text("Luminous.")
-                .font(.system(size: brandSize, weight: .regular, design: .serif))
-                .foregroundStyle(LuminousTheme.ink)
-            Text("ONE DAY. ONE FRAME.")
-                .font(.system(size: min(taglineSize, 13), weight: .medium))
-                .tracking(1.4)
-                .foregroundStyle(LuminousTheme.muted)
+        Button(action: action) {
+            HStack(alignment: .center, spacing: LuminousSpacing.medium) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title)
+                        .font(.body)
+                        .foregroundStyle(LuminousTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(LuminousTheme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: LuminousSpacing.small)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(LuminousTheme.forest)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, LuminousSpacing.small)
-        .padding(.bottom, LuminousSpacing.large)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+struct EditorialFooter: View {
+    @ScaledMetric(relativeTo: .caption) private var taglineSize: CGFloat = 12
+
+    var body: some View {
+        Text("Luminous. — One frame a day.")
+            .font(.system(size: min(taglineSize, 15), weight: .regular, design: .serif))
+            .foregroundStyle(LuminousTheme.muted.opacity(0.75))
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+            .accessibilityLabel("Luminous. One frame a day.")
     }
 }

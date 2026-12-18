@@ -11,130 +11,146 @@ struct SettingsScreen: View {
     @AppStorage("delayReveal") private var delayReveal = false
     @AppStorage("revealHour") private var revealHour = 20
     @AppStorage("revealMinute") private var revealMinute = 0
-    @AppStorage("notifyReveal") private var notifyReveal = false
-    @AppStorage("instantDevelopAnimation") private var instantDevelopAnimation = true
-    @AppStorage("seasonalDevelopmentMode") private var seasonalDevelopmentModeRaw = SeasonalDevelopmentMode.natural.rawValue
     @AppStorage("shutterWarning") private var shutterWarning = true
     @AppStorage("saveToLibrary") private var saveToLibrary = false
     @AppStorage(AutoPaperPreferences.enabledKey) private var autoPaperEnabled = false
     @AppStorage(AutoPaperPreferences.templateKey) private var autoPaperTemplateId = AutoPaperTemplateID.classic.rawValue
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showingTimePicker = false
-    @State private var showingClearCacheConfirm = false
-    @State private var showingNicknameSheet = false
-    @State private var showingBirthdaySheet = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
                 EditorialPageHeader(
                     eyebrow: "LUMINOUS / SETTINGS",
-                    title: "设置",
-                    subtitle: "让灵光以你喜欢的方式出现。"
+                    title: "设置"
                 )
 
-                EditorialSettingsSection(number: "00", englishTitle: "PROFILE", accessibilityTitle: "个人资料") {
-                    Button {
-                        showingNicknameSheet = true
+                // 01 / PERSONAL
+                EditorialSettingsSection(number: "01", englishTitle: "PERSONAL", accessibilityTitle: "个人设置") {
+                    NavigationLink {
+                        ProfileSettingsView(coordinator: togetherCoordinator)
                     } label: {
                         SettingsNavigationRow(
-                            title: "昵称",
-                            trailingValue: DisplayNameResolver.profileDisplayName(togetherCoordinator.userProfile.nickname),
+                            title: "个人资料",
+                            trailingValue: profileSummary,
                             symbol: "chevron.right",
-                            trailingValueIsSecondary: DisplayNameResolver.sanitizeNickname(togetherCoordinator.userProfile.nickname) == nil
+                            trailingValueIsSecondary: sanitizedNickname == nil
                         )
                     }
                     .buttonStyle(.plain)
 
                     SettingsDivider()
 
-                    Button {
-                        showingBirthdaySheet = true
-                    } label: {
-                        SettingsNavigationRow(
-                            title: "生日",
-                            trailingValue: DisplayNameResolver.formatNumericBirthday(
-                                year: togetherCoordinator.userProfile.birthdayYear,
-                                month: togetherCoordinator.userProfile.birthdayMonth,
-                                day: togetherCoordinator.userProfile.birthdayDay
-                            ),
-                            symbol: "chevron.right",
-                            trailingValueIsSecondary: !togetherCoordinator.userProfile.hasBirthday
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                .sheet(isPresented: $showingNicknameSheet) {
-                    NicknameEditorSheet(initialNickname: togetherCoordinator.userProfile.nickname) { newNick in
-                        Task {
-                            await togetherCoordinator.updateProfile(
-                                nickname: newNick,
-                                birthdayYear: togetherCoordinator.userProfile.birthdayYear,
-                                birthdayMonth: togetherCoordinator.userProfile.birthdayMonth,
-                                birthdayDay: togetherCoordinator.userProfile.birthdayDay,
-                                shareBirthday: togetherCoordinator.userProfile.shareBirthday
-                            )
-                        }
-                    }
-                }
-                .sheet(isPresented: $showingBirthdaySheet) {
-                    BirthdayPickerSheet(
-                        initialYear: togetherCoordinator.userProfile.birthdayYear,
-                        initialMonth: togetherCoordinator.userProfile.birthdayMonth,
-                        initialDay: togetherCoordinator.userProfile.birthdayDay,
-                        initialShare: togetherCoordinator.userProfile.shareBirthday,
-                        isPaired: togetherCoordinator.isPaired
-                    ) { year, month, day, share in
-                        Task {
-                            await togetherCoordinator.updateProfile(
-                                nickname: togetherCoordinator.userProfile.nickname,
-                                birthdayYear: year,
-                                birthdayMonth: month,
-                                birthdayDay: day,
-                                shareBirthday: share
-                            )
-                        }
-                    }
-                }
-
-                EditorialSettingsSection(number: "00", englishTitle: "APPEARANCE", accessibilityTitle: "外观与布局") {
                     NavigationLink {
                         AppearanceSettingsScreen()
                     } label: {
                         SettingsNavigationRow(
-                            title: "外观与布局",
-                            subtitle: "选择你喜欢的方式，观看每一天。",
-                            trailingValue: AppearanceStore.shared.current.chineseName,
-                            symbol: "arrow.up.right"
+                            title: "外观",
+                            trailingValue: appearanceStore.current.chineseName,
+                            symbol: "chevron.right"
                         )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("外观与布局，当前为\(AppearanceStore.shared.current.chineseName)")
+                    .accessibilityLabel("外观，当前为\(appearanceStore.current.chineseName)")
+
+                    SettingsDivider()
+
+                    HStack(alignment: .center, spacing: LuminousSpacing.medium) {
+                        Button {
+                            prologueCoordinator.presentPreview()
+                        } label: {
+                            Text("序言")
+                                .font(.body)
+                                .foregroundStyle(LuminousTheme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("预览序言")
+
+                        Toggle("", isOn: Binding(
+                            get: { prologueCoordinator.isEnabled },
+                            set: { prologueCoordinator.isEnabled = $0 }
+                        ))
+                        .labelsHidden()
+                        .tint(LuminousTheme.forest)
+                        .accessibilityLabel("每日启动展示序言")
+                    }
+                    .frame(minHeight: 52)
                 }
 
-                EditorialSettingsSection(number: "01", englishTitle: "CREATION", accessibilityTitle: "创作") {
+                // 02 / PHOTOGRAPHY
+                EditorialSettingsSection(number: "02", englishTitle: "PHOTOGRAPHY", accessibilityTitle: "摄影设置") {
                     NavigationLink {
                         InspirationModeSettingsScreen(viewModel: viewModel)
                     } label: {
                         SettingsNavigationRow(
                             title: "灵感模式",
-                            subtitle: viewModel?.todayMode.title ?? "随机灵感",
-                            symbol: "arrow.up.right"
+                            subtitle: inspirationChangeNotice,
+                            trailingValue: preferredInspirationMode.title,
+                            symbol: "chevron.right"
                         )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("灵感模式，当前为\(viewModel?.todayMode.title ?? "随机灵感")")
+                    .accessibilityLabel("灵感模式，当前为\(preferredInspirationMode.title)")
+
+                    SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: "按下快门前确认",
+                        isOn: $shutterWarning
+                    )
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        DevelopmentSettingsView()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "显影",
+                            trailingValue: delayReveal ? formattedRevealTime : "即时",
+                            symbol: "chevron.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        PaperSettingsView()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "胶片与相纸",
+                            trailingValue: paperSummary,
+                            symbol: "chevron.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        MomentArchiveSettingsScreen(viewModel: viewModel)
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "瞬间档案",
+                            symbol: "chevron.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
 
-                EditorialSettingsSection(number: "02", englishTitle: "BETWEEN US", accessibilityTitle: "彼此") {
+                // 03 / BETWEEN US
+                EditorialSettingsSection(number: "03", englishTitle: "BETWEEN US", accessibilityTitle: "彼此") {
                     NavigationLink {
                         BetweenUsEntryView(coordinator: togetherCoordinator)
                     } label: {
                         SettingsNavigationRow(
                             title: "拍摄伙伴",
-                            subtitle: togetherCoordinator.isPaired ? togetherCoordinator.partnerDisplayInitial : "未连接",
-                            symbol: "arrow.up.right"
+                            subtitle: togetherCoordinator.isPaired || togetherCoordinator.relationshipState == .invitationPending
+                                ? nil
+                                : "与另一个人，分享每天的一次快门。",
+                            trailingValue: partnerSummary,
+                            symbol: "chevron.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -150,196 +166,36 @@ struct SettingsScreen: View {
                                 }
                             )
                         )
-                        SettingsDivider()
-                        NavigationLink {
-                            SharedPrivacySettingsView(coordinator: togetherCoordinator)
-                        } label: {
-                            SettingsNavigationRow(
-                                title: "共享信息",
-                                subtitle: "仅同步必要作品信息",
-                                symbol: "arrow.up.right"
-                            )
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
 
-                EditorialSettingsSection(number: "03", englishTitle: "DEVELOPMENT", accessibilityTitle: "显影") {
-                    SettingsToggleRow(title: "延迟显影", isOn: $delayReveal)
-
-                    if delayReveal {
-                        VStack(alignment: .leading, spacing: 0) {
-                            SettingsDivider()
-
-                            Button {
-                                showingTimePicker = true
-                            } label: {
-                                SettingsNavigationRow(
-                                    title: "显影时间",
-                                    subtitle: "晚于这个时间拍摄，将立即显影。",
-                                    trailingValue: formattedRevealTime,
-                                    symbol: "chevron.right",
-                                    isMonospacedValue: true
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("显影时间，\(formattedRevealTime)，晚于这个时间拍摄，将立即显影。")
-                            .accessibilityIdentifier("developmentTimeRow")
-
-                            SettingsDivider()
-
-                            SettingsToggleRow(title: "显影完成提醒", isOn: $notifyReveal)
-                                .onChange(of: notifyReveal) { _, enabled in
-                                    if enabled {
-                                        Task {
-                                            _ = try? await UNUserNotificationCenter.current()
-                                                .requestAuthorization(options: [.alert, .sound])
-                                        }
-                                    }
-                                }
-                        }
-                        .transition(.opacity)
-                    }
-
-                    SettingsDivider()
-
-                    SettingsToggleRow(
-                        title: "即时相纸显影动画",
-                        subtitle: "Classic 600 拍摄后模拟 60 秒化学显影过程。",
-                        isOn: $instantDevelopAnimation
-                    )
+                // 04 / ARCHIVE
+                EditorialSettingsSection(number: "04", englishTitle: "ARCHIVE", accessibilityTitle: "存档") {
+                    SettingsToggleRow(title: "导出时保存到相册", isOn: $saveToLibrary)
 
                     SettingsDivider()
 
                     NavigationLink {
-                        SeasonalDevelopmentSettingsScreen()
+                        StorageSettingsView(viewModel: viewModel)
                     } label: {
                         SettingsNavigationRow(
-                            title: "季节显影",
-                            trailingValue: SeasonalDevelopmentMode.from(raw: seasonalDevelopmentModeRaw).titleZh,
+                            title: "存储管理",
+                            trailingValue: viewModel?.storageDescription ?? "正在计算…",
                             symbol: "chevron.right"
                         )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("季节显影，当前为\(SeasonalDevelopmentMode.from(raw: seasonalDevelopmentModeRaw).titleZh)")
-
-                    SettingsDivider()
-
-                    HStack(alignment: .center, spacing: LuminousSpacing.medium) {
-                        Button {
-                            prologueCoordinator.presentPreview()
-                        } label: {
-                            Text("序言")
-                                .font(.body)
-                                .foregroundStyle(LuminousTheme.ink)
-                                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("预览序言")
-
-                        Toggle("", isOn: Binding(
-                            get: { prologueCoordinator.isEnabled },
-                            set: { prologueCoordinator.isEnabled = $0 }
-                        ))
-                        .labelsHidden()
-                        .tint(LuminousTheme.forest)
-                        .accessibilityLabel("每日启动展示序言")
-                    }
-                    .frame(minHeight: 50)
-                }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: delayReveal)
-
-                EditorialSettingsSection(number: "03", englishTitle: "CAMERA", accessibilityTitle: "拍摄") {
-                    SettingsToggleRow(
-                        title: "快门前提醒",
-                        subtitle: "按下快门后，当天不能再次拍摄。",
-                        isOn: $shutterWarning
-                    )
-
-                    SettingsDivider()
-
-                    NavigationLink {
-                        MomentArchiveSettingsScreen(viewModel: viewModel)
-                    } label: {
-                        SettingsNavigationRow(
-                            title: "瞬间档案",
-                            subtitle: "方向、光照、天气与位置记录"
-                        )
-                    }
-                    .buttonStyle(.plain)
                 }
 
-                EditorialSettingsSection(number: "04", englishTitle: "PAPER", accessibilityTitle: "相纸") {
-                    SettingsToggleRow(
-                        title: "为无相纸胶片添加相纸",
-                        subtitle: "仅对原色、黑白、暖调等无原生相纸的胶片生效，拍立得与半格相纸保持不变。",
-                        isOn: $autoPaperEnabled
-                    )
-
-                    if autoPaperEnabled {
-                        SettingsDivider()
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("相纸模板")
-                                .font(LuminousTypography.supporting)
-                                .foregroundStyle(LuminousTheme.ink)
-                            HStack(spacing: 8) {
-                                ForEach(AutoPaperTemplateID.allCases) { tpl in
-                                    let isSelected = autoPaperTemplateId == tpl.rawValue
-                                    Button {
-                                        autoPaperTemplateId = tpl.rawValue
-                                    } label: {
-                                        VStack(spacing: 2) {
-                                            Text(tpl.title)
-                                                .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                                            Text(tpl.subtitle)
-                                                .font(.system(size: 10))
-                                        }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
-                                        .foregroundStyle(isSelected ? LuminousTheme.paper : LuminousTheme.ink)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .fill(isSelected ? LuminousTheme.forest : LuminousTheme.surface)
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-
-                EditorialSettingsSection(number: "05", englishTitle: "PHOTO & STORAGE", accessibilityTitle: "照片与存储") {
-                    SettingsToggleRow(title: "导出时保存到系统相册", isOn: $saveToLibrary)
-
-                    SettingsDivider()
-
-                    SettingsValueRow(
-                        title: "本机占用",
-                        value: viewModel?.storageDescription ?? "正在计算…"
-                    )
-
-                    SettingsDivider()
-
-                    SettingsActionRow(
-                        title: "清理导出缓存",
-                        subtitle: viewModel?.cacheStatusMessage
-                    ) {
-                        if (viewModel?.exportCacheBytes ?? 0) == 0 {
-                            Task { await viewModel?.clearExportCache() }
-                        } else {
-                            showingClearCacheConfirm = true
-                        }
-                    }
-                }
-
+                // 05 / INFORMATION
                 EditorialSettingsSection(number: "05", englishTitle: "INFORMATION", accessibilityTitle: "信息") {
                     NavigationLink {
                         PrivacyAndPermissionsScreen(viewModel: viewModel)
                     } label: {
-                        SettingsNavigationRow(title: "隐私与权限")
+                        SettingsNavigationRow(
+                            title: "隐私与权限",
+                            symbol: "chevron.right"
+                        )
                     }
                     .buttonStyle(.plain)
 
@@ -348,49 +204,25 @@ struct SettingsScreen: View {
                     NavigationLink {
                         AboutLuminousScreen()
                     } label: {
-                        SettingsNavigationRow(title: "关于灵光摄影")
+                        SettingsNavigationRow(
+                            title: "关于灵光",
+                            trailingValue: appVersionText,
+                            symbol: "chevron.right"
+                        )
                     }
                     .buttonStyle(.plain)
                 }
 
                 #if DEBUG
-                EditorialSettingsSection(number: "DEBUG", englishTitle: "FILM LAB", accessibilityTitle: "胶片实验室") {
+                // 06 / DEVELOPER
+                EditorialSettingsSection(number: "06", englishTitle: "DEVELOPER", accessibilityTitle: "开发者工具") {
                     NavigationLink {
-                        FilmLabView()
+                        DeveloperSettingsView()
                     } label: {
                         SettingsNavigationRow(
-                            title: "Film Lab 胶片实验室",
-                            subtitle: "Polaroid Classics 参数调试与成像对比（仅 Debug 可见）"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    SettingsDivider()
-                    NavigationLink {
-                        ChromaDebugPreviewView()
-                    } label: {
-                        SettingsNavigationRow(
-                            title: "CHROMA 色彩分析预览",
-                            subtitle: "代表色提取、聚类评分与色卡调试（仅 Debug 可见）"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    SettingsDivider()
-                    NavigationLink {
-                        ServerConnectionView()
-                    } label: {
-                        SettingsNavigationRow(
-                            title: "服务器连接",
-                            subtitle: "开发者选项 · Local / Cloudflare Tunnel 连通性测试（仅 Debug 可见）"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    SettingsDivider()
-                    NavigationLink {
-                        PairingDebugView()
-                    } label: {
-                        SettingsNavigationRow(
-                            title: "设备身份与双人绑定",
-                            subtitle: "Phase 3 · 匿名设备认证、邀请码与二维码绑定调试（仅 Debug 可见）"
+                            title: "开发者工具",
+                            trailingValue: "Debug",
+                            symbol: "chevron.right"
                         )
                     }
                     .buttonStyle(.plain)
@@ -412,24 +244,46 @@ struct SettingsScreen: View {
         }
         .background(LuminousTheme.paper.ignoresSafeArea())
         .editorialNavigationBarHidden()
-        .sheet(isPresented: $showingTimePicker) {
-            DevelopmentTimeSheet(hour: revealHour, minute: revealMinute) { newHour, newMinute in
-                revealHour = newHour
-                revealMinute = newMinute
-            }
-        }
-        .alert("清理导出缓存", isPresented: $showingClearCacheConfirm) {
-            Button("取消", role: .cancel) {}
-            Button("清理") {
-                Task { await viewModel?.clearExportCache() }
-            }
-        } message: {
-            Text("仅删除临时导出缓存，不会删除原始作品、缩略图、每日记录或快门状态。")
-        }
         .task {
             viewModel?.refreshInspiration()
             await viewModel?.refreshStorage()
         }
+    }
+
+    private var sanitizedNickname: String? {
+        DisplayNameResolver.sanitizeNickname(togetherCoordinator.userProfile.nickname)
+    }
+
+    private var profileSummary: String {
+        sanitizedNickname ?? "未设置"
+    }
+
+    private var preferredInspirationMode: InspirationMode {
+        viewModel?.preferredMode ?? viewModel?.todayMode ?? .serendipity
+    }
+
+    private var inspirationChangeNotice: String? {
+        guard let vm = viewModel, vm.todayMode != vm.preferredMode else { return nil }
+        return "今日仍为\(vm.todayMode.title)，明日起生效。"
+    }
+
+    private var paperSummary: String {
+        guard autoPaperEnabled else { return "仅原生" }
+        return AutoPaperTemplateID(rawValue: autoPaperTemplateId)?.title ?? AutoPaperTemplateID.classic.title
+    }
+
+    private var partnerSummary: String {
+        if togetherCoordinator.isPaired {
+            return togetherCoordinator.partnerDisplayInitial
+        }
+        if togetherCoordinator.relationshipState == .invitationPending {
+            return "等待加入"
+        }
+        return "未连接"
+    }
+
+    private var appVersionText: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 
     private var formattedRevealTime: String {
@@ -1176,3 +1030,361 @@ struct SeasonalDevelopmentSettingsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+struct ProfileSettingsView: View {
+    @ObservedObject var coordinator: TogetherCoordinator
+    @State private var showingNicknameSheet = false
+    @State private var showingBirthdaySheet = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "PROFILE / LUMINOUS",
+                    title: "个人资料"
+                )
+
+                EditorialSettingsSection(number: "01", englishTitle: "IDENTITY", accessibilityTitle: "个人身份") {
+                    Button {
+                        showingNicknameSheet = true
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "昵称",
+                            trailingValue: DisplayNameResolver.profileDisplayName(coordinator.userProfile.nickname),
+                            symbol: "chevron.right",
+                            trailingValueIsSecondary: DisplayNameResolver.sanitizeNickname(coordinator.userProfile.nickname) == nil
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    Button {
+                        showingBirthdaySheet = true
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "生日",
+                            trailingValue: DisplayNameResolver.formatNumericBirthday(
+                                year: coordinator.userProfile.birthdayYear,
+                                month: coordinator.userProfile.birthdayMonth,
+                                day: coordinator.userProfile.birthdayDay
+                            ),
+                            symbol: "chevron.right",
+                            trailingValueIsSecondary: !coordinator.userProfile.hasBirthday
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .sheet(isPresented: $showingNicknameSheet) {
+            NicknameEditorSheet(initialNickname: coordinator.userProfile.nickname) { newNick in
+                Task {
+                    await coordinator.updateProfile(
+                        nickname: newNick,
+                        birthdayYear: coordinator.userProfile.birthdayYear,
+                        birthdayMonth: coordinator.userProfile.birthdayMonth,
+                        birthdayDay: coordinator.userProfile.birthdayDay,
+                        shareBirthday: coordinator.userProfile.shareBirthday
+                    )
+                }
+            }
+        }
+        .sheet(isPresented: $showingBirthdaySheet) {
+            BirthdayPickerSheet(
+                initialYear: coordinator.userProfile.birthdayYear,
+                initialMonth: coordinator.userProfile.birthdayMonth,
+                initialDay: coordinator.userProfile.birthdayDay,
+                initialShare: coordinator.userProfile.shareBirthday,
+                isPaired: coordinator.isPaired
+            ) { year, month, day, share in
+                Task {
+                    await coordinator.updateProfile(
+                        nickname: coordinator.userProfile.nickname,
+                        birthdayYear: year,
+                        birthdayMonth: month,
+                        birthdayDay: day,
+                        shareBirthday: share
+                    )
+                }
+            }
+        }
+    }
+}
+
+struct DevelopmentSettingsView: View {
+    @AppStorage("delayReveal") private var delayReveal = false
+    @AppStorage("revealHour") private var revealHour = 20
+    @AppStorage("revealMinute") private var revealMinute = 0
+    @AppStorage("notifyReveal") private var notifyReveal = false
+    @AppStorage("instantDevelopAnimation") private var instantDevelopAnimation = true
+    @AppStorage("seasonalDevelopmentMode") private var seasonalDevelopmentModeRaw = SeasonalDevelopmentMode.natural.rawValue
+    @State private var showingTimePicker = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "DEVELOPMENT / LUMINOUS",
+                    title: "显影"
+                )
+
+                EditorialSettingsSection(number: "01", englishTitle: "REVEAL", accessibilityTitle: "显影方式") {
+                    SettingsSelectionRow(
+                        title: "即时显影",
+                        selected: !delayReveal
+                    ) {
+                        delayReveal = false
+                    }
+
+                    SettingsDivider()
+
+                    SettingsSelectionRow(
+                        title: "延迟显影",
+                        selected: delayReveal
+                    ) {
+                        delayReveal = true
+                    }
+
+                    if delayReveal {
+                        SettingsDivider()
+
+                        Button {
+                            showingTimePicker = true
+                        } label: {
+                            SettingsNavigationRow(
+                                title: "显影时间",
+                                subtitle: "晚于设定时间拍摄的作品将立即显影。",
+                                trailingValue: String(format: "%02d:%02d", revealHour, revealMinute),
+                                symbol: "chevron.right",
+                                isMonospacedValue: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        SettingsDivider()
+
+                        SettingsToggleRow(title: "显影完成提醒", isOn: $notifyReveal)
+                            .onChange(of: notifyReveal) { _, enabled in
+                                if enabled {
+                                    Task {
+                                        _ = try? await UNUserNotificationCenter.current()
+                                            .requestAuthorization(options: [.alert, .sound])
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                EditorialSettingsSection(number: "02", englishTitle: "FILM DEVELOPMENT", accessibilityTitle: "胶片显影") {
+                    SettingsToggleRow(
+                        title: "相纸显影动画",
+                        subtitle: "模拟即时相纸逐渐显影的过程（适用于 Classic 600）。",
+                        isOn: $instantDevelopAnimation
+                    )
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        SeasonalDevelopmentSettingsScreen()
+                    } label: {
+                        SettingsNavigationRow(
+                            title: "季节显影",
+                            trailingValue: SeasonalDevelopmentMode.from(raw: seasonalDevelopmentModeRaw).titleZh,
+                            symbol: "chevron.right"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .sheet(isPresented: $showingTimePicker) {
+            DevelopmentTimeSheet(hour: revealHour, minute: revealMinute) { newHour, newMinute in
+                revealHour = newHour
+                revealMinute = newMinute
+            }
+        }
+    }
+}
+
+struct PaperSettingsView: View {
+    @AppStorage(AutoPaperPreferences.enabledKey) private var autoPaperEnabled = false
+    @AppStorage(AutoPaperPreferences.templateKey) private var autoPaperTemplateId = AutoPaperTemplateID.classic.rawValue
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "FILM & PAPER",
+                    title: "胶片与相纸"
+                )
+
+                EditorialSettingsSection(number: "01", englishTitle: "AUTO PAPER", accessibilityTitle: "自动相纸") {
+                    SettingsToggleRow(
+                        title: "自动添加相纸",
+                        subtitle: "为没有原生相纸的胶片保留一圈留白。",
+                        isOn: $autoPaperEnabled
+                    )
+                }
+
+                if autoPaperEnabled {
+                    EditorialSettingsSection(number: "02", englishTitle: "TEMPLATE", accessibilityTitle: "相纸模板") {
+                        HStack(spacing: 12) {
+                            ForEach(AutoPaperTemplateID.allCases) { tpl in
+                                let isSelected = autoPaperTemplateId == tpl.rawValue
+                                Button {
+                                    autoPaperTemplateId = tpl.rawValue
+                                } label: {
+                                    VStack(spacing: 4) {
+                                        Text(tpl.title)
+                                            .font(.subheadline)
+                                            .foregroundStyle(LuminousTheme.ink)
+                                        Text(tpl.subtitle)
+                                            .font(.caption)
+                                            .foregroundStyle(LuminousTheme.muted)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .strokeBorder(isSelected ? LuminousTheme.forest : LuminousTheme.divider, lineWidth: isSelected ? 1.5 : 0.7)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
+
+                Text("拍立得与半格摄影保留原生相纸。\n已拍摄的作品不受影响。")
+                    .font(.footnote)
+                    .foregroundStyle(LuminousTheme.muted)
+                    .lineSpacing(4)
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+    }
+}
+
+struct StorageSettingsView: View {
+    var viewModel: SettingsViewModel?
+    @State private var showingClearCacheConfirm = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "STORAGE / LUMINOUS",
+                    title: "存储管理"
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(viewModel?.storageDescription ?? "正在计算…")
+                        .font(.system(size: 32, weight: .regular, design: .serif).monospacedDigit())
+                        .foregroundStyle(LuminousTheme.ink)
+                    Text("已使用本机空间")
+                        .font(.footnote)
+                        .foregroundStyle(LuminousTheme.muted)
+                }
+
+                EditorialSettingsSection(number: "01", englishTitle: "CACHE", accessibilityTitle: "缓存清理") {
+                    SettingsActionRow(
+                        title: "清理导出缓存",
+                        subtitle: viewModel?.cacheStatusMessage ?? "清理缓存不会删除已保存的作品。"
+                    ) {
+                        if (viewModel?.exportCacheBytes ?? 0) > 0 {
+                            showingClearCacheConfirm = true
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+        .task {
+            await viewModel?.refreshStorage()
+        }
+        .alert("清理导出缓存", isPresented: $showingClearCacheConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("清理") {
+                Task { await viewModel?.clearExportCache() }
+            }
+        } message: {
+            Text("清理缓存不会删除已保存的作品、原始照片或快门记录。")
+        }
+    }
+}
+
+#if DEBUG
+struct DeveloperSettingsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LuminousSpacing.extraLarge) {
+                EditorialPageHeader(
+                    eyebrow: "DEVELOPER / DEBUG",
+                    title: "开发者工具"
+                )
+
+                EditorialSettingsSection(number: "01", englishTitle: "IMAGING", accessibilityTitle: "影像调试") {
+                    NavigationLink {
+                        FilmLabView()
+                    } label: {
+                        SettingsNavigationRow(title: "Film Lab 胶片实验室", symbol: "chevron.right")
+                    }
+                    .buttonStyle(.plain)
+
+                    SettingsDivider()
+
+                    NavigationLink {
+                        ChromaDebugPreviewView()
+                    } label: {
+                        SettingsNavigationRow(title: "CHROMA 色彩分析预览", symbol: "chevron.right")
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                EditorialSettingsSection(number: "02", englishTitle: "NETWORK", accessibilityTitle: "网络与服务器") {
+                    NavigationLink {
+                        ServerConnectionView()
+                    } label: {
+                        SettingsNavigationRow(title: "服务器连接", symbol: "chevron.right")
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                EditorialSettingsSection(number: "03", englishTitle: "TOGETHER", accessibilityTitle: "双人调试") {
+                    NavigationLink {
+                        PairingDebugView()
+                    } label: {
+                        SettingsNavigationRow(title: "设备身份与双人绑定", symbol: "chevron.right")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, LuminousSpacing.large)
+            .padding(.top, LuminousSpacing.small)
+            .padding(.bottom, LuminousSpacing.large)
+        }
+        .background(LuminousTheme.paper.ignoresSafeArea())
+        .editorialNavigationBarHidden()
+    }
+}
+#endif

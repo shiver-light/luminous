@@ -1,16 +1,20 @@
 package app.luminous.designsystem
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,6 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -84,14 +92,35 @@ fun LuminousSectionHeader(
     number: String,
     englishTitle: String,
     modifier: Modifier = Modifier,
+    accessibilityTitle: String? = null,
 ) {
     val colors = LuminousTheme.colors
-    Text(
-        text = "$number / $englishTitle",
-        style = LuminousTypography.eyebrow,
-        color = colors.muted,
-        modifier = modifier.padding(bottom = LuminousSpacing.small),
-    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = LuminousSpacing.small)
+            .semantics {
+                heading()
+                if (accessibilityTitle != null) {
+                    contentDescription = accessibilityTitle
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
+    ) {
+        Text(
+            text = "$number / $englishTitle",
+            style = LuminousTypography.eyebrow,
+            color = colors.muted,
+            maxLines = 1,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(0.8.dp)
+                .background(colors.divider),
+        )
+    }
 }
 
 @Composable
@@ -139,6 +168,7 @@ fun LuminousSettingsRow(
     title: String,
     subtitle: String? = null,
     trailingValue: String? = null,
+    trailingValueIsSecondary: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -176,7 +206,14 @@ fun LuminousSettingsRow(
             horizontalArrangement = Arrangement.spacedBy(LuminousSpacing.small),
         ) {
             if (trailingValue != null) {
-                Text(text = trailingValue, style = LuminousTypography.mono, color = colors.muted)
+                Text(
+                    text = trailingValue,
+                    style = LuminousTypography.supporting,
+                    color = if (trailingValueIsSecondary) colors.muted else colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 160.dp),
+                )
             }
             if (trailing != null) {
                 trailing()
@@ -185,7 +222,7 @@ fun LuminousSettingsRow(
                     imageVector = LuminousIcons.Next,
                     contentDescription = null,
                     tint = colors.muted,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
