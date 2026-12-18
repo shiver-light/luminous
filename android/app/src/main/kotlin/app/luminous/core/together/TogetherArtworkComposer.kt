@@ -32,6 +32,9 @@ data class TogetherRenderAdjustments(
     val sharpness: Float = 0f,
     val highlights: Float = 1f,
     val shadows: Float = 0f,
+    val paperMode: String? = null,
+    val autoPaperEnabled: Boolean = false,
+    val autoPaperTemplateId: String? = null,
 ) {
     fun toImageAdjustments(): ImageAdjustments = ImageAdjustments(
         exposure = exposure,
@@ -41,6 +44,9 @@ data class TogetherRenderAdjustments(
         sharpness = sharpness,
         highlights = highlights,
         shadows = shadows,
+        paperMode = paperMode,
+        autoPaperEnabled = autoPaperEnabled,
+        autoPaperTemplateId = autoPaperTemplateId,
     )
 }
 
@@ -51,6 +57,9 @@ data class TogetherPhotoRenderMeta(
     val renderSeed: Long? = null,
     val seasonalParams: ResolvedSeasonalRenderParameters? = null,
     val adjustments: TogetherRenderAdjustments? = null,
+    val paperMode: String? = null,
+    val autoPaperEnabled: Boolean? = null,
+    val autoPaperTemplateId: String? = null,
 ) {
     fun encodeCompactJson(): String? =
         runCatching { TogetherArtworkComposer.json.encodeToString(this) }.getOrNull()
@@ -173,9 +182,18 @@ object TogetherArtworkComposer {
         } else {
             null
         }
-        val extraAdjustments = meta?.adjustments?.toImageAdjustments()
+        val baseAdjustments = meta?.adjustments?.toImageAdjustments()
             ?: presetAdjustmentsFallback(normalizedFilmId)
             ?: ImageAdjustments()
+        val extraAdjustments = if (profile == null && meta?.autoPaperEnabled == true) {
+            baseAdjustments.copy(
+                paperMode = meta.paperMode ?: app.luminous.core.imaging.PaperMode.AUTO.wireValue,
+                autoPaperEnabled = true,
+                autoPaperTemplateId = meta.autoPaperTemplateId,
+            )
+        } else {
+            baseAdjustments
+        }
         if (profile != null) {
             val rendered = FilmEngine.renderBitmap(
                 imageBytes = rawBytes,
@@ -224,9 +242,18 @@ object TogetherArtworkComposer {
         } else {
             null
         }
-        val adj = meta.adjustments?.toImageAdjustments()
+        val baseAdj = meta.adjustments?.toImageAdjustments()
             ?: presetAdjustmentsFallback(normalizedFilmId)
             ?: ImageAdjustments()
+        val adj = if (profile == null && meta.autoPaperEnabled == true) {
+            baseAdj.copy(
+                paperMode = meta.paperMode ?: app.luminous.core.imaging.PaperMode.AUTO.wireValue,
+                autoPaperEnabled = true,
+                autoPaperTemplateId = meta.autoPaperTemplateId,
+            )
+        } else {
+            baseAdj
+        }
         return profile to adj
     }
 

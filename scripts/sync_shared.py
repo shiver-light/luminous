@@ -39,6 +39,7 @@ IOS_SYNC_MAP = [
     (SHARED / "film/profiles/polaroid600.json", IOS_RESOURCES / "Profiles/polaroid600.json"),
     (SHARED / "film/profiles/spectra.json", IOS_RESOURCES / "Profiles/spectra.json"),
     (SHARED / "film/profiles/type669.json", IOS_RESOURCES / "Profiles/type669.json"),
+    (SHARED / "paper/auto_paper.json", IOS_RESOURCES / "auto_paper.json"),
     (SHARED / "config/seasonal_development.json", IOS_RESOURCES / "seasonal_development.json"),
     (SHARED / "config/across_time.json", IOS_RESOURCES / "across_time.json"),
     (SHARED / "config/chroma_analysis.json", IOS_RESOURCES / "chroma_analysis.json"),

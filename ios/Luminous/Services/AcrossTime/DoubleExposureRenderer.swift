@@ -101,6 +101,10 @@ enum DoubleExposureRenderer {
                     "inputShadowAmount": adj.shadows
                 ])
         }
+        if adjustments?.autoPaperEnabled == true {
+            let tpl = AutoPaperCatalog.template(id: adjustments?.autoPaperTemplateID)
+            outputImage = PaperRenderer.compositeAutoPaper(image: outputImage, template: tpl, seed: seed)
+        }
 
         let context = CIContext()
         guard let cg = context.createCGImage(outputImage, from: outputImage.extent),

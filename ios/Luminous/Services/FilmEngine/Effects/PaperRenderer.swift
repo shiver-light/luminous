@@ -74,10 +74,47 @@ enum PaperRenderer {
         guard let paperCI = CIImage(image: paperUIImage) else { return image }
         let windowCG = template.imageRectCoreGraphics
         let positionedImage = image.transformed(
-            by: CGAffineTransform(translationX: windowCG.origin.x, y: windowCG.origin.y)
+            by: CGAffineTransform(
+                translationX: windowCG.origin.x - image.extent.origin.x,
+                y: windowCG.origin.y - image.extent.origin.y
+            )
         )
         return positionedImage
             .composited(over: paperCI)
             .cropped(to: CGRect(origin: .zero, size: outputSize))
+    }
+
+    /// Computes non-cropping canvas expansion parameters from the image's short edge.
+    static func dynamicTemplate(imageWidth: Int, imageHeight: Int, template: AutoPaperTemplate) -> PaperTemplate {
+        let w = max(imageWidth, 1)
+        let h = max(imageHeight, 1)
+        let shortEdge = CGFloat(min(w, h))
+        let side = max(1, Int((shortEdge * template.sideRatio).rounded()))
+        let top = max(1, Int((shortEdge * template.topRatio).rounded()))
+        let bottom = max(1, Int((shortEdge * template.bottomRatio).rounded()))
+        return PaperTemplate(
+            id: template.id,
+            templateKind: .classic,
+            outputWidth: w + side * 2,
+            outputHeight: h + top + bottom,
+            imageWidth: w,
+            imageHeight: h,
+            leftInset: side,
+            topInset: top,
+            bottomInset: bottom,
+            paperHex: template.paperHex,
+            embossOpacity: template.embossOpacity,
+            emulsionTextureOpacity: template.textureOpacity,
+            simulatedDevelopmentSeconds: 0
+        )
+    }
+
+    /// Applies Automatic Paper to a paperless film image without cropping or altering aspect ratio.
+    static func compositeAutoPaper(image: CIImage, template: AutoPaperTemplate, seed: UInt64 = 1) -> CIImage {
+        let w = Int(image.extent.width.rounded())
+        let h = Int(image.extent.height.rounded())
+        guard w > 0, h > 0 else { return image }
+        let dynamic = dynamicTemplate(imageWidth: w, imageHeight: h, template: template)
+        return composite(image: image, template: dynamic, seed: seed)
     }
 }

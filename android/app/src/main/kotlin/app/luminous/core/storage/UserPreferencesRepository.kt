@@ -45,6 +45,8 @@ data class UserSettings(
     val recordLight: Boolean = false,
     val recordLunar: Boolean = true,
     val timelineChromaView: Boolean = false,
+    val autoPaperEnabled: Boolean = false,
+    val autoPaperTemplateId: String = "classic",
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -65,6 +67,8 @@ class UserPreferencesRepository(private val context: Context) {
         val RECORD_LIGHT = booleanPreferencesKey("record_light")
         val RECORD_LUNAR = booleanPreferencesKey("record_lunar")
         val TIMELINE_CHROMA_VIEW = booleanPreferencesKey("timeline_chroma_view")
+        val AUTO_PAPER_ENABLED = booleanPreferencesKey("auto_paper_enabled")
+        val AUTO_PAPER_TEMPLATE_ID = stringPreferencesKey("auto_paper_template_id")
     }
 
     val settingsFlow: Flow<UserSettings> = context.luminousDataStore.data.map { prefs ->
@@ -85,6 +89,8 @@ class UserPreferencesRepository(private val context: Context) {
             recordLight = prefs[Keys.RECORD_LIGHT] ?: false,
             recordLunar = prefs[Keys.RECORD_LUNAR] ?: true,
             timelineChromaView = prefs[Keys.TIMELINE_CHROMA_VIEW] ?: false,
+            autoPaperEnabled = prefs[Keys.AUTO_PAPER_ENABLED] ?: false,
+            autoPaperTemplateId = prefs[Keys.AUTO_PAPER_TEMPLATE_ID] ?: "classic",
         )
     }
 
@@ -151,5 +157,13 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setTimelineChromaView(enabled: Boolean) {
         context.luminousDataStore.edit { it[Keys.TIMELINE_CHROMA_VIEW] = enabled }
+    }
+
+    suspend fun setAutoPaperEnabled(enabled: Boolean) {
+        context.luminousDataStore.edit { it[Keys.AUTO_PAPER_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoPaperTemplateId(templateId: String) {
+        context.luminousDataStore.edit { it[Keys.AUTO_PAPER_TEMPLATE_ID] = templateId }
     }
 }

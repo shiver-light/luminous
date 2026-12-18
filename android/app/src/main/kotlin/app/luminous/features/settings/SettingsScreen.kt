@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import app.luminous.core.together.TogetherCoordinator
 import app.luminous.features.prologue.PrologueCoordinator
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -310,8 +313,69 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
 
-        // 04 / PHOTO & STORAGE
-        LuminousSectionHeader(number = "04", englishTitle = "PHOTO & STORAGE")
+        // 04 / PAPER
+        LuminousSectionHeader(number = "04", englishTitle = "PAPER")
+        LuminousSettingsRow(
+            title = "为无相纸胶片添加相纸",
+            subtitle = "仅对原色、黑白、暖调等无原生相纸的胶片生效，拍立得与半格相纸保持不变。",
+            trailing = {
+                LuminousSwitch(
+                    checked = state.settings.autoPaperEnabled,
+                    onCheckedChange = viewModel::setAutoPaperEnabled,
+                )
+            },
+        )
+        if (state.settings.autoPaperEnabled) {
+            LuminousDivider(subtle = true)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "相纸模板",
+                    style = LuminousTypography.supporting,
+                    color = colors.ink,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    app.luminous.core.imaging.AutoPaperTemplateId.entries.forEach { tpl ->
+                        val isSelected = state.settings.autoPaperTemplateId == tpl.id
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) colors.forest else colors.surface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { viewModel.setAutoPaperTemplateId(tpl.id) },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = tpl.title,
+                                    style = LuminousTypography.supporting,
+                                    color = if (isSelected) colors.paper else colors.ink,
+                                )
+                                Text(
+                                    text = tpl.subtitle,
+                                    style = LuminousTypography.caption,
+                                    color = if (isSelected) colors.paper else colors.muted,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+
+        // 05 / PHOTO & STORAGE
+        LuminousSectionHeader(number = "05", englishTitle = "PHOTO & STORAGE")
         LuminousSettingsRow(
             title = "导出时保存到系统相册",
             trailing = {

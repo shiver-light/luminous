@@ -86,6 +86,18 @@ class SettingsViewModel(private val container: LuminousAppContainer) : ViewModel
         }
     }
 
+    fun setAutoPaperEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            container.preferences.setAutoPaperEnabled(enabled)
+        }
+    }
+
+    fun setAutoPaperTemplateId(templateId: String) {
+        viewModelScope.launch {
+            container.preferences.setAutoPaperTemplateId(templateId)
+        }
+    }
+
     fun setRecordLocation(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setRecordLocation(enabled) }
     }

@@ -43,7 +43,13 @@ struct TogetherRenderAdjustments: Codable, Sendable, Equatable {
         self.shadows = adj.shadows
     }
 
-    func toImageAdjustments(filmPresetId: String?, filmProfileVersion: Int?) -> ImageAdjustments {
+    func toImageAdjustments(
+        filmPresetId: String?,
+        filmProfileVersion: Int?,
+        paperMode: String? = nil,
+        autoPaperEnabled: Bool? = nil,
+        autoPaperTemplateId: String? = nil
+    ) -> ImageAdjustments {
         ImageAdjustments(
             film: film,
             exposure: exposure,
@@ -54,7 +60,11 @@ struct TogetherRenderAdjustments: Codable, Sendable, Equatable {
             highlights: highlights,
             shadows: shadows,
             filmProfileID: filmPresetId,
-            filmProfileVersion: filmProfileVersion
+            filmProfileVersion: filmProfileVersion,
+            paperProfileID: autoPaperTemplateId,
+            paperMode: paperMode,
+            autoPaperEnabled: autoPaperEnabled,
+            autoPaperTemplateID: autoPaperTemplateId
         )
     }
 }
@@ -65,19 +75,28 @@ struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
     let renderSeed: UInt64?
     let seasonalParams: ResolvedSeasonalRenderParameters?
     let adjustments: TogetherRenderAdjustments?
+    let paperMode: String?
+    let autoPaperEnabled: Bool?
+    let autoPaperTemplateId: String?
 
     init(
         filmPresetId: String? = nil,
         filmProfileVersion: Int? = nil,
         renderSeed: UInt64? = nil,
         seasonalParams: ResolvedSeasonalRenderParameters? = nil,
-        adjustments: TogetherRenderAdjustments? = nil
+        adjustments: TogetherRenderAdjustments? = nil,
+        paperMode: String? = nil,
+        autoPaperEnabled: Bool? = nil,
+        autoPaperTemplateId: String? = nil
     ) {
         self.filmPresetId = filmPresetId
         self.filmProfileVersion = filmProfileVersion
         self.renderSeed = renderSeed
         self.seasonalParams = seasonalParams
         self.adjustments = adjustments
+        self.paperMode = paperMode
+        self.autoPaperEnabled = autoPaperEnabled
+        self.autoPaperTemplateId = autoPaperTemplateId
     }
 
     static func from(adjustments: ImageAdjustments?, filmPresetId: String? = nil) -> TogetherPhotoRenderMeta {
@@ -100,7 +119,10 @@ struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
             filmProfileVersion: adjustments?.filmProfileVersion,
             renderSeed: adjustments?.filmSeed ?? 1,
             seasonalParams: adjustments?.developmentSnapshot?.resolvedRenderParameters,
-            adjustments: compactAdj
+            adjustments: compactAdj,
+            paperMode: adjustments?.paperMode,
+            autoPaperEnabled: adjustments?.autoPaperEnabled,
+            autoPaperTemplateId: adjustments?.autoPaperTemplateID
         )
     }
 
@@ -273,15 +295,29 @@ enum TogetherArtworkComposer {
             }
         }
         // Fallback for non-Polaroid presets (warmFilm, coolFilm, monochrome, muted, vintage, highContrast)
-        // or explicit ImageAdjustments from partner.
+        // or explicit ImageAdjustments / auto-paper from partner.
         let fallbackAdjustments: ImageAdjustments? = {
+            var base: ImageAdjustments?
             if let explicit = meta.adjustments {
-                return explicit.toImageAdjustments(filmPresetId: filmId, filmProfileVersion: meta.filmProfileVersion)
+                base = explicit.toImageAdjustments(
+                    filmPresetId: filmId,
+                    filmProfileVersion: meta.filmProfileVersion,
+                    paperMode: meta.paperMode,
+                    autoPaperEnabled: meta.autoPaperEnabled,
+                    autoPaperTemplateId: meta.autoPaperTemplateId
+                )
+            } else if let filmId, let preset = CameraFilmPreset(rawValue: filmId), preset != .original {
+                base = preset.adjustments
+            } else if meta.autoPaperEnabled == true {
+                base = ImageAdjustments()
             }
-            if let filmId, let preset = CameraFilmPreset(rawValue: filmId), preset != .original {
-                return preset.adjustments
+            if meta.autoPaperEnabled == true {
+                base?.paperMode = meta.paperMode ?? PaperMode.auto.rawValue
+                base?.autoPaperEnabled = true
+                base?.autoPaperTemplateID = meta.autoPaperTemplateId
+                base?.paperProfileID = meta.autoPaperTemplateId
             }
-            return nil
+            return base
         }()
         if let adj = fallbackAdjustments, adj != ImageAdjustments(),
            let rendered = try? await processing.render(original: upright, adjustments: adj) {
@@ -302,10 +338,30 @@ enum TogetherArtworkComposer {
             return (profile, adj)
         }
         if let explicit = meta.adjustments {
-            return (nil, explicit.toImageAdjustments(filmPresetId: filmId, filmProfileVersion: meta.filmProfileVersion))
+            return (
+                nil,
+                explicit.toImageAdjustments(
+                    filmPresetId: filmId,
+                    filmProfileVersion: meta.filmProfileVersion,
+                    paperMode: meta.paperMode,
+                    autoPaperEnabled: meta.autoPaperEnabled,
+                    autoPaperTemplateId: meta.autoPaperTemplateId
+                )
+            )
         }
         if let filmId, let preset = CameraFilmPreset(rawValue: filmId), preset != .original {
-            return (nil, preset.adjustments)
+            var adj = preset.adjustments
+            adj.paperMode = meta.paperMode
+            adj.autoPaperEnabled = meta.autoPaperEnabled
+            adj.autoPaperTemplateID = meta.autoPaperTemplateId
+            return (nil, adj)
+        }
+        if meta.autoPaperEnabled == true {
+            var adj = ImageAdjustments()
+            adj.paperMode = meta.paperMode ?? PaperMode.auto.rawValue
+            adj.autoPaperEnabled = true
+            adj.autoPaperTemplateID = meta.autoPaperTemplateId
+            return (nil, adj)
         }
         return (nil, nil)
     }

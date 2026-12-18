@@ -150,6 +150,10 @@
       "sha256": "cfc553a7fc930bfba91359f430fd93e1dc8f5510737adfa74d7d64db2b52ba72",
       "bytes": 2250
     },
+    "paper/auto_paper.json": {
+      "sha256": "c5c0e9a8f80a1c69a91fd89a28d3ab0e85794602ba7a460a345eeb0cfe98c692",
+      "bytes": 860
+    },
     "paper/templates.json": {
       "sha256": "4e4907299ab99edf2b39c095f9c55dac06fbe43a2129d2351679fa0d3d12e1c2",
       "bytes": 1710

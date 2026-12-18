@@ -81,6 +81,11 @@ object FilmEngine {
                 val paperResult = PaperRenderer.composite(glRendered, template, seed)
                 glRendered.recycle()
                 paperResult
+            } else if (includePaper && adjustments.autoPaperEnabled) {
+                val autoTemplate = AutoPaperCatalog.template(adjustments.autoPaperTemplateId)
+                val paperResult = PaperRenderer.compositeAutoPaper(glRendered, autoTemplate, seed)
+                glRendered.recycle()
+                paperResult
             } else {
                 glRendered
             }

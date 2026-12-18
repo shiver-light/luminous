@@ -16,6 +16,8 @@ struct SettingsScreen: View {
     @AppStorage("seasonalDevelopmentMode") private var seasonalDevelopmentModeRaw = SeasonalDevelopmentMode.natural.rawValue
     @AppStorage("shutterWarning") private var shutterWarning = true
     @AppStorage("saveToLibrary") private var saveToLibrary = false
+    @AppStorage(AutoPaperPreferences.enabledKey) private var autoPaperEnabled = false
+    @AppStorage(AutoPaperPreferences.templateKey) private var autoPaperTemplateId = AutoPaperTemplateID.classic.rawValue
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingTimePicker = false
@@ -268,7 +270,48 @@ struct SettingsScreen: View {
                     .buttonStyle(.plain)
                 }
 
-                EditorialSettingsSection(number: "04", englishTitle: "PHOTO & STORAGE", accessibilityTitle: "照片与存储") {
+                EditorialSettingsSection(number: "04", englishTitle: "PAPER", accessibilityTitle: "相纸") {
+                    SettingsToggleRow(
+                        title: "为无相纸胶片添加相纸",
+                        subtitle: "仅对原色、黑白、暖调等无原生相纸的胶片生效，拍立得与半格相纸保持不变。",
+                        isOn: $autoPaperEnabled
+                    )
+
+                    if autoPaperEnabled {
+                        SettingsDivider()
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("相纸模板")
+                                .font(LuminousTypography.supporting)
+                                .foregroundStyle(LuminousTheme.ink)
+                            HStack(spacing: 8) {
+                                ForEach(AutoPaperTemplateID.allCases) { tpl in
+                                    let isSelected = autoPaperTemplateId == tpl.rawValue
+                                    Button {
+                                        autoPaperTemplateId = tpl.rawValue
+                                    } label: {
+                                        VStack(spacing: 2) {
+                                            Text(tpl.title)
+                                                .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                                            Text(tpl.subtitle)
+                                                .font(.system(size: 10))
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                        .foregroundStyle(isSelected ? LuminousTheme.paper : LuminousTheme.ink)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .fill(isSelected ? LuminousTheme.forest : LuminousTheme.surface)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
+                EditorialSettingsSection(number: "05", englishTitle: "PHOTO & STORAGE", accessibilityTitle: "照片与存储") {
                     SettingsToggleRow(title: "导出时保存到系统相册", isOn: $saveToLibrary)
 
                     SettingsDivider()

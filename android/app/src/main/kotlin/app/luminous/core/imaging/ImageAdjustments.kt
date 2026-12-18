@@ -11,6 +11,9 @@ data class ImageAdjustments(
     val sharpness: Float = 0f,
     val highlights: Float = 1f,
     val shadows: Float = 0f,
+    val paperMode: String? = null,
+    val autoPaperEnabled: Boolean = false,
+    val autoPaperTemplateId: String? = null,
 ) {
     val isIdentity: Boolean
         get() = exposure == 0f &&
@@ -19,5 +22,6 @@ data class ImageAdjustments(
             warmth == 0f &&
             sharpness == 0f &&
             highlights == 1f &&
-            shadows == 0f
+            shadows == 0f &&
+            !autoPaperEnabled
 }

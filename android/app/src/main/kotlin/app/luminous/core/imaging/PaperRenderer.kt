@@ -8,6 +8,80 @@ import android.graphics.Rect
 import app.luminous.models.PaperTemplate
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+
+enum class PaperMode(val wireValue: String) {
+    BUILT_IN("builtIn"),
+    AUTO("auto"),
+    NONE("none"),
+}
+
+enum class AutoPaperTemplateId(val id: String, val title: String, val subtitle: String) {
+    CLASSIC("classic", "Classic", "经典留白"),
+    MINIMAL("minimal", "Minimal", "极简细边"),
+    GALLERY("gallery", "Gallery", "画廊宽幅");
+
+    companion object {
+        fun fromId(id: String?): AutoPaperTemplateId =
+            entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
+}
+
+data class AutoPaperTemplate(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val topRatio: Float,
+    val sideRatio: Float,
+    val bottomRatio: Float,
+    val paperHex: String,
+    val embossOpacity: Double,
+    val textureOpacity: Double,
+)
+
+object AutoPaperCatalog {
+    val classic = AutoPaperTemplate(
+        id = "classic",
+        title = "Classic",
+        subtitle = "经典留白",
+        topRatio = 0.04f,
+        sideRatio = 0.04f,
+        bottomRatio = 0.14f,
+        paperHex = "#F7F4ED",
+        embossOpacity = 0.030,
+        textureOpacity = 0.020,
+    )
+    val minimal = AutoPaperTemplate(
+        id = "minimal",
+        title = "Minimal",
+        subtitle = "极简细边",
+        topRatio = 0.025f,
+        sideRatio = 0.025f,
+        bottomRatio = 0.025f,
+        paperHex = "#F9F8F3",
+        embossOpacity = 0.020,
+        textureOpacity = 0.015,
+    )
+    val gallery = AutoPaperTemplate(
+        id = "gallery",
+        title = "Gallery",
+        subtitle = "画廊宽幅",
+        topRatio = 0.08f,
+        sideRatio = 0.08f,
+        bottomRatio = 0.10f,
+        paperHex = "#FAF9F5",
+        embossOpacity = 0.025,
+        textureOpacity = 0.018,
+    )
+
+    val allTemplates: List<AutoPaperTemplate> = listOf(classic, minimal, gallery)
+
+    fun template(id: String?): AutoPaperTemplate = when (AutoPaperTemplateId.fromId(id)) {
+        AutoPaperTemplateId.CLASSIC -> classic
+        AutoPaperTemplateId.MINIMAL -> minimal
+        AutoPaperTemplateId.GALLERY -> gallery
+    }
+}
 
 object PaperRenderer {
     fun composite(
@@ -87,6 +161,38 @@ object PaperRenderer {
         }
 
         return result
+    }
+
+    /**
+     * Computes non-cropping canvas expansion parameters from the image's short edge.
+     */
+    fun dynamicTemplate(imageWidth: Int, imageHeight: Int, template: AutoPaperTemplate): PaperTemplate {
+        val w = max(imageWidth, 1)
+        val h = max(imageHeight, 1)
+        val shortEdge = min(w, h).toFloat()
+        val side = max(1, (shortEdge * template.sideRatio).roundToInt())
+        val top = max(1, (shortEdge * template.topRatio).roundToInt())
+        val bottom = max(1, (shortEdge * template.bottomRatio).roundToInt())
+        return PaperTemplate(
+            id = template.id,
+            templateKind = "classic",
+            outputWidth = w + side * 2,
+            outputHeight = h + top + bottom,
+            imageWidth = w,
+            imageHeight = h,
+            leftInset = side,
+            topInset = top,
+            bottomInset = bottom,
+            paperHex = template.paperHex,
+            embossOpacity = template.embossOpacity,
+            emulsionTextureOpacity = template.textureOpacity,
+            simulatedDevelopmentSeconds = 0,
+        )
+    }
+
+    fun compositeAutoPaper(photo: Bitmap, template: AutoPaperTemplate, seed: Long = 1L): Bitmap {
+        val dynamic = dynamicTemplate(photo.width, photo.height, template)
+        return composite(photo, dynamic, seed)
     }
 
     internal fun parseHexColor(hex: String): Int =

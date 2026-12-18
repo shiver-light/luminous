@@ -20,6 +20,9 @@ struct ImageAdjustments: Codable, Equatable, Sendable {
     var developmentDurationSeconds: Int? = nil
     var renderedParametersSnapshot: FilmProfile? = nil
     var developmentSnapshot: DevelopmentSnapshot? = nil
+    var paperMode: String? = nil
+    var autoPaperEnabled: Bool? = nil
+    var autoPaperTemplateID: String? = nil
 }
 
 enum ImageProcessingError: Error { case invalidImage, renderingFailed }
@@ -128,7 +131,7 @@ actor ImageProcessingService {
             try Task.checkCancellation()
             return rendered
         }
-        guard var image = CIImage(data: original) else { throw ImageProcessingError.invalidImage }
+        guard var image = CIImage(data: original, options: [.applyOrientationProperty: true]) else { throw ImageProcessingError.invalidImage }
         if adjustments.film {
             image = image.applyingFilter("CIPhotoEffectTransfer")
         }
@@ -146,6 +149,10 @@ actor ImageProcessingService {
             "inputHighlightAmount": adjustments.highlights,
             "inputShadowAmount": adjustments.shadows
         ])
+        if adjustments.autoPaperEnabled == true {
+            let tpl = AutoPaperCatalog.template(id: adjustments.autoPaperTemplateID)
+            image = PaperRenderer.compositeAutoPaper(image: image, template: tpl, seed: adjustments.filmSeed ?? 1)
+        }
         try Task.checkCancellation()
         guard let rendered = context.createCGImage(image, from: image.extent),
               let data = UIImage(cgImage: rendered).jpegData(compressionQuality: 0.9) else {

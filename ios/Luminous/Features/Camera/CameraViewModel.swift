@@ -426,6 +426,16 @@ final class CameraViewModel {
             }
             artwork.momentData = try? JSONEncoder().encode(snapshotMetadata)
             var selectedAdjustments = controls.filmPreset.adjustments
+            let hasNativePaper = controls.filmPreset.filmProfile?.paperTemplate != nil
+            let paperSnap = AutoPaperPreferences.snapshot(filmHasNativePaper: hasNativePaper)
+            selectedAdjustments.paperMode = paperSnap.paperMode.rawValue
+            selectedAdjustments.autoPaperEnabled = paperSnap.autoPaperEnabled
+            if let tplId = paperSnap.paperTemplateId {
+                selectedAdjustments.autoPaperTemplateID = tplId
+                if selectedAdjustments.paperProfileID == nil {
+                    selectedAdjustments.paperProfileID = tplId
+                }
+            }
             if let filmID = selectedAdjustments.filmProfileID {
                 let seedValue = UInt64.random(in: 1...UInt64.max)
                 selectedAdjustments.filmSeed = seedValue

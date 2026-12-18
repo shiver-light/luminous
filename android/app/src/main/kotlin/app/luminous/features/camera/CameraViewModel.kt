@@ -453,6 +453,23 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
                     personalRevealAtEpochMillis = effectiveRevealMillis,
                 )
+                val hasNativePaper = selectedFilm?.paperTemplate != null
+                val autoPaperActive = !hasNativePaper && settings.autoPaperEnabled
+                val resolvedPaperMode = when {
+                    hasNativePaper -> app.luminous.core.imaging.PaperMode.BUILT_IN.wireValue
+                    autoPaperActive -> app.luminous.core.imaging.PaperMode.AUTO.wireValue
+                    else -> app.luminous.core.imaging.PaperMode.NONE.wireValue
+                }
+                val resolvedAutoPaperTemplateId = if (autoPaperActive) settings.autoPaperTemplateId else null
+                val captureAdjustments = if (autoPaperActive) {
+                    app.luminous.core.imaging.ImageAdjustments(
+                        paperMode = resolvedPaperMode,
+                        autoPaperEnabled = true,
+                        autoPaperTemplateId = resolvedAutoPaperTemplateId,
+                    )
+                } else {
+                    null
+                }
                 val artwork = ArtworkEntity(
                     dayKey = snapshot.dayKey,
                     originalName = finalOriginalName,
@@ -460,9 +477,10 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                     capturedAtEpochMillis = snapshot.consumedAt.toEpochMilli(),
                     revealAtEpochMillis = effectiveRevealMillis,
                     filmPresetId = filmPresetId,
-                    paperTemplateId = selectedFilm?.paperTemplate?.id ?: "classic",
+                    paperTemplateId = selectedFilm?.paperTemplate?.id ?: resolvedAutoPaperTemplateId ?: "classic",
                     renderSeed = renderSeed,
                     archiveNumber = nextArchiveNo,
+                    adjustmentsJson = captureAdjustments?.let { json.encodeToString(it) },
                     momentJson = momentJsonStr,
                     workId = workIdToSave,
                     frameIndex = frameIndexToSave,
@@ -480,6 +498,9 @@ class CameraViewModel(private val container: LuminousAppContainer) : ViewModel()
                         filmPresetId = filmPresetId,
                         renderSeed = renderSeed,
                         seasonalParams = devSnapshot?.resolvedRenderParameters,
+                        paperMode = resolvedPaperMode,
+                        autoPaperEnabled = autoPaperActive,
+                        autoPaperTemplateId = resolvedAutoPaperTemplateId,
                     ).encodeCompactJson()
                     container.togetherCoordinator.stageLocalTogetherCapture(
                         sessionId = frozenTogetherSnapshot!!.sessionId!!,

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "defaultTemplateId": "classic",
+  "templates": [
+    {
+      "id": "classic",
+      "title": "Classic",
+      "subtitle": "经典留白",
+      "topRatio": 0.04,
+      "sideRatio": 0.04,
+      "bottomRatio": 0.14,
+      "paperHex": "#F7F4ED",
+      "embossOpacity": 0.030,
+      "textureOpacity": 0.020
+    },
+    {
+      "id": "minimal",
+      "title": "Minimal",
+      "subtitle": "极简细边",
+      "topRatio": 0.025,
+      "sideRatio": 0.025,
+      "bottomRatio": 0.025,
+      "paperHex": "#F9F8F3",
+      "embossOpacity": 0.020,
+      "textureOpacity": 0.015
+    },
+    {
+      "id": "gallery",
+      "title": "Gallery",
+      "subtitle": "画廊宽幅",
+      "topRatio": 0.08,
+      "sideRatio": 0.08,
+      "bottomRatio": 0.10,
+      "paperHex": "#FAF9F5",
+      "embossOpacity": 0.025,
+      "textureOpacity": 0.018
+    }
+  ]
+}

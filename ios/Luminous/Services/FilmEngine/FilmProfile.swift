@@ -379,3 +379,145 @@ enum FilmProfileCatalog {
         return nil
     }
 }
+
+enum PaperMode: String, Codable, Sendable, Equatable {
+    case builtIn
+    case auto
+    case none
+}
+
+enum AutoPaperTemplateID: String, Codable, CaseIterable, Identifiable, Sendable {
+    case classic
+    case minimal
+    case gallery
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .classic: "Classic"
+        case .minimal: "Minimal"
+        case .gallery: "Gallery"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .classic: "经典留白"
+        case .minimal: "极简细边"
+        case .gallery: "画廊宽幅"
+        }
+    }
+}
+
+struct AutoPaperTemplate: Codable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let topRatio: CGFloat
+    let sideRatio: CGFloat
+    let bottomRatio: CGFloat
+    let paperHex: String
+    let embossOpacity: Double
+    let textureOpacity: Double
+}
+
+struct PaperRenderSnapshot: Codable, Equatable, Sendable {
+    let paperMode: PaperMode
+    let paperTemplateId: String?
+    let autoPaperEnabled: Bool
+}
+
+enum AutoPaperCatalog {
+    static let classic = AutoPaperTemplate(
+        id: "classic",
+        title: "Classic",
+        subtitle: "经典留白",
+        topRatio: 0.04,
+        sideRatio: 0.04,
+        bottomRatio: 0.14,
+        paperHex: "#F7F4ED",
+        embossOpacity: 0.030,
+        textureOpacity: 0.020
+    )
+
+    static let minimal = AutoPaperTemplate(
+        id: "minimal",
+        title: "Minimal",
+        subtitle: "极简细边",
+        topRatio: 0.025,
+        sideRatio: 0.025,
+        bottomRatio: 0.025,
+        paperHex: "#F9F8F3",
+        embossOpacity: 0.020,
+        textureOpacity: 0.015
+    )
+
+    static let gallery = AutoPaperTemplate(
+        id: "gallery",
+        title: "Gallery",
+        subtitle: "画廊宽幅",
+        topRatio: 0.08,
+        sideRatio: 0.08,
+        bottomRatio: 0.10,
+        paperHex: "#FAF9F5",
+        embossOpacity: 0.025,
+        textureOpacity: 0.018
+    )
+
+    static let allTemplates: [AutoPaperTemplate] = [classic, minimal, gallery]
+
+    static func template(for id: AutoPaperTemplateID) -> AutoPaperTemplate {
+        switch id {
+        case .classic: classic
+        case .minimal: minimal
+        case .gallery: gallery
+        }
+    }
+
+    static func template(id: String?) -> AutoPaperTemplate {
+        guard let id, let parsed = AutoPaperTemplateID(rawValue: id) else {
+            return classic
+        }
+        return template(for: parsed)
+    }
+}
+
+enum AutoPaperPreferences {
+    static let enabledKey = "autoPaperEnabled"
+    static let templateKey = "autoPaperTemplateId"
+
+    static func isEnabled(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: enabledKey)
+    }
+
+    static func setEnabled(_ enabled: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(enabled, forKey: enabledKey)
+    }
+
+    static func templateID(defaults: UserDefaults = .standard) -> AutoPaperTemplateID {
+        guard let raw = defaults.string(forKey: templateKey),
+              let parsed = AutoPaperTemplateID(rawValue: raw) else {
+            return .classic
+        }
+        return parsed
+    }
+
+    static func setTemplateID(_ id: AutoPaperTemplateID, defaults: UserDefaults = .standard) {
+        defaults.set(id.rawValue, forKey: templateKey)
+    }
+
+    static func snapshot(filmHasNativePaper: Bool, defaults: UserDefaults = .standard) -> PaperRenderSnapshot {
+        if filmHasNativePaper {
+            return PaperRenderSnapshot(paperMode: .builtIn, paperTemplateId: nil, autoPaperEnabled: false)
+        }
+        if isEnabled(defaults: defaults) {
+            return PaperRenderSnapshot(
+                paperMode: .auto,
+                paperTemplateId: templateID(defaults: defaults).rawValue,
+                autoPaperEnabled: true
+            )
+        }
+        return PaperRenderSnapshot(paperMode: .none, paperTemplateId: nil, autoPaperEnabled: false)
+    }
+}
