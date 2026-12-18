@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.window.Dialog
@@ -216,30 +217,50 @@ fun CameraScreen(
                 )
             }
 
-            val topPromptTitle = when {
-                state.activeAcrossTimeWork != null -> {
-                    val work = state.activeAcrossTimeWork!!
-                    val step = if (work.state == AcrossTimeWorkState.READY_FOR_SECOND) "02/02" else "01/02"
-                    val promptLabel = if (work.state == AcrossTimeWorkState.READY_FOR_SECOND) {
-                        work.pairedPromptSnapshot?.secondPrompt ?: work.pairedPromptSnapshot?.title ?: "今日命题"
-                    } else {
-                        work.pairedPromptSnapshot?.firstPrompt ?: work.pairedPromptSnapshot?.title ?: "今日命题"
-                    }
-                    "$promptLabel · $step"
-                }
-                state.captureFormat.isAcrossTime && state.pairedSelection?.selected != null -> {
-                    val p = state.pairedSelection!!.selected!!
-                    "${p.firstPrompt} · 01/02"
-                }
-                state.dailyPrompt?.mode == InspirationMode.FREESTYLE -> "自由拍摄"
-                else -> state.dailyPrompt?.selectedPrompt?.title ?: "今日命题"
-            }
-            Text(
-                text = topPromptTitle,
-                style = LuminousTypography.control,
-                color = LuminousCameraColors.primaryText,
-                maxLines = 1,
+            val presentation = app.luminous.core.together.CapturePromptResolver.resolve(
+                togetherSession = togetherState?.togetherSession,
+                isPaired = togetherState?.isPaired == true,
+                isTogetherScope = togetherState?.isTogetherScope == true,
+                myUserId = togetherState?.currentUserId,
+                personalMode = state.dailyPrompt?.mode,
+                personalPrompt = state.dailyPrompt?.selectedPrompt,
+                acrossTimeWork = state.activeAcrossTimeWork,
+                dayKey = togetherState?.togetherSession?.sessionDate ?: state.dailyPrompt?.dayKey.orEmpty(),
             )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Text(
+                    text = presentation.cameraEyebrow,
+                    style = LuminousTypography.eyebrow.copy(fontSize = 10.sp),
+                    color = LuminousCameraColors.secondaryText,
+                    maxLines = 1,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val swatchColor = if (presentation.isColorPair && presentation.myColorHex != null) {
+                        runCatching { Color(android.graphics.Color.parseColor(presentation.myColorHex)) }.getOrNull()
+                    } else {
+                        null
+                    }
+                    if (swatchColor != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .background(swatchColor, RoundedCornerShape(3.dp)),
+                        )
+                    }
+                    Text(
+                        text = presentation.cameraTitle,
+                        style = LuminousTypography.control,
+                        color = LuminousCameraColors.primaryText,
+                        maxLines = 1,
+                    )
+                }
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.captureFormat == CaptureFormat.DOUBLE_EXPOSURE &&

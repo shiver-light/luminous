@@ -149,6 +149,181 @@ enum class TogetherCaptureMode(
     }
 }
 
+data class CapturePromptPresentation(
+    val scope: String,
+    val sessionId: String? = null,
+    val dayKey: String,
+    val promptId: String? = null,
+    val promptType: String? = null,
+    val fullTitle: String,
+    val englishTitle: String? = null,
+    val myPrompt: String,
+    val partnerPrompt: String? = null,
+    val myColorHex: String? = null,
+    val partnerColorHex: String? = null,
+    val assignmentIndex: Int = 0,
+    val partnerAssignmentIndex: Int = 1,
+    val frameIndex: Int = 0,
+    val exposureIndex: Int = 0,
+    val captureFormat: TogetherCaptureMode? = null,
+    val captureSchedule: String = "sameDay",
+    val scheduledDay: String? = null,
+    val isDualPrompt: Boolean = false,
+    val isColorPair: Boolean = false,
+    val isConfirmed: Boolean = true,
+    val isFreestyle: Boolean = false,
+) {
+    val cameraEyebrow: String
+        get() = if (scope == "together") {
+            when {
+                isFreestyle -> "FREESTYLE / BETWEEN US"
+                !isConfirmed -> "BETWEEN US"
+                else -> {
+                    val step = if (assignmentIndex == 1) "02/02" else "01/02"
+                    when {
+                        isColorPair -> "COLOR PAIR · $step"
+                        captureFormat == TogetherCaptureMode.TWO_HALVES -> "HALF FRAME · $step"
+                        captureFormat == TogetherCaptureMode.DOUBLE_EXPOSURE -> "DOUBLE EXPOSURE · $step"
+                        isDualPrompt -> "BETWEEN US · $step"
+                        else -> "BETWEEN US"
+                    }
+                }
+            }
+        } else {
+            when {
+                isFreestyle -> "FREESTYLE / 今日灵光"
+                captureSchedule == "acrossDays" -> {
+                    val step = if (assignmentIndex == 1) "02/02" else "01/02"
+                    "ACROSS DAYS · $step"
+                }
+                else -> "${promptType?.uppercase() ?: "POETRY"} / 今日灵光"
+            }
+        }
+
+    val cameraTitle: String
+        get() = if (isFreestyle) "今日，无题。" else myPrompt
+}
+
+object CapturePromptResolver {
+    fun resolve(
+        togetherSession: app.luminous.core.session.TogetherSessionPayload?,
+        isPaired: Boolean,
+        isTogetherScope: Boolean,
+        myUserId: String?,
+        personalMode: app.luminous.models.InspirationMode?,
+        personalPrompt: app.luminous.models.PhotoPrompt?,
+        acrossTimeWork: app.luminous.core.acrosstime.AcrossTimeWork?,
+        dayKey: String,
+    ): CapturePromptPresentation {
+        if (isPaired && isTogetherScope && togetherSession != null) {
+            val mode = TogetherCaptureMode.resolve(
+                togetherSession.confirmedCaptureFormat,
+                togetherSession.captureFormat,
+            )
+            val isFreestyle = (togetherSession.selectionMode == "free") ||
+                (togetherSession.myResolvedPrompt?.promptTitle == "无题")
+            val isConfirmed = isFreestyle ||
+                togetherSession.selectionLocked == true ||
+                togetherSession.alreadyConfirmed ||
+                togetherSession.myResolvedPrompt != null ||
+                !togetherSession.myChoiceId.isNullOrBlank()
+
+            val sortedAssignments = togetherSession.assignments.sortedBy { it.assignmentIndex }
+            val myAssign = sortedAssignments.firstOrNull { it.userId == myUserId }
+            val partnerAssign = sortedAssignments.firstOrNull { it.userId != myUserId }
+                ?: sortedAssignments.firstOrNull { it.assignmentIndex != (myAssign?.assignmentIndex ?: 0) }
+
+            val myIdx = myAssign?.assignmentIndex ?: if (togetherSession.userAId == myUserId) 0 else 1
+            val partnerIdx = partnerAssign?.assignmentIndex ?: if (myIdx == 0) 1 else 0
+
+            val resolvedFullTitle = togetherSession.myResolvedPrompt?.promptTitle
+                ?: personalPrompt?.title
+                ?: if (isFreestyle) "今日，无题。" else if (isConfirmed) "今日共同灵感" else "等待选择共同灵感"
+
+            val myPromptText = when {
+                isFreestyle -> "今日，无题。"
+                !isConfirmed -> "等待选择共同灵感"
+                !myAssign?.assignedPrompt.isNullOrBlank() -> myAssign!!.assignedPrompt!!
+                !togetherSession.myResolvedPrompt?.hint.isNullOrBlank() && sortedAssignments.size >= 2 ->
+                    togetherSession.myResolvedPrompt!!.hint!!
+                else -> resolvedFullTitle
+            }
+            val partnerPromptText = partnerAssign?.assignedPrompt
+            val myColor = myAssign?.assignedColorHex
+            val partnerColor = partnerAssign?.assignedColorHex
+            val isColorPair = (myColor != null && partnerColor != null) ||
+                (personalPrompt?.type == "colorPair")
+            val isDualPrompt = isColorPair ||
+                (!partnerPromptText.isNullOrBlank() && myPromptText != partnerPromptText) ||
+                (myPromptText != resolvedFullTitle && isConfirmed && !isFreestyle)
+
+            return CapturePromptPresentation(
+                scope = "together",
+                sessionId = togetherSession.sessionId,
+                dayKey = togetherSession.sessionDate,
+                promptId = togetherSession.myResolvedPrompt?.promptId,
+                promptType = personalPrompt?.type,
+                fullTitle = resolvedFullTitle,
+                myPrompt = myPromptText,
+                partnerPrompt = partnerPromptText,
+                myColorHex = myColor,
+                partnerColorHex = partnerColor,
+                assignmentIndex = myIdx,
+                partnerAssignmentIndex = partnerIdx,
+                frameIndex = myAssign?.frameIndex ?: myIdx,
+                exposureIndex = myAssign?.exposureIndex ?: myIdx,
+                captureFormat = mode,
+                captureSchedule = togetherSession.captureSchedule,
+                scheduledDay = myAssign?.scheduledDay,
+                isDualPrompt = isDualPrompt,
+                isColorPair = isColorPair,
+                isConfirmed = isConfirmed,
+                isFreestyle = isFreestyle,
+            )
+        }
+
+        if (acrossTimeWork != null) {
+            val isSecond = (acrossTimeWork.state == app.luminous.core.acrosstime.AcrossTimeWorkState.READY_FOR_SECOND)
+            val snap = acrossTimeWork.pairedPromptSnapshot
+            val stepPrompt = if (isSecond) (snap?.secondPrompt ?: snap?.title) else (snap?.firstPrompt ?: snap?.title)
+            val full = snap?.title ?: personalPrompt?.title ?: "今日命题"
+            return CapturePromptPresentation(
+                scope = "personal",
+                dayKey = dayKey,
+                promptId = snap?.id ?: personalPrompt?.id,
+                promptType = personalPrompt?.type,
+                fullTitle = full,
+                englishTitle = snap?.englishTitle ?: personalPrompt?.englishTitle,
+                myPrompt = stepPrompt ?: full,
+                myColorHex = personalPrompt?.visual?.colors?.firstOrNull(),
+                assignmentIndex = if (isSecond) 1 else 0,
+                partnerAssignmentIndex = if (isSecond) 0 else 1,
+                frameIndex = if (isSecond) 1 else 0,
+                exposureIndex = if (isSecond) 1 else 0,
+                captureSchedule = "acrossDays",
+                isDualPrompt = snap != null,
+                isConfirmed = true,
+            )
+        }
+
+        val isFreestyle = (personalMode == app.luminous.models.InspirationMode.FREESTYLE)
+        val title = if (isFreestyle) "今日，无题。" else (personalPrompt?.title ?: "等待灵光")
+        return CapturePromptPresentation(
+            scope = "personal",
+            dayKey = dayKey,
+            promptId = personalPrompt?.id,
+            promptType = personalPrompt?.type,
+            fullTitle = title,
+            englishTitle = personalPrompt?.englishTitle,
+            myPrompt = title,
+            myColorHex = personalPrompt?.visual?.colors?.firstOrNull(),
+            isColorPair = personalPrompt?.type == "colorPair",
+            isConfirmed = personalPrompt != null || isFreestyle,
+            isFreestyle = isFreestyle,
+        )
+    }
+}
+
 enum class TogetherSelectionMode(
     val wireValue: String,
     val title: String,

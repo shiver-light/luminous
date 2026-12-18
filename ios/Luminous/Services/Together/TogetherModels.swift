@@ -200,6 +200,201 @@ enum ArtworkPresentationTarget: String, Hashable, Sendable {
     case role02
 }
 
+struct CapturePromptPresentation: Equatable, Sendable {
+    let scope: String // "together" | "personal"
+    let sessionId: String?
+    let dayKey: String
+    let promptId: String?
+    let promptType: String?
+    let fullTitle: String
+    let englishTitle: String?
+    let myPrompt: String
+    let partnerPrompt: String?
+    let myColorHex: String?
+    let partnerColorHex: String?
+    let assignmentIndex: Int
+    let partnerAssignmentIndex: Int
+    let frameIndex: Int
+    let exposureIndex: Int
+    let captureFormat: TogetherCaptureMode?
+    let captureSchedule: String
+    let scheduledDay: String?
+    let isDualPrompt: Bool
+    let isColorPair: Bool
+    let isConfirmed: Bool
+    let isFreestyle: Bool
+
+    var cameraEyebrow: String {
+        if scope == "together" {
+            if isFreestyle { return "FREESTYLE / BETWEEN US" }
+            if !isConfirmed { return "BETWEEN US" }
+            let step = (assignmentIndex == 1) ? "02/02" : "01/02"
+            if isColorPair { return "COLOR PAIR · \(step)" }
+            switch captureFormat {
+            case .twoHalves:
+                return "HALF FRAME · \(step)"
+            case .doubleExposure:
+                return "DOUBLE EXPOSURE · \(step)"
+            case .samePrompt, .none:
+                return isDualPrompt ? "BETWEEN US · \(step)" : "BETWEEN US"
+            }
+        }
+        if isFreestyle { return "FREESTYLE / 今日灵光" }
+        if captureSchedule == "acrossDays" {
+            let step = (assignmentIndex == 1) ? "02/02" : "01/02"
+            return "ACROSS DAYS · \(step)"
+        }
+        return "\(promptType?.uppercased() ?? "POETRY") / 今日灵光"
+    }
+
+    var cameraTitle: String {
+        if isFreestyle { return "今日，无题。" }
+        return myPrompt
+    }
+}
+
+enum CapturePromptResolver {
+    static func resolve(
+        togetherSession: TogetherSessionPayload?,
+        isPaired: Bool,
+        isTogetherScope: Bool,
+        myUserId: String?,
+        personalMode: InspirationMode?,
+        personalPrompt: PhotoPrompt?,
+        acrossTimeWork: AcrossTimeWork?,
+        dayKey: String
+    ) -> CapturePromptPresentation {
+        if isPaired && isTogetherScope, let ts = togetherSession {
+            let mode = TogetherCaptureMode.resolve(
+                confirmed: ts.confirmedCaptureFormat,
+                fallback: ts.captureFormat
+            )
+            let isFreestyle = (ts.selectionMode == "free") ||
+                (ts.myResolvedPrompt?.promptTitle == "无题")
+            let isConfirmed = isFreestyle ||
+                ts.selectionLocked == true ||
+                ts.alreadyConfirmed == true ||
+                ts.myResolvedPrompt != nil ||
+                !(ts.myChoiceId ?? "").isEmpty
+
+            let sortedAssignments = (ts.assignments ?? []).sorted { $0.assignmentIndex < $1.assignmentIndex }
+            let myAssign = sortedAssignments.first(where: { $0.userId == myUserId })
+            let partnerAssign = sortedAssignments.first(where: { $0.userId != myUserId })
+                ?? sortedAssignments.first(where: { $0.assignmentIndex != (myAssign?.assignmentIndex ?? 0) })
+
+            let myIdx = myAssign?.assignmentIndex ?? ((ts.userAId == myUserId) ? 0 : 1)
+            let partnerIdx = partnerAssign?.assignmentIndex ?? (myIdx == 0 ? 1 : 0)
+
+            let resolvedFullTitle = ts.myResolvedPrompt?.promptTitle
+                ?? personalPrompt?.title
+                ?? (isFreestyle ? "今日，无题。" : (isConfirmed ? "今日共同灵感" : "等待选择共同灵感"))
+
+            let myPromptText: String = {
+                if isFreestyle { return "今日，无题。" }
+                if !isConfirmed { return "等待选择共同灵感" }
+                if let ap = myAssign?.assignedPrompt, !ap.isEmpty { return ap }
+                if let hint = ts.myResolvedPrompt?.hint, !hint.isEmpty,
+                   sortedAssignments.count >= 2 {
+                    return hint
+                }
+                return resolvedFullTitle
+            }()
+
+            let partnerPromptText = partnerAssign?.assignedPrompt
+            let myColor = myAssign?.assignedColorHex
+            let partnerColor = partnerAssign?.assignedColorHex
+            let isColorPair = (myColor != nil && partnerColor != nil) ||
+                (personalPrompt?.themeType == .colorPair)
+            let isDualPrompt = isColorPair ||
+                (myPromptText != partnerPromptText && partnerPromptText != nil && !partnerPromptText!.isEmpty) ||
+                (myPromptText != resolvedFullTitle && isConfirmed && !isFreestyle)
+
+            return CapturePromptPresentation(
+                scope: "together",
+                sessionId: ts.sessionId,
+                dayKey: ts.sessionDate,
+                promptId: ts.myResolvedPrompt?.promptId,
+                promptType: personalPrompt?.themeType.rawValue,
+                fullTitle: resolvedFullTitle,
+                englishTitle: nil,
+                myPrompt: myPromptText,
+                partnerPrompt: partnerPromptText,
+                myColorHex: myColor,
+                partnerColorHex: partnerColor,
+                assignmentIndex: myIdx,
+                partnerAssignmentIndex: partnerIdx,
+                frameIndex: myAssign?.frameIndex ?? myIdx,
+                exposureIndex: myAssign?.exposureIndex ?? myIdx,
+                captureFormat: mode,
+                captureSchedule: ts.captureSchedule ?? "sameDay",
+                scheduledDay: myAssign?.scheduledDay,
+                isDualPrompt: isDualPrompt,
+                isColorPair: isColorPair,
+                isConfirmed: isConfirmed,
+                isFreestyle: isFreestyle
+            )
+        }
+
+        if let work = acrossTimeWork {
+            let isSecond = (work.state == .readyForSecond)
+            let snap = work.pairedPromptSnapshot
+            let stepPrompt = isSecond ? (snap?.secondPrompt ?? snap?.title) : (snap?.firstPrompt ?? snap?.title)
+            let full = snap?.title ?? personalPrompt?.title ?? "今日命题"
+            return CapturePromptPresentation(
+                scope: "personal",
+                sessionId: nil,
+                dayKey: dayKey,
+                promptId: snap?.id ?? personalPrompt?.id,
+                promptType: personalPrompt?.themeType.rawValue,
+                fullTitle: full,
+                englishTitle: snap?.englishTitle ?? personalPrompt?.englishTitle,
+                myPrompt: stepPrompt ?? full,
+                partnerPrompt: nil,
+                myColorHex: personalPrompt?.visual?.colors?.first,
+                partnerColorHex: nil,
+                assignmentIndex: isSecond ? 1 : 0,
+                partnerAssignmentIndex: isSecond ? 0 : 1,
+                frameIndex: isSecond ? 1 : 0,
+                exposureIndex: isSecond ? 1 : 0,
+                captureFormat: nil,
+                captureSchedule: "acrossDays",
+                scheduledDay: nil,
+                isDualPrompt: snap != nil,
+                isColorPair: false,
+                isConfirmed: true,
+                isFreestyle: false
+            )
+        }
+
+        let isFreestyle = (personalMode == .freestyle)
+        let title = isFreestyle ? "今日，无题。" : (personalPrompt?.title ?? "等待灵光")
+        return CapturePromptPresentation(
+            scope: "personal",
+            sessionId: nil,
+            dayKey: dayKey,
+            promptId: personalPrompt?.id,
+            promptType: personalPrompt?.themeType.rawValue,
+            fullTitle: title,
+            englishTitle: personalPrompt?.englishTitle,
+            myPrompt: title,
+            partnerPrompt: nil,
+            myColorHex: personalPrompt?.visual?.colors?.first,
+            partnerColorHex: nil,
+            assignmentIndex: 0,
+            partnerAssignmentIndex: 1,
+            frameIndex: 0,
+            exposureIndex: 0,
+            captureFormat: nil,
+            captureSchedule: "sameDay",
+            scheduledDay: nil,
+            isDualPrompt: false,
+            isColorPair: personalPrompt?.themeType == .colorPair,
+            isConfirmed: personalPrompt != nil || isFreestyle,
+            isFreestyle: isFreestyle
+        )
+    }
+}
+
 enum TogetherSelectionMode: String, Codable, CaseIterable, Sendable, Equatable {
     case threeChoice
     case random

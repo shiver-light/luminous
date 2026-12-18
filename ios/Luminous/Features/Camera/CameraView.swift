@@ -11,6 +11,7 @@ struct CameraView: View {
 
     @AppStorage("shutterWarning") private var shutterWarning = true
     @AppStorage("instantDevelopAnimation") private var instantDevelopAnimation = true
+    @StateObject private var togetherCoordinator = TogetherCoordinator.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -226,22 +227,36 @@ struct CameraView: View {
         .accessibilityLabel(label)
     }
 
+    private var resolvedPresentation: CapturePromptPresentation {
+        CapturePromptResolver.resolve(
+            togetherSession: togetherCoordinator.togetherSession,
+            isPaired: togetherCoordinator.isPaired,
+            isTogetherScope: togetherCoordinator.isTogetherScope,
+            myUserId: togetherCoordinator.cachedUserId,
+            personalMode: mode,
+            personalPrompt: theme,
+            acrossTimeWork: viewModel?.activeAcrossTimeWork,
+            dayKey: togetherCoordinator.togetherSession?.sessionDate ?? ""
+        )
+    }
+
     private var themeEyebrow: String {
-        if mode == .freestyle || theme == nil {
-            return "FREESTYLE / 今日灵光"
-        }
-        return "\(theme?.themeType.rawValue.uppercased() ?? "POETRY") / 今日灵光"
+        resolvedPresentation.cameraEyebrow
     }
 
     private var themeTitle: String {
-        if mode == .freestyle {
-            return "今日，无题。"
-        }
-        return theme?.title ?? "等待灵光"
+        resolvedPresentation.cameraTitle
     }
 
     @ViewBuilder private var themeVisualBadge: some View {
-        if let theme, mode != .freestyle {
+        let pres = resolvedPresentation
+        if pres.scope == "together", pres.isColorPair,
+           let hex = pres.myColorHex, let color = Color.themeHex(hex) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(color)
+                .frame(width: 14, height: 14)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.white.opacity(0.35), lineWidth: 0.5))
+        } else if pres.scope == "personal", let theme, mode != .freestyle {
             let colors = (theme.visual?.colors ?? []).compactMap(Color.themeHex)
             switch theme.themeType {
             case .color:
