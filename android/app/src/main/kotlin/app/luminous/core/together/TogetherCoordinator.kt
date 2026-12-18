@@ -1891,10 +1891,11 @@ class TogetherCoordinator(
                     TogetherArtworkComposer.defaultRootDir(appContext),
                 )
                 if (existingManifest != null) {
+                    val wasComposedFormat = (existingManifest.captureFormat == "halfFrame" || existingManifest.captureFormat == "doubleExposure")
                     val dao = attachedArtworkDao
                     val storage = attachedPhotoStorage
                     val myRaw = TogetherArtworkComposer.loadMyOriginalFrameBytes(existingManifest, ts, myId)
-                    if (dao != null && storage != null && myRaw != null) {
+                    if (wasComposedFormat && dao != null && storage != null && myRaw != null) {
                         runCatching {
                             val restored = storage.save(myRaw)
                             dao.updatePhotoFiles(
@@ -1908,7 +1909,8 @@ class TogetherCoordinator(
                 }
             }
         }
-        val serverMyMeta = if (myId != null) photos.firstOrNull { it.uploaderUserId == myId }?.renderMeta else null
+        val serverMyPhoto = if (myId != null) photos.firstOrNull { it.uploaderUserId == myId } else null
+        val serverMyMeta = serverMyPhoto?.renderMeta
         val myPhotoMeta = if (TogetherPhotoRenderMeta.decode(serverMyMeta) != null) {
             serverMyMeta
         } else {
@@ -1934,6 +1936,7 @@ class TogetherCoordinator(
                     photoStorage = attachedPhotoStorage!!,
                     myRenderMeta = myPhotoMeta,
                     partnerRenderMeta = partnerPhoto?.renderMeta,
+                    myPhotoId = serverMyPhoto?.photoId,
                     partnerPhotoId = partnerPhoto?.photoId,
                 )
             }.getOrNull()

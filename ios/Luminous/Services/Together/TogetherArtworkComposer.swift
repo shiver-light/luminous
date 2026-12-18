@@ -151,6 +151,8 @@ struct TogetherPhotoRenderMeta: Codable, Sendable, Equatable {
 }
 
 struct TogetherComposedManifest: Codable, Sendable, Equatable {
+    static let currentComposerVersion = 2
+
     let sessionId: String
     let dayKey: String
     let captureFormat: String
@@ -161,7 +163,20 @@ struct TogetherComposedManifest: Codable, Sendable, Equatable {
     let composedAt: Date
     var role01RenderMeta: String? = nil
     var role02RenderMeta: String? = nil
+    var composerVersion: Int? = nil
+    var pairingId: String? = nil
+    var sessionRevision: Int64? = nil
+    var sharedSeed: Int64? = nil
+    var role01UserId: String? = nil
+    var role02UserId: String? = nil
+    var role01PhotoId: String? = nil
+    var role02PhotoId: String? = nil
+    var role01ShotAt: String? = nil
+    var role02ShotAt: String? = nil
+    var compositionRenderMeta: String? = nil
 }
+
+typealias TogetherArtworkManifest = TogetherComposedManifest
 
 enum TogetherArtworkComposer {
     private static let ciContext = CIContext()
@@ -282,10 +297,13 @@ enum TogetherArtworkComposer {
         partnerOriginalData: Data,
         myRenderMeta: String? = nil,
         partnerRenderMeta: String? = nil,
+        myPhotoId: String? = nil,
+        partnerPhotoId: String? = nil,
+        compositionRenderMeta: String? = nil,
         storage: PhotoStorageService
     ) async throws -> TogetherComposedManifest? {
         let format = session.confirmedCaptureFormat ?? session.captureFormat
-        guard format == "halfFrame" || format == "doubleExposure" else {
+        guard format == "samePrompt" || format == "halfFrame" || format == "doubleExposure" else {
             return nil
         }
         guard !myOriginalData.isEmpty && !partnerOriginalData.isEmpty else {
@@ -293,41 +311,81 @@ enum TogetherArtworkComposer {
         }
         let myIsA = (session.userAId == myUserId)
         let myIdx = session.assignments?.first(where: { $0.userId == myUserId })?.assignmentIndex ?? (myIsA ? 0 : 1)
+        let sortedAssignments = (session.assignments ?? []).sorted { $0.assignmentIndex < $1.assignmentIndex }
+        let role01UserId = sortedAssignments.first?.userId ?? (myIsA ? myUserId : (session.userAId))
+        let role02UserId = sortedAssignments.dropFirst().first?.userId ?? (myIsA ? session.userBId : myUserId)
+        let role01PhotoId = (myIdx == 0) ? myPhotoId : partnerPhotoId
+        let role02PhotoId = (myIdx == 0) ? partnerPhotoId : myPhotoId
+        let role01ShotAt = (role01UserId == session.userAId) ? session.userAShotAt : session.userBShotAt
+        let role02ShotAt = (role02UserId == session.userAId) ? session.userAShotAt : session.userBShotAt
+        let incoming01 = (myIdx == 0) ? myRenderMeta : partnerRenderMeta
+        let incoming02 = (myIdx == 0) ? partnerRenderMeta : myRenderMeta
 
-        if let existing = manifest(forSessionId: session.sessionId),
-           (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil,
-           (try? await storage.image(named: existing.composedThumbnailName, thumbnail: true)) != nil {
-            let incoming01 = (myIdx == 0) ? myRenderMeta : partnerRenderMeta
-            let incoming02 = (myIdx == 0) ? partnerRenderMeta : myRenderMeta
-            let next01 = (TogetherPhotoRenderMeta.decode(from: existing.role01RenderMeta) == nil &&
-                          TogetherPhotoRenderMeta.decode(from: incoming01) != nil) ? incoming01 : existing.role01RenderMeta
-            let next02 = (TogetherPhotoRenderMeta.decode(from: existing.role02RenderMeta) == nil &&
-                          TogetherPhotoRenderMeta.decode(from: incoming02) != nil) ? incoming02 : existing.role02RenderMeta
-            if next01 != existing.role01RenderMeta || next02 != existing.role02RenderMeta {
-                var updated = existing
-                updated.role01RenderMeta = next01
-                updated.role02RenderMeta = next02
-                let sessionDir = baseDir().appendingPathComponent(session.sessionId, isDirectory: true)
-                let enc = JSONEncoder()
-                enc.dateEncodingStrategy = .iso8601
-                if let mData = try? enc.encode(updated) {
-                    try? mData.write(to: sessionDir.appendingPathComponent("manifest.json"), options: .atomic)
-                }
-                return updated
+        let isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
+        if let existing = manifest(forSessionId: session.sessionId) {
+            let roleFilesExist = FileManager.default.fileExists(atPath: existing.role01Path) &&
+                FileManager.default.fileExists(atPath: existing.role02Path)
+            let composedFilesExist: Bool
+            if isComposedFormat && !existing.composedOriginalName.isEmpty {
+                let origOk = (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil
+                let thumbOk = (try? await storage.image(named: existing.composedThumbnailName, thumbnail: true)) != nil
+                composedFilesExist = origOk && thumbOk
+            } else {
+                composedFilesExist = !isComposedFormat
             }
-            return existing
+            let formatMatches = existing.captureFormat == format
+            let versionMatches = (existing.composerVersion ?? 1) >= TogetherComposedManifest.currentComposerVersion
+            let photoIdsMatch = (existing.role01PhotoId == nil || role01PhotoId == nil || existing.role01PhotoId == role01PhotoId) &&
+                (existing.role02PhotoId == nil || role02PhotoId == nil || existing.role02PhotoId == role02PhotoId)
+            let compositionMetaMatches = (existing.compositionRenderMeta == compositionRenderMeta) ||
+                (existing.compositionRenderMeta == nil && compositionRenderMeta == nil)
+            let renderMetasMatch = (existing.role01RenderMeta == incoming01 || incoming01 == nil) &&
+                (existing.role02RenderMeta == incoming02 || incoming02 == nil)
+
+            if roleFilesExist && composedFilesExist && formatMatches && photoIdsMatch && compositionMetaMatches &&
+                (versionMatches || !isComposedFormat) && renderMetasMatch {
+                // Backfill non-visual metadata if needed without re-composing.
+                let needsMetadataBackfill = existing.role01UserId != role01UserId ||
+                    existing.role02UserId != role02UserId ||
+                    (existing.role01PhotoId == nil && role01PhotoId != nil) ||
+                    (existing.role02PhotoId == nil && role02PhotoId != nil) ||
+                    (existing.role01ShotAt == nil && role01ShotAt != nil) ||
+                    (existing.role02ShotAt == nil && role02ShotAt != nil) ||
+                    existing.sessionRevision != session.revision
+                if needsMetadataBackfill {
+                    var updated = existing
+                    updated.role01UserId = role01UserId
+                    updated.role02UserId = role02UserId
+                    updated.role01PhotoId = existing.role01PhotoId ?? role01PhotoId
+                    updated.role02PhotoId = existing.role02PhotoId ?? role02PhotoId
+                    updated.role01ShotAt = existing.role01ShotAt ?? role01ShotAt
+                    updated.role02ShotAt = existing.role02ShotAt ?? role02ShotAt
+                    updated.pairingId = session.pairingId
+                    updated.sessionRevision = session.revision
+                    updated.sharedSeed = session.sharedSeed
+                    updated.composerVersion = TogetherComposedManifest.currentComposerVersion
+                    let sessionDir = baseDir().appendingPathComponent(session.sessionId, isDirectory: true)
+                    let enc = JSONEncoder()
+                    enc.dateEncodingStrategy = .iso8601
+                    if let mData = try? enc.encode(updated) {
+                        try? mData.write(to: sessionDir.appendingPathComponent("manifest.json"), options: .atomic)
+                    }
+                    return updated
+                }
+                return existing
+            }
         }
 
         let rawRole01 = (myIdx == 0) ? myOriginalData : partnerOriginalData
         let rawRole02 = (myIdx == 0) ? partnerOriginalData : myOriginalData
-        let role01Meta = (myIdx == 0) ? myRenderMeta : partnerRenderMeta
-        let role02Meta = (myIdx == 0) ? partnerRenderMeta : myRenderMeta
+        let role01Meta = incoming01
+        let role02Meta = incoming02
 
-        let (role01Data, role02Data, composedData): (Data, Data, Data) = try await Task.detached(priority: .userInitiated) {
+        let (role01Data, role02Data, composedData): (Data, Data, Data?) = try await Task.detached(priority: .userInitiated) {
             let upright01 = normalizeUprightJPEG(rawRole01)
             let upright02 = normalizeUprightJPEG(rawRole02)
             let shortDate = String(session.sessionDate.suffix(5)).replacingOccurrences(of: "-", with: ".")
-            let composed: Data
+            let composed: Data?
             if format == "halfFrame" {
                 composed = try HalfFrameRenderer.render(
                     firstData: upright01,
@@ -339,7 +397,7 @@ enum TogetherArtworkComposer {
                     secondDateLabel: shortDate,
                     isFullResolution: true
                 )
-            } else {
+            } else if format == "doubleExposure" {
                 composed = try DoubleExposureRenderer.render(
                     firstData: upright01,
                     secondData: upright02,
@@ -348,11 +406,19 @@ enum TogetherArtworkComposer {
                     blendMode: .screen,
                     isFullResolution: true
                 )
+            } else {
+                composed = nil
             }
             return (upright01, upright02, composed)
         }.value
 
-        let saved = try await storage.save(data: composedData)
+        let saved: (originalName: String, thumbnailName: String)?
+        if let composedData {
+            let s = try await storage.save(data: composedData)
+            saved = (s.originalName, s.thumbnailName)
+        } else {
+            saved = nil
+        }
         let sessionDir = baseDir().appendingPathComponent(session.sessionId, isDirectory: true)
         let byDayDir = baseDir().appendingPathComponent("by_day", isDirectory: true)
         try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true)
@@ -369,11 +435,22 @@ enum TogetherArtworkComposer {
             captureFormat: format,
             role01Path: r1URL.path,
             role02Path: r2URL.path,
-            composedOriginalName: saved.originalName,
-            composedThumbnailName: saved.thumbnailName,
+            composedOriginalName: saved?.originalName ?? "",
+            composedThumbnailName: saved?.thumbnailName ?? "",
             composedAt: Date(),
             role01RenderMeta: role01Meta,
-            role02RenderMeta: role02Meta
+            role02RenderMeta: role02Meta,
+            composerVersion: TogetherComposedManifest.currentComposerVersion,
+            pairingId: session.pairingId,
+            sessionRevision: session.revision,
+            sharedSeed: session.sharedSeed,
+            role01UserId: role01UserId,
+            role02UserId: role02UserId,
+            role01PhotoId: role01PhotoId,
+            role02PhotoId: role02PhotoId,
+            role01ShotAt: role01ShotAt,
+            role02ShotAt: role02ShotAt,
+            compositionRenderMeta: compositionRenderMeta
         )
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601

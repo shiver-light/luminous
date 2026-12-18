@@ -1465,7 +1465,8 @@ final class TogetherCoordinator: ObservableObject {
     func composeTogetherArtworkIfReady() async {
         guard isPaired, let ts = togetherSession else { return }
         let format = ts.confirmedCaptureFormat ?? ts.captureFormat
-        guard format == "halfFrame" || format == "doubleExposure" else { return }
+        guard format == "samePrompt" || format == "halfFrame" || format == "doubleExposure" else { return }
+        let isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
         var myId = cachedUserId
         if myId == nil, let session = await identityManager.currentSession() {
             myId = session.userId
@@ -1495,20 +1496,30 @@ final class TogetherCoordinator: ObservableObject {
         guard isComposingSessionId != ts.sessionId else { return }
         guard let storage = attachedStorage ?? (try? PhotoStorageService()) else { return }
 
-        if let existing = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId),
-           (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil {
+        let myPhotoMetaEntry = sessionPhotos.first(where: { $0.uploaderUserId == myId })
+        if let existing = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
+            let composedFilesValid: Bool
+            if isComposedFormat && !existing.composedOriginalName.isEmpty {
+                composedFilesValid = (try? await storage.image(named: existing.composedOriginalName, thumbnail: false)) != nil
+            } else {
+                composedFilesValid = !isComposedFormat
+            }
+            let existingFilesValid = FileManager.default.fileExists(atPath: existing.role01Path) &&
+                FileManager.default.fileExists(atPath: existing.role02Path) &&
+                composedFilesValid
             let myIsA = (ts.userAId == myId)
             let myIdx = ts.assignments?.first(where: { $0.userId == myId })?.assignmentIndex ?? (myIsA ? 0 : 1)
-            let myPhotoMeta = sessionPhotos.first(where: { $0.uploaderUserId == myId })?.renderMeta
-            let incoming01 = (myIdx == 0) ? myPhotoMeta : partnerMeta.renderMeta
-            let incoming02 = (myIdx == 0) ? partnerMeta.renderMeta : myPhotoMeta
-            let needsMetaBackfill =
-                (TogetherPhotoRenderMeta.decode(from: existing.role01RenderMeta) == nil &&
-                 TogetherPhotoRenderMeta.decode(from: incoming01) != nil) ||
-                (TogetherPhotoRenderMeta.decode(from: existing.role02RenderMeta) == nil &&
-                 TogetherPhotoRenderMeta.decode(from: incoming02) != nil)
-            if !needsMetaBackfill {
-                if let container = attachedContainer {
+            let incoming01 = (myIdx == 0) ? myPhotoMetaEntry?.renderMeta : partnerMeta.renderMeta
+            let incoming02 = (myIdx == 0) ? partnerMeta.renderMeta : myPhotoMetaEntry?.renderMeta
+            let incoming01PhotoId = (myIdx == 0) ? myPhotoMetaEntry?.photoId : partnerMeta.photoId
+            let incoming02PhotoId = (myIdx == 0) ? partnerMeta.photoId : myPhotoMetaEntry?.photoId
+            let photoIdsMatch = (existing.role01PhotoId == nil || incoming01PhotoId == nil || existing.role01PhotoId == incoming01PhotoId) &&
+                (existing.role02PhotoId == nil || incoming02PhotoId == nil || existing.role02PhotoId == incoming02PhotoId)
+            let versionMatches = (existing.composerVersion ?? 1) >= TogetherComposedManifest.currentComposerVersion || !isComposedFormat
+            let metasMatch = (existing.role01RenderMeta == incoming01 || incoming01 == nil) &&
+                (existing.role02RenderMeta == incoming02 || incoming02 == nil)
+            if existingFilesValid && existing.captureFormat == format && photoIdsMatch && versionMatches && metasMatch {
+                if isComposedFormat, !existing.composedOriginalName.isEmpty, let container = attachedContainer {
                     let repo = ArtworkRepository(context: container.mainContext)
                     if let art = try? repo.record(for: ts.sessionDate),
                        art.originalName != existing.composedOriginalName {
@@ -1546,7 +1557,7 @@ final class TogetherCoordinator: ObservableObject {
             return
         }
 
-        var myRenderMeta: String? = sessionPhotos.first(where: { $0.uploaderUserId == myId })?.renderMeta
+        var myRenderMeta: String? = myPhotoMetaEntry?.renderMeta
         if myRenderMeta == nil, let container = attachedContainer {
             let repo = ArtworkRepository(context: container.mainContext)
             if let art = try? repo.record(for: ts.sessionDate) {
@@ -1566,10 +1577,12 @@ final class TogetherCoordinator: ObservableObject {
                 partnerOriginalData: partnerData,
                 myRenderMeta: myRenderMeta,
                 partnerRenderMeta: partnerRenderMeta,
+                myPhotoId: myPhotoMetaEntry?.photoId,
+                partnerPhotoId: partnerMeta.photoId,
                 storage: storage
             ) else { return }
 
-            if let container = attachedContainer {
+            if isComposedFormat, !manifest.composedOriginalName.isEmpty, let container = attachedContainer {
                 let dayKey = ts.sessionDate
                 let repo = ArtworkRepository(context: container.mainContext)
                 if let art = try? repo.record(for: dayKey) {
@@ -1686,7 +1699,9 @@ final class TogetherCoordinator: ObservableObject {
                     self.downloadedPartnerPhotoId = nil
                     if let existingManifest = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
                         var restoredArtwork = false
-                        if let storage = attachedStorage ?? (try? PhotoStorageService()),
+                        let wasComposedFormat = (existingManifest.captureFormat == "halfFrame" || existingManifest.captureFormat == "doubleExposure")
+                        if wasComposedFormat,
+                           let storage = attachedStorage ?? (try? PhotoStorageService()),
                            let myRaw = TogetherArtworkComposer.loadMyOriginalFrameData(
                                manifest: existingManifest,
                                session: ts,
@@ -1704,7 +1719,7 @@ final class TogetherCoordinator: ObservableObject {
                                 }
                             }
                         }
-                        if restoredArtwork || attachedContainer == nil {
+                        if restoredArtwork || !wasComposedFormat || attachedContainer == nil {
                             TogetherArtworkComposer.clearManifest(forSessionId: ts.sessionId, dayKey: ts.sessionDate)
                             self.composedManifest = nil
                         }

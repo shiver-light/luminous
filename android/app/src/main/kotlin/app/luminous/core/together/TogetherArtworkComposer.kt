@@ -83,8 +83,8 @@ data class TogetherComposedManifest(
     val sessionId: String,
     val dayKey: String,
     val captureFormat: String,
-    val composedOriginalName: String,
-    val composedThumbnailName: String,
+    val composedOriginalName: String = "",
+    val composedThumbnailName: String = "",
     val role01OriginalPath: String,
     val role02OriginalPath: String,
     val role01UserId: String,
@@ -93,7 +93,22 @@ data class TogetherComposedManifest(
     val role01RenderMeta: String? = null,
     val role02RenderMeta: String? = null,
     val partnerPhotoId: String? = null,
-)
+    val composerVersion: Int? = null,
+    val pairingId: String? = null,
+    val sessionRevision: Long? = null,
+    val sharedSeed: Long? = null,
+    val role01PhotoId: String? = null,
+    val role02PhotoId: String? = null,
+    val role01ShotAt: String? = null,
+    val role02ShotAt: String? = null,
+    val compositionRenderMeta: String? = null,
+) {
+    companion object {
+        const val CURRENT_COMPOSER_VERSION = 2
+    }
+}
+
+typealias TogetherArtworkManifest = TogetherComposedManifest
 
 object TogetherArtworkComposer {
     internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -206,45 +221,75 @@ object TogetherArtworkComposer {
         photoStorage: PhotoStorageService,
         myRenderMeta: String? = null,
         partnerRenderMeta: String? = null,
+        myPhotoId: String? = null,
         partnerPhotoId: String? = null,
+        compositionRenderMeta: String? = null,
         rootDir: File = defaultRootDir(context),
     ): TogetherComposedManifest? {
         val format = session.confirmedCaptureFormat ?: session.captureFormat
-        if (format != "halfFrame" && format != "doubleExposure") return null
+        if (format != "samePrompt" && format != "halfFrame" && format != "doubleExposure") return null
+        val isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
         val dayKey = session.sessionDate
+
+        val sorted = session.assignments.sortedBy { it.assignmentIndex }
+        val resolvedRole01Id = sorted.getOrNull(0)?.userId ?: session.userAId
+        val resolvedRole02Id = sorted.getOrNull(1)?.userId ?: session.userBId
+        val role01IsMine = (resolvedRole01Id == myUserId)
+        val incoming01 = if (role01IsMine) myRenderMeta else partnerRenderMeta
+        val incoming02 = if (role01IsMine) partnerRenderMeta else myRenderMeta
+        val incoming01PhotoId = if (role01IsMine) myPhotoId else partnerPhotoId
+        val incoming02PhotoId = if (role01IsMine) partnerPhotoId else myPhotoId
+        val role01ShotAt = if (resolvedRole01Id == session.userAId) session.userAShotAt else session.userBShotAt
+        val role02ShotAt = if (resolvedRole02Id == session.userAId) session.userAShotAt else session.userBShotAt
 
         manifestForSessionId(session.sessionId, rootDir)?.let { existing ->
             val artwork = artworkDao.getByDayKey(dayKey)
+            val roleFilesExist = File(existing.role01OriginalPath).exists() &&
+                File(existing.role02OriginalPath).exists()
+            val composedMatches = if (isComposedFormat) {
+                artwork != null &&
+                    existing.composedOriginalName.isNotBlank() &&
+                    artwork.originalName == existing.composedOriginalName
+            } else {
+                true
+            }
             val partnerPhotoChanged = existing.partnerPhotoId != null &&
                 partnerPhotoId != null &&
                 existing.partnerPhotoId != partnerPhotoId
-            if (artwork != null && artwork.originalName == existing.composedOriginalName && !partnerPhotoChanged) {
-                val myIsRole01 = existing.role01UserId == myUserId
-                val incoming01 = if (myIsRole01) myRenderMeta else partnerRenderMeta
-                val incoming02 = if (myIsRole01) partnerRenderMeta else myRenderMeta
-                val next01 = if (TogetherPhotoRenderMeta.decode(existing.role01RenderMeta) == null &&
-                    TogetherPhotoRenderMeta.decode(incoming01) != null
-                ) {
-                    incoming01
-                } else {
-                    existing.role01RenderMeta
-                }
-                val next02 = if (TogetherPhotoRenderMeta.decode(existing.role02RenderMeta) == null &&
-                    TogetherPhotoRenderMeta.decode(incoming02) != null
-                ) {
-                    incoming02
-                } else {
-                    existing.role02RenderMeta
-                }
+            val rolePhotoIdsMatch = (existing.role01PhotoId == null || incoming01PhotoId == null || existing.role01PhotoId == incoming01PhotoId) &&
+                (existing.role02PhotoId == null || incoming02PhotoId == null || existing.role02PhotoId == incoming02PhotoId)
+            val formatMatches = existing.captureFormat == format
+            val versionMatches = (existing.composerVersion ?: 1) >= TogetherComposedManifest.CURRENT_COMPOSER_VERSION || !isComposedFormat
+            val compositionMatches = (existing.compositionRenderMeta == compositionRenderMeta) ||
+                (existing.compositionRenderMeta == null && compositionRenderMeta == null)
+            val renderMetasMatch = (existing.role01RenderMeta == incoming01 || incoming01 == null) &&
+                (existing.role02RenderMeta == incoming02 || incoming02 == null)
+
+            if (roleFilesExist && composedMatches && !partnerPhotoChanged && rolePhotoIdsMatch &&
+                formatMatches && versionMatches && compositionMatches && renderMetasMatch
+            ) {
                 val nextPartnerPhotoId = existing.partnerPhotoId ?: partnerPhotoId
-                if (next01 != existing.role01RenderMeta ||
-                    next02 != existing.role02RenderMeta ||
-                    nextPartnerPhotoId != existing.partnerPhotoId
+                val next01PhotoId = existing.role01PhotoId ?: incoming01PhotoId
+                val next02PhotoId = existing.role02PhotoId ?: incoming02PhotoId
+                val next01ShotAt = existing.role01ShotAt ?: role01ShotAt
+                val next02ShotAt = existing.role02ShotAt ?: role02ShotAt
+                if (nextPartnerPhotoId != existing.partnerPhotoId ||
+                    next01PhotoId != existing.role01PhotoId ||
+                    next02PhotoId != existing.role02PhotoId ||
+                    next01ShotAt != existing.role01ShotAt ||
+                    next02ShotAt != existing.role02ShotAt ||
+                    existing.sessionRevision != session.revision
                 ) {
                     val updated = existing.copy(
-                        role01RenderMeta = next01,
-                        role02RenderMeta = next02,
                         partnerPhotoId = nextPartnerPhotoId,
+                        role01PhotoId = next01PhotoId,
+                        role02PhotoId = next02PhotoId,
+                        role01ShotAt = next01ShotAt,
+                        role02ShotAt = next02ShotAt,
+                        pairingId = session.pairingId,
+                        sessionRevision = session.revision,
+                        sharedSeed = session.sharedSeed,
+                        composerVersion = TogetherComposedManifest.CURRENT_COMPOSER_VERSION,
                     )
                     withContext(Dispatchers.IO) {
                         val sessionDir = File(rootDir, session.sessionId).apply { mkdirs() }
@@ -286,11 +331,12 @@ object TogetherArtworkComposer {
                     isFullResolution = true,
                 )
                 else -> null
-            } ?: return@withContext null
+            }
+            if (isComposedFormat && rendered == null) return@withContext null
             Triple(u1, u2, rendered)
         } ?: return null
 
-        val saved = photoStorage.save(composedBytes)
+        val saved = composedBytes?.let { photoStorage.save(it) }
         val manifest = withContext(Dispatchers.IO) {
             val sessionDir = File(rootDir, session.sessionId).apply { mkdirs() }
             val role01File = File(sessionDir, "role01.jpg")
@@ -302,8 +348,8 @@ object TogetherArtworkComposer {
                 sessionId = session.sessionId,
                 dayKey = dayKey,
                 captureFormat = format,
-                composedOriginalName = saved.originalName,
-                composedThumbnailName = saved.thumbnailName,
+                composedOriginalName = saved?.originalName ?: "",
+                composedThumbnailName = saved?.thumbnailName ?: "",
                 role01OriginalPath = role01File.absolutePath,
                 role02OriginalPath = role02File.absolutePath,
                 role01UserId = role01Id,
@@ -312,6 +358,15 @@ object TogetherArtworkComposer {
                 role01RenderMeta = role01Meta,
                 role02RenderMeta = role02Meta,
                 partnerPhotoId = partnerPhotoId,
+                composerVersion = TogetherComposedManifest.CURRENT_COMPOSER_VERSION,
+                pairingId = session.pairingId,
+                sessionRevision = session.revision,
+                sharedSeed = session.sharedSeed,
+                role01PhotoId = incoming01PhotoId,
+                role02PhotoId = incoming02PhotoId,
+                role01ShotAt = role01ShotAt,
+                role02ShotAt = role02ShotAt,
+                compositionRenderMeta = compositionRenderMeta,
             )
             File(sessionDir, "manifest.json").writeText(json.encodeToString(m))
             val byDayDir = File(rootDir, "by_day").apply { mkdirs() }
@@ -319,11 +374,13 @@ object TogetherArtworkComposer {
             m
         }
 
-        artworkDao.updatePhotoFiles(
-            dayKey = dayKey,
-            originalName = saved.originalName,
-            thumbnailName = saved.thumbnailName,
-        )
+        if (isComposedFormat && saved != null) {
+            artworkDao.updatePhotoFiles(
+                dayKey = dayKey,
+                originalName = saved.originalName,
+                thumbnailName = saved.thumbnailName,
+            )
+        }
         return manifest
     }
 
