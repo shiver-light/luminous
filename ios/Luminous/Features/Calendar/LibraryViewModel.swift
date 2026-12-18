@@ -221,6 +221,7 @@ final class LibraryViewModel {
     var selectedChroma: ChromaSignature?
     var selectedImage: Data?
     var selectedComposedFrames: [Data] = []
+    var selectedTogetherArchive: TogetherArchiveInfo? = nil
     var selectedPrompt = ""
     var selectedTheme: PhotoPrompt?
     var selectedTogetherContext: CaptureContextSnapshot?
@@ -392,6 +393,7 @@ final class LibraryViewModel {
         let version = previewVersion
         selectedImage = nil
         selectedComposedFrames = []
+        selectedTogetherArchive = nil
         selectedArtwork = nil
         selectedAcrossTimeWork = nil
         selectedChroma = nil
@@ -438,8 +440,9 @@ final class LibraryViewModel {
             }
             adjustments = (artwork.adjustmentsData.flatMap { try? JSONDecoder().decode(ImageAdjustments.self, from: $0) }) ?? ImageAdjustments()
             let togetherManifest = linkedWork == nil ? TogetherArtworkComposer.manifest(forDayKey: dayKey) : nil
+            let composedName = (togetherManifest?.composedOriginalName.isEmpty == false) ? togetherManifest?.composedOriginalName : nil
             let imageNameToLoad = (linkedWork?.state == .completed ? linkedWork?.finalImageName : nil)
-                ?? togetherManifest?.composedOriginalName
+                ?? composedName
                 ?? artwork.originalName
             let original = try await storage.image(named: imageNameToLoad)
             if let mData = artwork.momentData,
@@ -462,13 +465,14 @@ final class LibraryViewModel {
             let source = try await processing.previewSource(from: original)
             guard version == previewVersion else { return }
             previewSource = source
-            let rendered = (adjustments == ImageAdjustments() || togetherManifest != nil)
+            let isComposedTogether = (togetherManifest?.captureFormat == "halfFrame" || togetherManifest?.captureFormat == "doubleExposure")
+            let rendered = (adjustments == ImageAdjustments() || isComposedTogether)
                 ? source
                 : try await processing.render(original: source, adjustments: adjustments)
             if version == previewVersion {
                 selectedImage = rendered
                 if linkedWork == nil,
-                   let manifest = TogetherArtworkComposer.manifest(forDayKey: dayKey),
+                   let manifest = togetherManifest,
                    let raw1 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role01Path),
                    let raw2 = TogetherArtworkComposer.loadOriginalFrame(atPath: manifest.role02Path) {
                     let styled1 = await TogetherArtworkComposer.renderStyledFrame(
@@ -482,7 +486,13 @@ final class LibraryViewModel {
                         processing: processing
                     )
                     if version == previewVersion {
-                        selectedComposedFrames = [rendered, styled1, styled2]
+                        selectedComposedFrames = isComposedTogether ? [rendered, styled1, styled2] : [styled1, styled2]
+                        selectedTogetherArchive = TogetherArchiveInfo.build(
+                            manifest: manifest,
+                            composedData: isComposedTogether ? rendered : nil,
+                            role01Data: styled1,
+                            role02Data: styled2
+                        )
                     }
                 }
             }
@@ -669,6 +679,7 @@ final class LibraryViewModel {
             selectedArtwork = nil
             selectedImage = nil
         selectedComposedFrames = []
+            selectedTogetherArchive = nil
             selectedMoment = nil
             previewSource = nil
             editHistory = nil
@@ -763,6 +774,7 @@ final class LibraryViewModel {
             selectedArtwork = nil
             selectedImage = nil
         selectedComposedFrames = []
+            selectedTogetherArchive = nil
             await refresh(visibleMonth: clock.now)
             #if DEBUG
             CameraDebugTrace.record("debug reset completed")

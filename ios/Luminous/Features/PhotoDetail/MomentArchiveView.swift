@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 enum ArchiveSectionKind: String, Hashable {
+    case together
     case acrossTime
     case direction
     case atmosphere
@@ -11,6 +12,73 @@ enum ArchiveSectionKind: String, Hashable {
     case development
     case chroma
     case location
+}
+
+struct TogetherArchiveInfo {
+    let dayKey: String
+    let captureFormat: String
+    let composedImage: UIImage?
+    let role01Image: UIImage?
+    let role02Image: UIImage?
+    let role01Label: String
+    let role02Label: String
+    let timeDeltaText: String?
+
+    var allImages: [UIImage] {
+        [composedImage, role01Image, role02Image].compactMap { $0 }
+    }
+
+    var formatTitle: String {
+        switch captureFormat {
+        case "halfFrame": return "半格"
+        case "doubleExposure": return "双曝"
+        default: return "单题"
+        }
+    }
+
+    var composedHeaderLabel: String {
+        switch captureFormat {
+        case "doubleExposure": return "00 / DOUBLE EXPOSURE"
+        default: return "00 / TOGETHER"
+        }
+    }
+
+    static func build(
+        manifest: TogetherComposedManifest,
+        composedData: Data?,
+        role01Data: Data?,
+        role02Data: Data?
+    ) -> TogetherArchiveInfo {
+        let delta = computeTimeDelta(shot01: manifest.role01ShotAt, shot02: manifest.role02ShotAt)
+        return TogetherArchiveInfo(
+            dayKey: manifest.dayKey,
+            captureFormat: manifest.captureFormat,
+            composedImage: composedData.flatMap(UIImage.init(data:)),
+            role01Image: role01Data.flatMap(UIImage.init(data:)),
+            role02Image: role02Data.flatMap(UIImage.init(data:)),
+            role01Label: "01",
+            role02Label: "02",
+            timeDeltaText: delta
+        )
+    }
+
+    static func computeTimeDelta(shot01: String?, shot02: String?) -> String? {
+        guard let s1 = shot01, !s1.isEmpty, let s2 = shot02, !s2.isEmpty else { return nil }
+        let f1 = ISO8601DateFormatter()
+        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let f2 = ISO8601DateFormatter()
+        f2.formatOptions = [.withInternetDateTime]
+        guard let d1 = f1.date(from: s1) ?? f2.date(from: s1),
+              let d2 = f1.date(from: s2) ?? f2.date(from: s2) else { return nil }
+        let totalMinutes = Int((abs(d2.timeIntervalSince(d1)) / 60.0).rounded())
+        if totalMinutes < 1 { return "< 1m apart" }
+        let hours = totalMinutes / 60
+        let mins = totalMinutes % 60
+        if hours > 0 {
+            return String(format: "%02dh %02dm apart", hours, mins)
+        }
+        return String(format: "%02dm apart", mins)
+    }
 }
 
 enum MomentSummaryFieldType: String, Hashable, CaseIterable {
@@ -231,11 +299,13 @@ struct MomentArchiveView: View {
     var promptTheme: PhotoPrompt? = nil
     var developmentSnapshot: DevelopmentSnapshot? = nil
     var acrossTimeWork: AcrossTimeWork? = nil
+    var togetherArchive: TogetherArchiveInfo? = nil
     var chromaSignature: ChromaSignature? = nil
     var initialSection: ArchiveSectionKind? = nil
     var onShare: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @State private var fullscreenPage: Int? = nil
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -274,6 +344,17 @@ struct MomentArchiveView: View {
         }
         .background(LuminousTheme.paper.ignoresSafeArea())
         .editorialNavigationBarHidden()
+        .fullScreenCover(isPresented: Binding(
+            get: { fullscreenPage != nil },
+            set: { if !$0 { fullscreenPage = nil } }
+        )) {
+            if let archive = togetherArchive, !archive.allImages.isEmpty {
+                TogetherArchiveFullscreenViewer(
+                    images: archive.allImages,
+                    initialIndex: fullscreenPage ?? 0
+                )
+            }
+        }
     }
 
     private var topBar: some View {
@@ -372,6 +453,9 @@ struct MomentArchiveView: View {
 
     private var visibleSections: [ArchiveSectionKind] {
         var result: [ArchiveSectionKind] = []
+        if togetherArchive != nil {
+            result.append(.together)
+        }
         if acrossTimeWork != nil {
             result.append(.acrossTime)
         }
@@ -406,6 +490,7 @@ struct MomentArchiveView: View {
         let prefix = String(format: "%02d", number)
         let title: String
         switch kind {
+        case .together: title = "BETWEEN US · 彼此"
         case .acrossTime: title = "ACROSS TIME · 跨日记录"
         case .direction: title = "DIRECTION · 拍摄方向"
         case .atmosphere: title = "ATMOSPHERE · 当时天气"
@@ -430,6 +515,75 @@ struct MomentArchiveView: View {
 
     @ViewBuilder private func sectionBody(for kind: ArchiveSectionKind) -> some View {
         switch kind {
+        case .together:
+            if let archive = togetherArchive {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let composed = archive.composedImage {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(archive.composedHeaderLabel)
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                            Button {
+                                fullscreenPage = 0
+                            } label: {
+                                Image(uiImage: composed)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    HStack(alignment: .top, spacing: 12) {
+                        if let img1 = archive.role01Image {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(archive.role01Label)
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                                Button {
+                                    fullscreenPage = archive.composedImage != nil ? 1 : 0
+                                } label: {
+                                    Image(uiImage: img1)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        if let img2 = archive.role02Image {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(archive.role02Label)
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                                Button {
+                                    let idx = (archive.composedImage != nil ? 1 : 0) + (archive.role01Image != nil ? 1 : 0)
+                                    fullscreenPage = idx
+                                } label: {
+                                    Image(uiImage: img2)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Text(archive.formatTitle)
+                            .font(.footnote)
+                            .foregroundStyle(LuminousTheme.ink)
+                        if let delta = archive.timeDeltaText {
+                            Text("· \(delta)")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(LuminousArchiveTheme.secondaryMuted)
+                        }
+                    }
+                }
+            }
         case .acrossTime:
             if let work = acrossTimeWork {
                 VStack(alignment: .leading, spacing: 10) {
@@ -708,5 +862,62 @@ struct MomentArchiveView: View {
         formatter.timeZone = TimeZone(identifier: moment.timeZoneIdentifier) ?? .current
         formatter.dateFormat = "yyyy.MM.dd · HH:mm:ss"
         return formatter.string(from: moment.capturedAt)
+    }
+}
+
+private struct TogetherArchiveFullscreenViewer: View {
+    let images: [UIImage]
+    let initialIndex: Int
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: Int = 0
+    @State private var zoomScale: CGFloat = 1.0
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+            TabView(selection: $selection) {
+                ForEach(Array(images.enumerated()), id: \.offset) { idx, img in
+                    Image(uiImage: img)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .scaleEffect(zoomScale)
+                        .gesture(
+                            MagnificationGesture()
+                                .onChanged { value in
+                                    zoomScale = min(max(value, 1.0), 4.0)
+                                }
+                                .onEnded { _ in
+                                    if zoomScale < 1.05 { zoomScale = 1.0 }
+                                }
+                        )
+                        .onTapGesture(count: 2) {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                zoomScale = zoomScale > 1.05 ? 1.0 : 2.0
+                            }
+                        }
+                        .tag(idx)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            .onChange(of: selection) { _, _ in
+                zoomScale = 1.0
+            }
+
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+            }
+            .padding(.top, 12)
+            .padding(.trailing, 12)
+            .accessibilityLabel("关闭")
+        }
+        .onAppear {
+            selection = min(max(initialIndex, 0), max(images.count - 1, 0))
+        }
     }
 }

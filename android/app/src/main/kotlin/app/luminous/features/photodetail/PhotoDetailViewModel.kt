@@ -122,7 +122,9 @@ class PhotoDetailViewModel(
                 } else {
                     null
                 }
-                val bitmap = if (bytes != null && (linkedWork?.state == AcrossTimeWorkState.COMPLETED || togetherManifest != null)) {
+                val isComposedTogether = togetherManifest != null &&
+                    (togetherManifest.captureFormat == "halfFrame" || togetherManifest.captureFormat == "doubleExposure")
+                val bitmap = if (bytes != null && (linkedWork?.state == AcrossTimeWorkState.COMPLETED || isComposedTogether)) {
                     app.luminous.core.imaging.ImageOrientationHelper.decodeOrientedBitmap(bytes)
                 } else if (bytes != null && profile != null && artwork != null) {
                     FilmEngine.renderBitmap(
@@ -179,7 +181,11 @@ class PhotoDetailViewModel(
                             filmPresets = filmPresets,
                         )
                     }
-                    if (f1 != null && f2 != null) listOf(bitmap, f1, f2) else emptyList()
+                    if (f1 != null && f2 != null) {
+                        if (isComposedTogether) listOf(bitmap, f1, f2) else listOf(f1, f2)
+                    } else {
+                        emptyList()
+                    }
                 } else {
                     emptyList()
                 }

@@ -17,7 +17,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +87,7 @@ fun MomentArchiveScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LuminousTheme.colors
+    var fullscreenPage by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(state.shareFile) {
         val file = state.shareFile ?: return@LaunchedEffect
@@ -197,6 +213,85 @@ fun MomentArchiveScreen(
                 val hasPerspective = orientation != null
                 val hasLightHorizon = moment.lightPeriod != null || moment.ambientLight != null
                 val lunar = moment.lunar
+
+                state.togetherArchive?.let { archive ->
+                    Spacer(modifier = Modifier.height(LuminousSpacing.large))
+                    val togetherNo = nextSectionNumber()
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LuminousSectionHeader(number = togetherNo, englishTitle = "BETWEEN US · 彼此")
+                        archive.composedBitmap?.let { composed ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = archive.composedHeaderLabel,
+                                    style = LuminousTypography.eyebrow,
+                                    color = colors.muted,
+                                )
+                                app.luminous.features.home.AdaptiveArtworkView(
+                                    bitmap = composed.asImageBitmap(),
+                                    contentDescription = archive.composedHeaderLabel,
+                                    onClick = { fullscreenPage = 0 },
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            archive.role01Bitmap?.let { bmp1 ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = archive.role01Label,
+                                        style = LuminousTypography.eyebrow,
+                                        color = colors.muted,
+                                    )
+                                    app.luminous.features.home.AdaptiveArtworkView(
+                                        bitmap = bmp1.asImageBitmap(),
+                                        contentDescription = archive.role01Label,
+                                        onClick = { fullscreenPage = if (archive.composedBitmap != null) 1 else 0 },
+                                    )
+                                }
+                            }
+                            archive.role02Bitmap?.let { bmp2 ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = archive.role02Label,
+                                        style = LuminousTypography.eyebrow,
+                                        color = colors.muted,
+                                    )
+                                    app.luminous.features.home.AdaptiveArtworkView(
+                                        bitmap = bmp2.asImageBitmap(),
+                                        contentDescription = archive.role02Label,
+                                        onClick = {
+                                            val idx = (if (archive.composedBitmap != null) 1 else 0) +
+                                                (if (archive.role01Bitmap != null) 1 else 0)
+                                            fullscreenPage = idx
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = archive.formatTitle,
+                                style = LuminousTypography.supporting,
+                                color = colors.ink,
+                            )
+                            archive.timeDeltaText?.let { delta ->
+                                Text(
+                                    text = "· $delta",
+                                    style = LuminousTypography.supporting,
+                                    color = colors.muted,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 state.acrossTimeWork?.let { work ->
                     Spacer(modifier = Modifier.height(LuminousSpacing.large))
@@ -582,6 +677,58 @@ fun MomentArchiveScreen(
         }
 
         Spacer(modifier = Modifier.height(LuminousSpacing.extraLarge))
+    }
+
+    val archiveImages = state.togetherArchive?.allBitmaps.orEmpty()
+    val startPage = fullscreenPage
+    if (startPage != null && archiveImages.isNotEmpty()) {
+        val initialIdx = startPage.coerceIn(0, archiveImages.lastIndex)
+        Dialog(
+            onDismissRequest = { fullscreenPage = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            val pagerState = rememberPagerState(
+                initialPage = initialIdx,
+                pageCount = { archiveImages.size },
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    var scale by remember { mutableFloatStateOf(1f) }
+                    Image(
+                        bitmap = archiveImages[page].asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(page) {
+                                detectTransformGestures { _, _, zoom, _ ->
+                                    scale = (scale * zoom).coerceIn(1f, 4f)
+                                }
+                            }
+                            .graphicsLayer(scaleX = scale, scaleY = scale),
+                    )
+                }
+                IconButton(
+                    onClick = { fullscreenPage = null },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "关闭",
+                        tint = Color.White,
+                    )
+                }
+            }
+        }
     }
 }
 

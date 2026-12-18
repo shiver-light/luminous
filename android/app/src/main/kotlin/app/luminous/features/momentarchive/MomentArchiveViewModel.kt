@@ -27,6 +27,43 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
+data class TogetherArchiveInfo(
+    val dayKey: String,
+    val captureFormat: String,
+    val composedBitmap: Bitmap?,
+    val role01Bitmap: Bitmap?,
+    val role02Bitmap: Bitmap?,
+    val role01Label: String = "01",
+    val role02Label: String = "02",
+    val timeDeltaText: String? = null,
+) {
+    val allBitmaps: List<Bitmap>
+        get() = listOfNotNull(composedBitmap, role01Bitmap, role02Bitmap)
+
+    val formatTitle: String
+        get() = when (captureFormat) {
+            "halfFrame" -> "半格"
+            "doubleExposure" -> "双曝"
+            else -> "单题"
+        }
+
+    val composedHeaderLabel: String
+        get() = if (captureFormat == "doubleExposure") "00 / DOUBLE EXPOSURE" else "00 / TOGETHER"
+
+    companion object {
+        fun computeTimeDelta(shot01: String?, shot02: String?): String? {
+            if (shot01.isNullOrBlank() || shot02.isNullOrBlank()) return null
+            val i1 = runCatching { Instant.parse(shot01) }.getOrNull() ?: return null
+            val i2 = runCatching { Instant.parse(shot02) }.getOrNull() ?: return null
+            val mins = kotlin.math.abs(java.time.Duration.between(i1, i2).toMinutes())
+            if (mins < 1) return "< 1m apart"
+            val h = mins / 60
+            val m = mins % 60
+            return if (h > 0) String.format("%02dh %02dm apart", h, m) else String.format("%02dm apart", m)
+        }
+    }
+}
+
 data class MomentArchiveUiState(
     val isLoading: Boolean = true,
     val dayKey: String = "",
@@ -37,6 +74,7 @@ data class MomentArchiveUiState(
     val thumbnailBitmap: Bitmap? = null,
     val moment: MomentMetadata? = null,
     val acrossTimeWork: AcrossTimeWork? = null,
+    val togetherArchive: TogetherArchiveInfo? = null,
     val chromaSignature: ChromaSignature? = null,
     val shareFile: File? = null,
     val errorMessage: String? = null,
@@ -109,6 +147,54 @@ class MomentArchiveViewModel(
 
                 val linkedWork = artwork?.workId?.let { container.acrossTimeCoordinator.workForId(it) }
                     ?: container.acrossTimeCoordinator.workForDayKey(dayKey)
+                val togetherManifest = if (linkedWork == null) {
+                    app.luminous.core.together.TogetherArtworkComposer.manifestForDayKey(
+                        context = container.appContext,
+                        dayKey = dayKey,
+                    )
+                } else {
+                    null
+                }
+                val togetherArchive = if (togetherManifest != null) {
+                    val filmPresets = container.catalogSnapshot?.filmPresets?.takeIf { it.isNotEmpty() }
+                        ?: runCatching { container.assetLoader.loadSnapshot().filmPresets }.getOrDefault(emptyList())
+                    val isComposedFormat = togetherManifest.captureFormat == "halfFrame" ||
+                        togetherManifest.captureFormat == "doubleExposure"
+                    val composedBmp = if (isComposedFormat && togetherManifest.composedOriginalName.isNotBlank()) {
+                        runCatching { container.photoStorage.readOriginal(togetherManifest.composedOriginalName) }.getOrNull()?.let {
+                            app.luminous.core.imaging.ImageOrientationHelper.decodeOrientedBitmap(it)
+                        }
+                    } else {
+                        null
+                    }
+                    val f1 = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(togetherManifest.role01OriginalPath)?.let {
+                        app.luminous.core.together.TogetherArtworkComposer.renderStyledBitmap(
+                            rawBytes = it,
+                            metaJson = togetherManifest.role01RenderMeta,
+                            filmPresets = filmPresets,
+                        )
+                    }
+                    val f2 = app.luminous.core.together.TogetherArtworkComposer.loadOriginalFrameBytes(togetherManifest.role02OriginalPath)?.let {
+                        app.luminous.core.together.TogetherArtworkComposer.renderStyledBitmap(
+                            rawBytes = it,
+                            metaJson = togetherManifest.role02RenderMeta,
+                            filmPresets = filmPresets,
+                        )
+                    }
+                    TogetherArchiveInfo(
+                        dayKey = togetherManifest.dayKey,
+                        captureFormat = togetherManifest.captureFormat,
+                        composedBitmap = composedBmp,
+                        role01Bitmap = f1,
+                        role02Bitmap = f2,
+                        timeDeltaText = TogetherArchiveInfo.computeTimeDelta(
+                            togetherManifest.role01ShotAt,
+                            togetherManifest.role02ShotAt,
+                        ),
+                    )
+                } else {
+                    null
+                }
                 val chromaSig = container.chromaCoordinator.decode(artwork?.chromaJson)
                 MomentArchiveUiState(
                     isLoading = false,
@@ -120,6 +206,7 @@ class MomentArchiveViewModel(
                     thumbnailBitmap = thumbBitmap,
                     moment = moment,
                     acrossTimeWork = linkedWork,
+                    togetherArchive = togetherArchive,
                     chromaSignature = chromaSig,
                 )
             }.onSuccess { state ->
