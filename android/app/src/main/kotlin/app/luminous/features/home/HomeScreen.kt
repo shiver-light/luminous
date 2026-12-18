@@ -284,10 +284,10 @@ fun HomeScreen(
                     }?.takeIf { it.isNotBlank() }
                 }
                 val ts = togetherState?.togetherSession
-                val effectiveFmt = ts?.confirmedCaptureFormat ?: ts?.captureFormat
+                val resolvedMode = ts?.let { app.luminous.core.together.TogetherCaptureMode.resolve(it.confirmedCaptureFormat, it.captureFormat) }
                 val isSamePromptTogether = togetherState?.isPaired == true &&
                     ts != null &&
-                    (effectiveFmt == "samePrompt" || effectiveFmt == "single")
+                    resolvedMode == TogetherCaptureMode.SAME_PROMPT
                 val myUserId = togetherState?.currentUserId
                 val partnerHasShot = ts != null && myUserId != null &&
                     (if (ts.userAId == myUserId) ts.userBShotAt != null else ts.userAShotAt != null)
@@ -519,7 +519,7 @@ fun HomeScreen(
                                 accentColor = colors.forest,
                                 onClick = { showSheet = true },
                             )
-                            val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
+                            val isComposedMode = (app.luminous.core.together.TogetherCaptureMode.resolve(ts.confirmedCaptureFormat, ts.captureFormat)?.isComposedFormat == true) &&
                                 togetherState.composedManifest?.dayKey == ts.sessionDate
                             val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, snapshot.isRevealed) {
                                 if (isComposedMode || !snapshot.isRevealed) null
@@ -1286,7 +1286,7 @@ private fun TogetherPostCaptureSection(
             accentColor = colors.forest,
             onClick = { showSheet = true },
         )
-        val isComposedMode = (ts.captureFormat == "halfFrame" || ts.captureFormat == "doubleExposure") &&
+        val isComposedMode = (app.luminous.core.together.TogetherCaptureMode.resolve(ts.confirmedCaptureFormat, ts.captureFormat)?.isComposedFormat == true) &&
             togetherState.composedManifest?.dayKey == ts.sessionDate
         val partnerBitmap = remember(togetherState.partnerDisplayBitmap, togetherState.partnerPhotoBytes, isComposedMode, hidePartnerPhoto, snapshot.isRevealed) {
             if (isComposedMode || hidePartnerPhoto || !snapshot.isRevealed) null

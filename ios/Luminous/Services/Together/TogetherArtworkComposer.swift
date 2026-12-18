@@ -388,11 +388,13 @@ enum TogetherArtworkComposer {
         compositionRenderMeta: String? = nil,
         storage: PhotoStorageService
     ) async throws -> TogetherComposedManifest? {
-        let rawFormat = session.confirmedCaptureFormat ?? session.captureFormat
-        let format = (rawFormat == "single") ? "samePrompt" : rawFormat
-        guard format == "samePrompt" || format == "halfFrame" || format == "doubleExposure" else {
+        guard let mode = TogetherCaptureMode.resolve(
+            confirmed: session.confirmedCaptureFormat,
+            fallback: session.captureFormat
+        ) else {
             return nil
         }
+        let format = mode.wireCaptureFormat
         guard !myOriginalData.isEmpty && !partnerOriginalData.isEmpty else {
             return nil
         }
@@ -408,7 +410,7 @@ enum TogetherArtworkComposer {
         let incoming01 = (myIdx == 0) ? myRenderMeta : partnerRenderMeta
         let incoming02 = (myIdx == 0) ? partnerRenderMeta : myRenderMeta
 
-        let isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
+        let isComposedFormat = mode.isComposedFormat
         if let existing = manifest(forSessionId: session.sessionId) {
             let roleFilesExist = FileManager.default.fileExists(atPath: existing.role01Path) &&
                 FileManager.default.fileExists(atPath: existing.role02Path)
@@ -420,7 +422,7 @@ enum TogetherArtworkComposer {
             } else {
                 composedFilesExist = !isComposedFormat
             }
-            let formatMatches = existing.captureFormat == format
+            let formatMatches = TogetherCaptureMode.parse(existing.captureFormat) == mode
             let versionMatches = (existing.composerVersion ?? 1) >= TogetherComposedManifest.currentComposerVersion
             let photoIdsMatch = (existing.role01PhotoId == nil || role01PhotoId == nil || existing.role01PhotoId == role01PhotoId) &&
                 (existing.role02PhotoId == nil || role02PhotoId == nil || existing.role02PhotoId == role02PhotoId)

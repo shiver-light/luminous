@@ -1893,7 +1893,7 @@ class TogetherCoordinator(
                     TogetherArtworkComposer.defaultRootDir(appContext),
                 )
                 if (existingManifest != null) {
-                    val wasComposedFormat = (existingManifest.captureFormat == "halfFrame" || existingManifest.captureFormat == "doubleExposure")
+                    val wasComposedFormat = TogetherCaptureMode.parse(existingManifest.captureFormat)?.isComposedFormat == true
                     val dao = attachedArtworkDao
                     val storage = attachedPhotoStorage
                     val myRaw = TogetherArtworkComposer.loadMyOriginalFrameBytes(existingManifest, ts, myId)

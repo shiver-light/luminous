@@ -125,7 +125,28 @@ enum class TogetherCaptureMode(
 ) {
     SAME_PROMPT("single", "同题", "TOGETHER"),
     TWO_HALVES("halfFrame", "半格", "HALF FRAME"),
-    DOUBLE_EXPOSURE("doubleExposure", "双曝", "DOUBLE EXPOSURE"),
+    DOUBLE_EXPOSURE("doubleExposure", "双曝", "DOUBLE EXPOSURE");
+
+    val isComposedFormat: Boolean
+        get() = this == TWO_HALVES || this == DOUBLE_EXPOSURE
+
+    companion object {
+        fun parse(raw: String?): TogetherCaptureMode? {
+            val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return when (trimmed) {
+                "single", "samePrompt" -> SAME_PROMPT
+                "halfFrame" -> TWO_HALVES
+                "doubleExposure" -> DOUBLE_EXPOSURE
+                else -> {
+                    android.util.Log.w("TogetherCaptureMode", "Unknown wire captureFormat: $trimmed")
+                    null
+                }
+            }
+        }
+
+        fun resolve(confirmed: String?, fallback: String?): TogetherCaptureMode? =
+            parse(confirmed) ?: parse(fallback)
+    }
 }
 
 enum class TogetherSelectionMode(

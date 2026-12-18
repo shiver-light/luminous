@@ -465,7 +465,7 @@ final class LibraryViewModel {
             let source = try await processing.previewSource(from: original)
             guard version == previewVersion else { return }
             previewSource = source
-            let isComposedTogether = (togetherManifest?.captureFormat == "halfFrame" || togetherManifest?.captureFormat == "doubleExposure")
+            let isComposedTogether = TogetherCaptureMode.parse(togetherManifest?.captureFormat)?.isComposedFormat == true
             let rendered = (adjustments == ImageAdjustments() || isComposedTogether)
                 ? source
                 : try await processing.render(original: source, adjustments: adjustments)

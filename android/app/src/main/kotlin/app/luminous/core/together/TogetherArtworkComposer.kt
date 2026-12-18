@@ -277,10 +277,9 @@ object TogetherArtworkComposer {
         compositionRenderMeta: String? = null,
         rootDir: File = defaultRootDir(context),
     ): TogetherComposedManifest? {
-        val rawFormat = session.confirmedCaptureFormat ?: session.captureFormat
-        val format = if (rawFormat == "single") "samePrompt" else rawFormat
-        if (format != "samePrompt" && format != "halfFrame" && format != "doubleExposure") return null
-        val isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
+        val mode = TogetherCaptureMode.resolve(session.confirmedCaptureFormat, session.captureFormat) ?: return null
+        val format = mode.wireCaptureFormat
+        val isComposedFormat = mode.isComposedFormat
         val dayKey = session.sessionDate
 
         val sorted = session.assignments.sortedBy { it.assignmentIndex }
@@ -310,7 +309,7 @@ object TogetherArtworkComposer {
                 existing.partnerPhotoId != partnerPhotoId
             val rolePhotoIdsMatch = (existing.role01PhotoId == null || incoming01PhotoId == null || existing.role01PhotoId == incoming01PhotoId) &&
                 (existing.role02PhotoId == null || incoming02PhotoId == null || existing.role02PhotoId == incoming02PhotoId)
-            val formatMatches = existing.captureFormat == format
+            val formatMatches = TogetherCaptureMode.parse(existing.captureFormat) == mode
             val versionMatches = (existing.composerVersion ?: 1) >= TogetherComposedManifest.CURRENT_COMPOSER_VERSION || !isComposedFormat
             val compositionMatches = (existing.compositionRenderMeta == compositionRenderMeta) ||
                 (existing.compositionRenderMeta == null && compositionRenderMeta == null)

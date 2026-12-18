@@ -165,6 +165,31 @@ enum TogetherCaptureMode: String, Codable, CaseIterable, Sendable, Equatable {
         case .doubleExposure: return "DOUBLE EXPOSURE"
         }
     }
+
+    var isComposedFormat: Bool {
+        self == .twoHalves || self == .doubleExposure
+    }
+
+    static func parse(_ raw: String?) -> TogetherCaptureMode? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        switch trimmed {
+        case "single", "samePrompt":
+            return .samePrompt
+        case "halfFrame":
+            return .twoHalves
+        case "doubleExposure":
+            return .doubleExposure
+        default:
+            NSLog("[TogetherCaptureMode] unknown wire captureFormat: %@", trimmed)
+            return nil
+        }
+    }
+
+    static func resolve(confirmed: String?, fallback: String?) -> TogetherCaptureMode? {
+        parse(confirmed) ?? parse(fallback)
+    }
 }
 
 enum TogetherSelectionMode: String, Codable, CaseIterable, Sendable, Equatable {

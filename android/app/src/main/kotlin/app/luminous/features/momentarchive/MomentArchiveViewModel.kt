@@ -158,8 +158,7 @@ class MomentArchiveViewModel(
                 val togetherArchive = if (togetherManifest != null) {
                     val filmPresets = container.catalogSnapshot?.filmPresets?.takeIf { it.isNotEmpty() }
                         ?: runCatching { container.assetLoader.loadSnapshot().filmPresets }.getOrDefault(emptyList())
-                    val isComposedFormat = togetherManifest.captureFormat == "halfFrame" ||
-                        togetherManifest.captureFormat == "doubleExposure"
+                    val isComposedFormat = app.luminous.core.together.TogetherCaptureMode.parse(togetherManifest.captureFormat)?.isComposedFormat == true
                     val composedBmp = if (isComposedFormat && togetherManifest.composedOriginalName.isNotBlank()) {
                         runCatching { container.photoStorage.readOriginal(togetherManifest.composedOriginalName) }.getOrNull()?.let {
                             app.luminous.core.imaging.ImageOrientationHelper.decodeOrientedBitmap(it)

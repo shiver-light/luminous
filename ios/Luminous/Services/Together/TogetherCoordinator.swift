@@ -1464,10 +1464,11 @@ final class TogetherCoordinator: ObservableObject {
 
     func composeTogetherArtworkIfReady() async {
         guard isPaired, let ts = togetherSession else { return }
-        let rawFormat = ts.confirmedCaptureFormat ?? ts.captureFormat
-        let format = (rawFormat == "single") ? "samePrompt" : rawFormat
-        guard format == "samePrompt" || format == "halfFrame" || format == "doubleExposure" else { return }
-        let isComposedFormat = (format == "halfFrame" || format == "doubleExposure")
+        guard let mode = TogetherCaptureMode.resolve(
+            confirmed: ts.confirmedCaptureFormat,
+            fallback: ts.captureFormat
+        ) else { return }
+        let isComposedFormat = mode.isComposedFormat
         var myId = cachedUserId
         if myId == nil, let session = await identityManager.currentSession() {
             myId = session.userId
@@ -1519,7 +1520,7 @@ final class TogetherCoordinator: ObservableObject {
             let versionMatches = (existing.composerVersion ?? 1) >= TogetherComposedManifest.currentComposerVersion || !isComposedFormat
             let metasMatch = (existing.role01RenderMeta == incoming01 || incoming01 == nil) &&
                 (existing.role02RenderMeta == incoming02 || incoming02 == nil)
-            if existingFilesValid && existing.captureFormat == format && photoIdsMatch && versionMatches && metasMatch {
+            if existingFilesValid && TogetherCaptureMode.parse(existing.captureFormat) == mode && photoIdsMatch && versionMatches && metasMatch {
                 if isComposedFormat, !existing.composedOriginalName.isEmpty, let container = attachedContainer {
                     let repo = ArtworkRepository(context: container.mainContext)
                     if let art = try? repo.record(for: ts.sessionDate),
@@ -1700,7 +1701,7 @@ final class TogetherCoordinator: ObservableObject {
                     self.downloadedPartnerPhotoId = nil
                     if let existingManifest = TogetherArtworkComposer.manifest(forSessionId: ts.sessionId) {
                         var restoredArtwork = false
-                        let wasComposedFormat = (existingManifest.captureFormat == "halfFrame" || existingManifest.captureFormat == "doubleExposure")
+                        let wasComposedFormat = TogetherCaptureMode.parse(existingManifest.captureFormat)?.isComposedFormat == true
                         if wasComposedFormat,
                            let storage = attachedStorage ?? (try? PhotoStorageService()),
                            let myRaw = TogetherArtworkComposer.loadMyOriginalFrameData(

@@ -122,8 +122,7 @@ class PhotoDetailViewModel(
                 } else {
                     null
                 }
-                val isComposedTogether = togetherManifest != null &&
-                    (togetherManifest.captureFormat == "halfFrame" || togetherManifest.captureFormat == "doubleExposure")
+                val isComposedTogether = app.luminous.core.together.TogetherCaptureMode.parse(togetherManifest?.captureFormat)?.isComposedFormat == true
                 val bitmap = if (bytes != null && (linkedWork?.state == AcrossTimeWorkState.COMPLETED || isComposedTogether)) {
                     app.luminous.core.imaging.ImageOrientationHelper.decodeOrientedBitmap(bytes)
                 } else if (bytes != null && profile != null && artwork != null) {
