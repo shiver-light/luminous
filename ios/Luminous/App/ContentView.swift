@@ -78,7 +78,18 @@ struct ContentView: View {
             #if DEBUG
             CameraDebugTrace.record("tab selected=\(newSelection)")
             #endif
-            Task { await refreshStatus() }
+            Task {
+                await refreshStatus()
+                if let route = PushNotificationManager.shared.pendingDeepLinkRoute {
+                    handlePushRoute(route)
+                    PushNotificationManager.shared.pendingDeepLinkRoute = nil
+                }
+            }
+        }
+        .onChange(of: PushNotificationManager.shared.pendingDeepLinkRoute) { _, route in
+            guard let route else { return }
+            handlePushRoute(route)
+            PushNotificationManager.shared.pendingDeepLinkRoute = nil
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { showingDebugMenu = false }
@@ -114,6 +125,37 @@ struct ContentView: View {
             .padding(.horizontal, LuminousSpacing.large)
             .padding(.bottom, LuminousSpacing.small)
             .frame(maxWidth: .infinity)
+    }
+
+    @MainActor private func handlePushRoute(_ route: PushRoute) {
+        let coordinator = TogetherCoordinator.shared
+        switch route {
+        case .partner(let pairingId):
+            if let pairingId, let currentId = coordinator.pairingStatus?.pairingId, pairingId != currentId {
+                return
+            }
+            selection = 0
+        case .prompt(let sessionId, _), .promptSelect(let sessionId, _), .home(let sessionId, _):
+            if let sessionId, let currentSession = coordinator.togetherSession?.sessionId, sessionId != currentSession {
+                selection = 0
+                return
+            }
+            selection = 0
+        case .artwork(let dayKey, _, _), .letter(_, let dayKey):
+            selection = 2
+            if let dayKey {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd"
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                if let date = formatter.date(from: dayKey) {
+                    let comps = Calendar.current.dateComponents([.year, .month], from: date)
+                    if let y = comps.year, let m = comps.month {
+                        _ = calendarNavigation.selectYear(y)
+                        _ = calendarNavigation.selectMonth(m)
+                    }
+                }
+            }
+        }
     }
 
     @MainActor private func refreshStatus() async {

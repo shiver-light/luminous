@@ -382,7 +382,9 @@ final class TogetherCoordinator: ObservableObject {
 
     func enqueuePartnerEvents(_ events: [PartnerEvent]) {
         guard !events.isEmpty else { return }
+        let pushManager = PushNotificationManager.shared
         for event in events {
+            if pushManager.hasConsumedEvent(event.dedupeKey) { continue }
             if case .artworkReady = event.type {
                 partnerBannerQueue.removeAll {
                     if case .partnerCaptured = $0.type { return true }
@@ -395,6 +397,7 @@ final class TogetherCoordinator: ObservableObject {
             }
             if activePartnerBanner?.dedupeKey == event.dedupeKey { continue }
             if partnerBannerQueue.contains(where: { $0.dedupeKey == event.dedupeKey }) { continue }
+            pushManager.markEventConsumed(event.dedupeKey)
             partnerBannerQueue.append(event)
         }
         presentNextBannerIfIdle()
@@ -752,31 +755,29 @@ final class TogetherCoordinator: ObservableObject {
 
     func toggleSharedReminder(_ enabled: Bool) async {
         var next = privacySettings
+        let pushManager = PushNotificationManager.shared
         if enabled {
-            let center = UNUserNotificationCenter.current()
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            let granted = await pushManager.requestPermissionAndRegister()
             next.sharedReminderEnabled = granted
             savePrivacySettings(next)
-            if granted {
-                // Register push token if APNs device token was cached by AppDelegate; otherwise foreground sync remains active
-                if let cachedToken = UserDefaults.standard.string(forKey: "luminous_apns_device_token"), !cachedToken.isEmpty {
-                    _ = try? await identityManager.validAccessToken()
-                    _ = try? await albumService.registerAPNsToken(cachedToken)
-                }
+            if !granted {
+                errorMessage = "系统通知权限未开启，请在系统设置中允许通知。"
+            } else if case .failed(let reason) = pushManager.registrationState {
+                errorMessage = "推送注册失败：\(reason)"
+            } else {
+                errorMessage = nil
             }
         } else {
             next.sharedReminderEnabled = false
             savePrivacySettings(next)
-            if await identityManager.currentSession() != nil {
-                _ = try? await identityManager.validAccessToken()
-                _ = try? await albumService.disablePushToken()
-            }
+            await pushManager.disableRemoteRegistration()
         }
     }
 
     /// Only runs automatically when user has already enabled BETWEEN US (Local First).
     func refreshOnForeground() async {
         guard await identityManager.currentSession() != nil else { return }
+        await PushNotificationManager.shared.ensureRegisteredIfEnabled()
         await refreshAll()
     }
 

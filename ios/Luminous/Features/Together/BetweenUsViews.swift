@@ -230,13 +230,39 @@ struct BetweenUsEntryView: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 Toggle("摄影提醒", isOn: Binding(
                     get: { coordinator.privacySettings.sharedReminderEnabled },
                     set: { enabled in
                         Task { await coordinator.toggleSharedReminder(enabled) }
                     }
                 ))
+                let pushManager = PushNotificationManager.shared
+                if pushManager.authorizationStatus == .denied {
+                    HStack {
+                        Text("系统通知权限未开启")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("去设置") {
+                            pushManager.openSystemNotificationSettings()
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                    }
+                } else if coordinator.privacySettings.sharedReminderEnabled {
+                    HStack {
+                        Text("推送状态：\(pushManager.registrationState.summaryText)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if case .failed = pushManager.registrationState {
+                            Button("重试") {
+                                Task { await pushManager.forceReregister() }
+                            }
+                            .font(.system(size: 12, weight: .medium))
+                        }
+                    }
+                }
             }
 
             Divider()

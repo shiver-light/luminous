@@ -120,6 +120,52 @@ struct PairingDebugView: View {
                         .foregroundStyle(LuminousTheme.muted)
                         .textSelection(.enabled)
                 }
+
+                #if DEBUG
+                let pushManager = PushNotificationManager.shared
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("PUSH DIAGNOSTICS")
+                        .font(LuminousTypography.eyebrow)
+                        .foregroundStyle(LuminousTheme.muted)
+                    VStack(spacing: 10) {
+                        infoRow(label: "Platform / Provider", value: "ios / apns")
+                        infoRow(label: "API Env", value: environment.rawValue)
+                        infoRow(label: "APNs Env", value: pushManager.apnsEnvironment)
+                        infoRow(label: "Permission", value: "\(pushManager.authorizationStatus.rawValue)")
+                        infoRow(label: "Shared Reminder", value: TogetherCoordinator.shared.privacySettings.sharedReminderEnabled ? "ON" : "OFF")
+                        infoRow(label: "Token", value: pushManager.maskedTokenSummary)
+                        infoRow(label: "Registration", value: pushManager.registrationState.summaryText)
+                        if let regAt = pushManager.lastRegisteredAt {
+                            infoRow(label: "Last Registered", value: regAt.formatted(date: .omitted, time: .standard))
+                        }
+                        if let fail = pushManager.lastFailureReason {
+                            infoRow(label: "Last Failure", value: fail)
+                        }
+                        if let ev = pushManager.lastEventType {
+                            infoRow(label: "Last Event", value: ev)
+                        }
+                        if let evAt = pushManager.lastEventAt {
+                            infoRow(label: "Last Event At", value: evAt.formatted(date: .omitted, time: .standard))
+                        }
+                        HStack(spacing: 10) {
+                            actionButton(title: "重新注册设备") {
+                                Task { await pushManager.forceReregister() }
+                            }
+                            actionButton(title: "刷新推送状态", secondary: true) {
+                                Task {
+                                    await pushManager.refreshAuthorizationStatus()
+                                    await pushManager.ensureRegisteredIfEnabled()
+                                }
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(LuminousTheme.muted.opacity(0.08))
+                    )
+                }
+                #endif
             }
             .padding(.horizontal, LuminousSpacing.large)
             .padding(.bottom, LuminousSpacing.extraLarge)

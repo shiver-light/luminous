@@ -85,6 +85,7 @@
 		E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */; };
 		E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000020 /* Features/Prologue/PrologueView.swift */; };
 		E00000000000000000000021 /* Services/Together/PartnerEventTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000022 /* Services/Together/PartnerEventTracker.swift */; };
+		E00000000000000000000023 /* Services/Together/PushNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000024 /* Services/Together/PushNotificationManager.swift */; };
 		F10000000000000000000001 /* Services/AcrossTime/AcrossTimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */; };
 		F10000000000000000000003 /* Services/AcrossTime/PairedPromptRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */; };
 		F10000000000000000000005 /* Services/AcrossTime/AcrossTimeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */; };
@@ -237,6 +238,7 @@
 		E0000000000000000000001E /* Features/Prologue/PrologueCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueCoordinator.swift; sourceTree = "<group>"; };
 		E00000000000000000000020 /* Features/Prologue/PrologueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Prologue/PrologueView.swift; sourceTree = "<group>"; };
 		E00000000000000000000022 /* Services/Together/PartnerEventTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/PartnerEventTracker.swift; sourceTree = "<group>"; };
+		E00000000000000000000024 /* Services/Together/PushNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Together/PushNotificationManager.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* Services/AcrossTime/AcrossTimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeModels.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 /* Services/AcrossTime/PairedPromptRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/PairedPromptRepository.swift; sourceTree = "<group>"; };
 		F10000000000000000000006 /* Services/AcrossTime/AcrossTimeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/AcrossTime/AcrossTimeCoordinator.swift; sourceTree = "<group>"; };
@@ -380,6 +382,7 @@
 				F3000000000000000000002E /* Services/Together/TogetherCoordinator.swift */,
 				F30000000000000000000030 /* Features/Together/BetweenUsComponents.swift */,
 				E00000000000000000000022 /* Services/Together/PartnerEventTracker.swift */,
+				E00000000000000000000024 /* Services/Together/PushNotificationManager.swift */,
 				F30000000000000000000032 /* Features/Together/BetweenUsViews.swift */,
 				F30000000000000000000034 /* Services/Together/TwoHalvesRenderer.swift */,
 				F30000000000000000000042 /* Services/Together/TogetherArtworkComposer.swift */,
@@ -651,6 +654,7 @@
 				E0000000000000000000001D /* Features/Prologue/PrologueCoordinator.swift in Sources */,
 				E0000000000000000000001F /* Features/Prologue/PrologueView.swift in Sources */,
 				E00000000000000000000021 /* Services/Together/PartnerEventTracker.swift in Sources */,
+				E00000000000000000000023 /* Services/Together/PushNotificationManager.swift in Sources */,
 				4D5B235D30C7F5AD00AC1325 /* Models/Item.swift in Sources */,
 				4D5B235930C7F5AD00AC1325 /* App/LuminousApp.swift in Sources */,
 				A10000000000000000000001 /* Services/PromptService.swift in Sources */,
@@ -926,7 +930,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ray.Luminous;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -961,7 +965,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ray.Luminous;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
