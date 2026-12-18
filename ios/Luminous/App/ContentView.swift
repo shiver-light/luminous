@@ -255,6 +255,14 @@ private struct InspirationScreen: View {
 
                     dateHeader(compact: compact, isCaptured: isCaptured)
 
+                    if !isCaptured, todayTimeMarksCount > 0 {
+                        HStack {
+                            Spacer()
+                            TimeMarksView(count: todayTimeMarksCount)
+                        }
+                        .padding(.top, 4)
+                    }
+
                     Rectangle()
                         .fill(LuminousTheme.divider)
                         .frame(height: 1)
@@ -457,6 +465,16 @@ private struct InspirationScreen: View {
         }
     }
 
+    private var todayTimeMarksCount: Int {
+        guard TimeExceptionPolicy.shouldShowTimeMarks else { return 0 }
+        _ = TimeExceptionUsageStore.shared.usageRevision
+        let todayKey = viewModel?.todayKey ?? DayKeyProvider().key(for: Date())
+        let userId = TimeExceptionUsageStore.shared.resolvedUserId(
+            authenticatedUserId: togetherCoordinator.cachedUserId
+        )
+        return TimeExceptionUsageStore.shared.usedCount(dayKey: todayKey, userId: userId)
+    }
+
     private var topBar: some View {
         HStack(alignment: .center) {
             Text("Luminous.")
@@ -501,14 +519,7 @@ private struct InspirationScreen: View {
             .foregroundStyle(LuminousTheme.muted)
             .padding(.bottom, LuminousSpacing.medium)
 
-        let todayTimeMarksCount: Int = {
-            guard TimeExceptionPolicy.shouldShowTimeMarks else { return 0 }
-            let todayKey = DayKeyProvider().key(for: Date())
-            let userId = TimeExceptionUsageStore.shared.resolvedUserId(
-                authenticatedUserId: togetherCoordinator.cachedUserId
-            )
-            return TimeExceptionUsageStore.shared.usedCount(dayKey: todayKey, userId: userId)
-        }()
+        let todayTimeMarksCount = self.todayTimeMarksCount
 
         if let data = viewModel?.todayImage, let image = UIImage(data: data) {
             Button {
@@ -517,16 +528,9 @@ private struct InspirationScreen: View {
                 AdaptiveRevealedPhotoView(
                     image: image,
                     availableWidth: contentWidth,
-                    maxHeight: maxPhotoHeight
+                    maxHeight: maxPhotoHeight,
+                    timeMarksCount: todayTimeMarksCount
                 )
-                .overlay(alignment: .bottomTrailing) {
-                    TimeMarksView(
-                        count: todayTimeMarksCount,
-                        color: LuminousTheme.ink
-                    )
-                    .padding(.trailing, 14)
-                    .padding(.bottom, 10)
-                }
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isButton)
@@ -540,12 +544,9 @@ private struct InspirationScreen: View {
             )
             .frame(height: 220)
             .overlay(alignment: .bottomTrailing) {
-                TimeMarksView(
-                    count: todayTimeMarksCount,
-                    color: LuminousTheme.ink
-                )
-                .padding(.trailing, 14)
-                .padding(.bottom, 10)
+                TimeMarksView(count: todayTimeMarksCount)
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 10)
             }
         }
 
@@ -600,14 +601,7 @@ private struct InspirationScreen: View {
             .foregroundStyle(LuminousTheme.muted)
             .padding(.bottom, LuminousSpacing.medium)
 
-        let todayTimeMarksCount: Int = {
-            guard TimeExceptionPolicy.shouldShowTimeMarks else { return 0 }
-            let todayKey = DayKeyProvider().key(for: Date())
-            let userId = TimeExceptionUsageStore.shared.resolvedUserId(
-                authenticatedUserId: togetherCoordinator.cachedUserId
-            )
-            return TimeExceptionUsageStore.shared.usedCount(dayKey: todayKey, userId: userId)
-        }()
+        let todayTimeMarksCount = self.todayTimeMarksCount
 
         TodayPhotoStage(
             state: .pendingReveal,

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,7 +55,9 @@ import app.luminous.core.together.CaptureSchedule
 import app.luminous.core.together.TogetherCaptureMode
 import app.luminous.core.together.TogetherCoordinator
 import app.luminous.features.together.TogetherStatusDots
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.luminous.designsystem.ChromaMicroSwatch
 import app.luminous.designsystem.LuminousButton
 import app.luminous.designsystem.LuminousConfirmationDialog
@@ -93,6 +96,20 @@ fun HomeScreen(
     var showFormatSheet by remember { mutableStateOf(false) }
     var showFinalizeUnfinishedConfirm by remember { mutableStateOf(false) }
     val dialogScope = rememberCoroutineScope()
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    val usageRevision by app.luminous.features.journal.TimeExceptionUsageStore.revisionFlow.collectAsStateWithLifecycle()
+    var timeMarksCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(state.dayKey, togetherState?.currentUserId, usageRevision) {
+        if (!app.luminous.features.journal.TimeExceptionPolicy.shouldShowTimeMarks || state.dayKey.isBlank()) {
+            timeMarksCount = 0
+        } else {
+            timeMarksCount = withContext(Dispatchers.IO) {
+                val store = app.luminous.features.journal.TimeExceptionUsageStore.create(homeContext)
+                store.usedCount(state.dayKey, store.resolvedUserId(togetherState?.currentUserId))
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -221,6 +238,21 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(metrics.sectionGap))
 
+        if (!state.isLoading &&
+            state.shutter?.state != ShutterState.REVEALED &&
+            state.shutter?.state != ShutterState.PENDING_REVEAL &&
+            timeMarksCount > 0
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                app.luminous.designsystem.TimeMarks(count = timeMarksCount)
+            }
+        }
+
         when {
             state.isLoading -> {
                 Box(
@@ -233,14 +265,6 @@ fun HomeScreen(
                 }
             }
             state.shutter?.state == ShutterState.PENDING_REVEAL -> {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val timeMarksCount = remember(state.dayKey, togetherState?.currentUserId, state.shutter?.state) {
-                    if (!app.luminous.features.journal.TimeExceptionPolicy.shouldShowTimeMarks) 0
-                    else {
-                        val store = app.luminous.features.journal.TimeExceptionUsageStore.create(context)
-                        store.usedCount(state.dayKey, store.resolvedUserId(togetherState?.currentUserId))
-                    }
-                }
                 PendingRevealStage(
                     revealTimeLabel = state.revealTimeLabel,
                     timeMarksCount = timeMarksCount,
@@ -248,14 +272,6 @@ fun HomeScreen(
                 TogetherPostCaptureSection(togetherState = togetherState)
             }
             state.shutter?.state == ShutterState.REVEALED -> {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val timeMarksCount = remember(state.dayKey, togetherState?.currentUserId, state.shutter?.state) {
-                    if (!app.luminous.features.journal.TimeExceptionPolicy.shouldShowTimeMarks) 0
-                    else {
-                        val store = app.luminous.features.journal.TimeExceptionUsageStore.create(context)
-                        store.usedCount(state.dayKey, store.resolvedUserId(togetherState?.currentUserId))
-                    }
-                }
                 val snapshotTitle = remember(state.artwork?.captureContextJson) {
                     state.artwork?.captureContextJson?.let { raw ->
                         runCatching {
@@ -1328,7 +1344,6 @@ private fun PendingRevealStage(
                 }
                 app.luminous.designsystem.TimeMarks(
                     count = timeMarksCount,
-                    color = colors.ink,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 14.dp, bottom = 10.dp),
@@ -1366,24 +1381,37 @@ private fun RevealedStage(
             color = colors.muted,
         )
         if (revealedBitmap != null) {
+            val bitmapAspect = remember(revealedBitmap.width, revealedBitmap.height) {
+                if (revealedBitmap.height > 0) {
+                    (revealedBitmap.width.toFloat() / revealedBitmap.height.toFloat()).coerceAtLeast(0.1f)
+                } else {
+                    1f
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenDetail),
+                contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    bitmap = revealedBitmap.asImageBitmap(),
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                app.luminous.designsystem.TimeMarks(
-                    count = timeMarksCount,
-                    color = colors.ink,
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 14.dp, bottom = 10.dp),
-                )
+                        .fillMaxWidth()
+                        .aspectRatio(bitmapAspect),
+                ) {
+                    Image(
+                        bitmap = revealedBitmap.asImageBitmap(),
+                        contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    app.luminous.designsystem.TimeMarks(
+                        count = timeMarksCount,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 14.dp, bottom = 10.dp),
+                    )
+                }
             }
         }
         Row(

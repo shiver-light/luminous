@@ -3,6 +3,9 @@ package app.luminous.features.journal
 import android.content.Context
 import android.content.SharedPreferences
 import app.luminous.BuildConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,10 +24,10 @@ object TimeExceptionPolicy {
         get() = BuildConfig.DEBUG
 
     val shouldTrackUsage: Boolean
-        get() = !isUnlimited
+        get() = true
 
     val shouldShowTimeMarks: Boolean
-        get() = !isUnlimited
+        get() = true
 
     const val maximumDailyUsage: Int = 7
 }
@@ -88,7 +91,7 @@ class TimeExceptionUsageStore(
         get() = isUnlimitedOverride ?: TimeExceptionPolicy.isUnlimited
 
     private val shouldTrackUsage: Boolean
-        get() = !isUnlimited
+        get() = TimeExceptionPolicy.shouldTrackUsage
 
     fun resolvedUserId(authenticatedUserId: String?): String {
         val localId = prefs.getString(KEY_LOCAL_USER_ID, null)?.takeIf { it.isNotBlank() }
@@ -141,9 +144,9 @@ class TimeExceptionUsageStore(
         val opIdsFromDay = dayEntry?.committedOperationIds.orEmpty().toSet()
         val committedOpsCount = (opIdsFromOps + opIdsFromDay).size
         return if (committedOpsCount > 0) {
-            committedOpsCount.coerceAtMost(TimeExceptionPolicy.maximumDailyUsage)
+            committedOpsCount
         } else {
-            usedEggIds(dayKey, userId).size.coerceAtMost(TimeExceptionPolicy.maximumDailyUsage)
+            usedEggIds(dayKey, userId).size
         }
     }
 
@@ -162,15 +165,16 @@ class TimeExceptionUsageStore(
         eggIds: List<String> = emptyList(),
         dateKey: String? = null,
     ): Boolean {
-        if (!shouldTrackUsage) return true
         val resolvedIds = eggIds.ifEmpty { listOf(eggId) }
-        val usedEggs = usedEggIds(dayKey, userId)
-        if (resolvedIds.any { it in usedEggs }) return false
-        if (dateKey != null && dateKey in usedDateKeys(dayKey, userId)) return false
-        if (usedCount(dayKey, userId) >= TimeExceptionPolicy.maximumDailyUsage) return false
+        if (!isUnlimited) {
+            val usedEggs = usedEggIds(dayKey, userId)
+            if (resolvedIds.any { it in usedEggs }) return false
+            if (dateKey != null && dateKey in usedDateKeys(dayKey, userId)) return false
+            if (usedCount(dayKey, userId) >= TimeExceptionPolicy.maximumDailyUsage) return false
+        }
         val ops = loadOperations().toMutableList()
         if (ops.any { it.operationId == operationId }) return false
-        if (ops.any { it.userId == userId && it.dayKey == dayKey && it.eggId == eggId && it.status == TimeExceptionUsageStatus.PENDING }) {
+        if (!isUnlimited && ops.any { it.userId == userId && it.dayKey == dayKey && it.eggId == eggId && it.status == TimeExceptionUsageStatus.PENDING }) {
             return false
         }
         ops.add(
@@ -192,7 +196,6 @@ class TimeExceptionUsageStore(
 
     @Synchronized
     fun commitUsage(operationId: String) {
-        if (!shouldTrackUsage) return
         val ops = loadOperations().toMutableList()
         val idx = ops.indexOfFirst { it.operationId == operationId }
         if (idx < 0) return
@@ -230,6 +233,7 @@ class TimeExceptionUsageStore(
             )
         }
         saveDayUsages(days)
+        _revisionFlow.value += 1
     }
 
     private fun usedDateKeys(dayKey: String, userId: String): Set<String> {
@@ -242,7 +246,6 @@ class TimeExceptionUsageStore(
 
     @Synchronized
     fun cancelUsage(operationId: String) {
-        if (!shouldTrackUsage) return
         val ops = loadOperations().toMutableList()
         val idx = ops.indexOfFirst { it.operationId == operationId }
         if (idx < 0) return
@@ -299,6 +302,9 @@ class TimeExceptionUsageStore(
     }
 
     companion object {
+        private val _revisionFlow = MutableStateFlow(0)
+        val revisionFlow: StateFlow<Int> = _revisionFlow.asStateFlow()
+
         private const val KEY_DAY_USAGE = "time_exception_day_usage_v1"
         private const val KEY_OPERATIONS = "time_exception_operations_v1"
         private const val KEY_LOCAL_USER_ID = "time_exception_local_user_id_v1"

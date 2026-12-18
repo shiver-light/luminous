@@ -171,16 +171,30 @@ class TimeExceptionPolicyTest {
     }
 
     @Test
-    fun debugModeIsUnlimitedAndDoesNotTrack() {
+    fun debugModeIsUnlimitedAndTracksActualUsage() {
         val store = newStore(isUnlimited = true)
         val day = "2026-12-17"
-        val user = "user-a"
+        val userA = "user-a"
+        val userB = "user-b"
 
-        repeat(12) { idx ->
-            assertTrue(store.canUse("egg_01", day, user))
-            assertTrue(store.beginUsage("egg_01", day, user, "op-dbg-$idx", TimeExceptionAction.RESET_SHUTTER))
+        assertTrue(TimeExceptionPolicy.shouldTrackUsage)
+        assertTrue(TimeExceptionPolicy.shouldShowTimeMarks)
+
+        repeat(8) { idx ->
+            assertTrue(store.canUse("egg_01", day, userA))
+            assertTrue(store.beginUsage("egg_01", day, userA, "op-dbg-$idx", TimeExceptionAction.RESET_SHUTTER))
             store.commitUsage("op-dbg-$idx")
         }
-        assertEquals(0, store.usedCount(day, user))
+        // Duplicate commit must not double count.
+        store.commitUsage("op-dbg-0")
+        // Cancelled / uncommitted operations must not increment count.
+        assertTrue(store.beginUsage("egg_01", day, userA, "op-cancel", TimeExceptionAction.RESELECT_INSPIRATION))
+        store.cancelUsage("op-cancel")
+
+        assertEquals(8, store.usedCount(day, userA))
+        assertEquals(7, store.usedCount(day, userA).coerceAtMost(TimeExceptionPolicy.maximumDailyUsage))
+        // Partner and next-day isolation.
+        assertEquals(0, store.usedCount(day, userB))
+        assertEquals(0, store.usedCount("2026-12-18", userA))
     }
 }

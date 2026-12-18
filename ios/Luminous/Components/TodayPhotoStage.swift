@@ -91,6 +91,7 @@ struct AdaptiveRevealedPhotoView: View {
     let image: UIImage
     let availableWidth: CGFloat
     let maxHeight: CGFloat
+    var timeMarksCount: Int = 0
 
     var body: some View {
         let size = Self.fittedSize(
@@ -102,6 +103,11 @@ struct AdaptiveRevealedPhotoView: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: size.width, height: size.height)
+            .overlay(alignment: .bottomTrailing) {
+                TimeMarksView(count: timeMarksCount)
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 10)
+            }
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityLabel("今日拍摄的照片")
             .accessibilityIdentifier("todayRevealedPhoto")

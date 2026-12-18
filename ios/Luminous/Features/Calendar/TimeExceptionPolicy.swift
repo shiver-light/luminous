@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 enum TimeExceptionAction: String, Codable, Sendable {
     case resetShutter
@@ -17,11 +18,11 @@ enum TimeExceptionPolicy {
     }
 
     static var shouldTrackUsage: Bool {
-        !isUnlimited
+        true
     }
 
     static var shouldShowTimeMarks: Bool {
-        !isUnlimited
+        true
     }
 
     static let maximumDailyUsage: Int = 7
@@ -71,15 +72,18 @@ struct TimeExceptionDayUsage: Codable, Equatable, Sendable {
 }
 
 @MainActor
+@Observable
 final class TimeExceptionUsageStore {
     static let shared = TimeExceptionUsageStore()
 
-    private let defaults: UserDefaults
-    private let isUnlimitedOverride: Bool?
-    private let dayUsageKey = "time_exception_day_usage_v1"
-    private let operationsKey = "time_exception_operations_v1"
-    private let localUserIDKey = "time_exception_local_user_id_v1"
-    private let migratedLocalUserKey = "time_exception_migrated_local_user_v1"
+    private(set) var usageRevision: Int = 0
+
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let isUnlimitedOverride: Bool?
+    @ObservationIgnored private let dayUsageKey = "time_exception_day_usage_v1"
+    @ObservationIgnored private let operationsKey = "time_exception_operations_v1"
+    @ObservationIgnored private let localUserIDKey = "time_exception_local_user_id_v1"
+    @ObservationIgnored private let migratedLocalUserKey = "time_exception_migrated_local_user_v1"
 
     init(defaults: UserDefaults = .standard, isUnlimitedOverride: Bool? = nil) {
         self.defaults = defaults
@@ -91,7 +95,7 @@ final class TimeExceptionUsageStore {
     }
 
     private var shouldTrackUsage: Bool {
-        !isUnlimited
+        TimeExceptionPolicy.shouldTrackUsage
     }
 
     func resolvedUserId(authenticatedUserId: String?) -> String {
@@ -162,9 +166,9 @@ final class TimeExceptionUsageStore {
         let opIdsFromDay = Set(dayEntry?.committedOperationIds ?? [])
         let committedOpsCount = opIdsFromOps.union(opIdsFromDay).count
         if committedOpsCount > 0 {
-            return min(TimeExceptionPolicy.maximumDailyUsage, committedOpsCount)
+            return committedOpsCount
         }
-        return min(TimeExceptionPolicy.maximumDailyUsage, usedEggIds(dayKey: dayKey, userId: userId).count)
+        return usedEggIds(dayKey: dayKey, userId: userId).count
     }
 
     func remainingCount(dayKey: String, userId: String) -> Int {
@@ -181,26 +185,25 @@ final class TimeExceptionUsageStore {
         action: TimeExceptionAction,
         now: Date = Date()
     ) -> Bool {
-        if !shouldTrackUsage {
-            return true
-        }
         let resolvedEggIds = (eggIds?.isEmpty == false) ? eggIds! : [eggId]
-        let usedEggs = usedEggIds(dayKey: dayKey, userId: userId)
-        guard !resolvedEggIds.contains(where: { usedEggs.contains($0) }) else {
-            return false
-        }
-        if let dateKey, usedDateKeys(dayKey: dayKey, userId: userId).contains(dateKey) {
-            return false
-        }
-        guard usedCount(dayKey: dayKey, userId: userId) < TimeExceptionPolicy.maximumDailyUsage else {
-            return false
+        if !isUnlimited {
+            let usedEggs = usedEggIds(dayKey: dayKey, userId: userId)
+            guard !resolvedEggIds.contains(where: { usedEggs.contains($0) }) else {
+                return false
+            }
+            if let dateKey, usedDateKeys(dayKey: dayKey, userId: userId).contains(dateKey) {
+                return false
+            }
+            guard usedCount(dayKey: dayKey, userId: userId) < TimeExceptionPolicy.maximumDailyUsage else {
+                return false
+            }
         }
         var ops = loadOperations()
         if ops.contains(where: { $0.operationId == operationId }) {
             return false
         }
-        // Prevent concurrent pending operation on the same (userId, dayKey, eggId).
-        if ops.contains(where: {
+        // Prevent concurrent pending operation on the same (userId, dayKey, eggId) in limited mode.
+        if !isUnlimited, ops.contains(where: {
             $0.userId == userId && $0.dayKey == dayKey && $0.eggId == eggId && $0.status == .pending
         }) {
             return false
@@ -258,6 +261,7 @@ final class TimeExceptionUsageStore {
             )
         }
         saveDayUsages(days)
+        usageRevision &+= 1
     }
 
     private func usedDateKeys(dayKey: String, userId: String) -> Set<String> {
